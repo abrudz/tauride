@@ -54,7 +54,8 @@
       }
       if (!queue.length || prompt !== 1) return;
       cur = queue.shift();
-      own(() => io.send('Execute', { trace: 0, text: `      ${wrap(cur.tag, cur.expr)}\n` }));
+      const text = cur.raw ? cur.expr : wrap(cur.tag, cur.expr);
+      own(() => io.send('Execute', { trace: 0, text: `      ${text}\n` }));
       report();
     };
 
@@ -66,6 +67,11 @@
       }
       report();
       if (c.askedInput) { c.reject(new Error('silex: the expression asked for input')); return; }
+      if (c.raw) {
+        if (c.errorText) c.reject(new Error(`silex: ${c.errorText.trim()}`));
+        else c.resolve(undefined);
+        return;
+      }
       if (!c.result) {
         const why = (c.interrupted && 'interrupted') || 'no result';
         c.reject(new Error(`silex: ${why}`));
@@ -104,6 +110,10 @@
       if (name === 'EchoInput' || name === 'HadError') return true;
       if (name === 'AppendSessionOutput') {
         const s = args.result || '';
+        if (cur.raw) {
+          if (args.type === 5 && !cur.errorText) cur.errorText = s;
+          return true;
+        }
         // The echo of the query itself: an earlier prompt belonged to another thread.
         if (cur.text == null && s.includes(`'${cur.tag}'`)) cur.started = false;
         else if (cur.text != null) cur.text += s;
@@ -123,14 +133,16 @@
       forward(name, args);
     }
 
-    function run(expr) {
+    // opts.raw: send expr as typed, for system commands that cannot run in
+    // the wrapper; it resolves undefined, or rejects with its first error line.
+    function run(expr, opts = {}) {
       if (io.supported && !io.supported()) {
         return Promise.reject(new Error('silex: needs a Dyalog 18.0 or later Unicode interpreter'));
       }
       if (/[\r\n]/.test(expr)) return Promise.reject(new Error('silex: expression must be one line'));
       return new Promise((resolve, reject) => {
         queue.push({
-          tag: (io.tag || randomTag)(), expr, resolve, reject,
+          tag: (io.tag || randomTag)(), expr, raw: !!opts.raw, resolve, reject,
         });
         report();
         pump();
