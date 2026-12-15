@@ -208,6 +208,25 @@ test('session preserves nested arrays and removes only new invalid openers', () 
   assert.equal(invalid.endState.h.a.length, 1);
 });
 
+// Monaco 0.57 rejects a non-empty line whose tokens are empty (#308).
+test('session tokens cover the lines it does not colour', () => {
+  const line = '      1+(';
+  const covers = (result) => assert.deepEqual([...result.tokens.map((t) => t.startIndex)], [0]);
+  const tokenize = (api) => {
+    const p = api.providers['apl-session'];
+    return p.tokenize(line, p.getInitialState());
+  };
+  const quoteQuad = loadLanguage();
+  quoteQuad.D.wins[0].promptType = 4;
+  covers(tokenize(quoteQuad));
+  const output = loadLanguage();
+  output.D.wins[0].lines = [{ type: 0 }];
+  covers(tokenize(output));
+  const noSession = loadLanguage();
+  delete noSession.D.wins[0];
+  covers(tokenize(noSession));
+});
+
 const classLines = [':Class C', '∇ r←f', 'r←1', '∇', ':EndClass'];
 function indentAt(api, model, line) {
   return api.formatters.apl.provideDocumentFormattingEdits(model)
