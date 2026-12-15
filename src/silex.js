@@ -11,8 +11,12 @@
 (function silexModule(root) {
   const wrap = (tag, expr) => `{⍞←'${tag}',({0 1000::⎕JSON 1 ⎕DMX.EM ⎕DMX.Message⋄85::⎕JSON,2⋄⎕JSON⍠'HighRank' 'Split'⊢0(1(85⌶)⍵)}⍵),⎕UCS 10}'${expr.replace(/'/g, "''")}'`;
 
-  // Messages that make the interpreter run code and so end in a new prompt.
+  // Messages that move the interpreter on, held while a query runs. Most end in a new prompt.
   const RESUME = new Set(['Execute', 'RunCurrentLine', 'StepInto', 'TracePrimitive', 'TraceBackward', 'TraceForward', 'Continue', 'ContinueTrace', 'RestartThreads', 'Cutback', 'SetThread', 'SetSIStack']);
+  // Held like the rest while a query runs, but answered with ReplySetThread
+  // and no prompt.
+  const PROMPTLESS = new Set(['SetThread']);
+  const awaitsPrompt = (n) => RESUME.has(n) && !PROMPTLESS.has(n);
 
   // The wrapper needs ⎕JSON's HighRank option (18.0) and Unicode glyphs.
   const supports = (id) => {
@@ -46,7 +50,7 @@
         while (held.length) {
           const [n, a] = held.shift();
           forward(n, a);
-          if (RESUME.has(n)) { prompt = 0; return; }
+          if (awaitsPrompt(n)) { prompt = 0; return; }
         }
       }
       if (!queue.length || prompt !== 1) return;
@@ -110,7 +114,7 @@
     function send(name, args) {
       if (cur && /Interrupt$/.test(name)) cur.interrupted = true;
       if ((cur || held.length) && RESUME.has(name)) { held.push([name, args]); return; }
-      if (RESUME.has(name)) prompt = 0;
+      if (awaitsPrompt(name)) prompt = 0;
       forward(name, args);
     }
 

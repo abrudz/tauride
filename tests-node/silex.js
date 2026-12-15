@@ -209,3 +209,11 @@ test('PF key definitions split into text, commands and silent expressions', () =
   );
   assert.deepEqual(silex.pfKeySteps('<SILEX(1<2)><TC>'), [{ silex: '1<2' }, { cmd: 'TC' }]);
 });
+
+// The interpreter answers SetThread with ReplySetThread and no prompt (#307).
+test('a query after SetThread runs without waiting for a prompt', () => {
+  const { s, sent } = fake();
+  s.send('SetThread', { tid: 2 });
+  s.run('1+1');
+  assert.deepEqual(sent.map(([n]) => n), ['SetThread', 'Execute']);
+});

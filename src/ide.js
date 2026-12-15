@@ -464,6 +464,8 @@ D.IDE = function IDE(opts = {}) {
       tab.element.click(() => {
         w.me && w.me.focus();
         w.focus();
+        // A tracer's tab makes its thread current, as the threads list does.
+        if (w.tc && w.tid != null && w.tid !== ide.threadId) D.send('SetThread', { tid: w.tid });
       });
     });
     c.on('open', () => {

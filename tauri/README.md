@@ -722,7 +722,8 @@ the `Execute` to the next non-zero prompt it drops the echo, output, errors and
 busy prompt; other messages, such as `OpenWindow` from `⎕ED`, pass through. The
 IDE's own sends go through the core too: while a query is in flight, anything
 that resumes the interpreter waits, or its output would be taken for the
-query's. Interrupts pass straight through and end the query. A `⍞` or `⎕` prompt
+query's, and a later query waits for the prompt it ends in. `SetThread` waits
+too but ends in `ReplySetThread`, not a prompt. Interrupts pass straight through and end the query. A `⍞` or `⎕` prompt
 raised by the query is never shown; the core ends it with a strong interrupt, as
 a weak one does not end `⍞` input. The agent tap sees traffic before the core
 filters it, so it asks `D.silexClaims` and skips the query's messages.

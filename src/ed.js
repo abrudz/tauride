@@ -306,6 +306,7 @@ D.Ed.prototype = {
     ed.tc = x;
     ed.tracer.set(x);
     ed.dom.classList.toggle('tracer', !!x);
+    ed.updateTitle();
     ed.HIGHLIGHT = null;
     ed.hl();
     ed.setRO(x);
@@ -406,6 +407,7 @@ D.Ed.prototype = {
     const model = me.getModel();
     if (!model) return; // sometimes window is closed just after an UpdateWindow
     ed.name = ee.name;
+    ed.tid = ee.tid;
     ed.entityType = ee.entityType;
     ed.specialWindow = ee.special_window;
     ed.dom.classList.toggle('inline-inspection', ed.specialWindow >= 16 && ed.specialWindow <= 24);
@@ -486,13 +488,15 @@ D.Ed.prototype = {
     const filename = ed.filename ? ` in ${ed.filename}` : '';
     // A floating editor gets its container after it opens (pendingEditor in
     // src/ipc.js); its tab then takes the title from the component state.
+    // A tracer on a thread other than 0 names its thread, as the Windows IDE does.
+    const title = ed.tc && ed.tid > 0 ? `${ed.title}: ${ed.tid}` : ed.title;
     if (ed.container) {
-      ed.container.setTitle(ed.title);
+      ed.container.setTitle(title);
       ed.container.tab.header.parent.trigger('resize');
       if (ed.filename) ed.container.tab.titleElement[0].title = ed.filename;
       ed.container.tab.closeElement.toggleClass('modified', ed.isModified);
     }
-    const docTitle = `${ed.isModified ? '⬤ ' : ''}${ed.title}${filename} - ${ed.ide.caption}`;
+    const docTitle = `${ed.isModified ? '⬤ ' : ''}${title}${filename} - ${ed.ide.caption}`;
     D.ide.floating && $('title', ed.dom.ownerDocument).text(docTitle);
   },
   blockCursor(x) { this.me.updateOptions({ cursorStyle: x ? 'block' : 'line' }); },
