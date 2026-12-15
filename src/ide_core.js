@@ -36,6 +36,13 @@
       I.sb_dq.classList.toggle('active', x.DQ !== 0);
       I.sb_threads.classList.toggle('active', x.NumThreads > 1);
     },
+    // rc is the thread now current, or -1 with a message (docs/protocol.md).
+    ReplySetThread(x) {
+      if (x.rc === x.tid) return;
+      const why = x.rc >= 0 ? `Thread ${x.tid} could not be made current; thread ${x.rc} is.`
+        : `Thread ${x.tid} could not be made current.`;
+      toastr.warning(x.message || why, 'Switch thread');
+    },
     UnknownCommand(x) {
       if (x.name === 'ClearTraceStopMonitor') {
         ide.clearingStops = false;
