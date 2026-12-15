@@ -13,8 +13,14 @@ test('monaco worker completes a real RPC in the native webview', async (t) => {
 
 // Monaco tokenizes the clean input line with the bracket inserted before it
 // auto-closes it (#308). The session is fresh, so its input line is clean.
+// Monaco neither auto-closes nor tokenizes a line that is not yet cheap to
+// tokenize, so the test types only once the input line is.
 test('monaco session auto-closes a bracket typed on a clean input line', async (t) => {
   const c = t.context.app.client;
+  await c.waitUntil(() => c.execute(() => {
+    const model = D.ide.wins[0].me.getModel();
+    return model.tokenization.isCheapToTokenize(model.getLineCount());
+  }), { timeout: 10000, timeoutMsg: 'Monaco did not tokenize the input line' });
   const errors = await c.execute(async () => {
     const seen = [];
     const record = (e) => seen.push(e.message);
