@@ -597,7 +597,10 @@
         tokens: [],
         endState: state.clone(),
       };
-      if (!se) return lt;
+      // A line left uncoloured is one token in the default colour: Monaco
+      // requires a non-empty line's tokens to cover it.
+      const plain = () => { lt.tokens = [{ startIndex: 0, scopes: '' }]; return lt; };
+      if (!se) return plain();
       function addToken(startIndex, type) {
         const scope = `${type}.apl`;
         if (lt.tokens.length === 0 || lt.tokens[lt.tokens.length - 1].scopes !== scope) {
@@ -608,8 +611,6 @@
         }
       }
       let offset = 0;
-      // const sol = offset === 0;
-      const eol = line.length;
       const h = lt.endState;
       h.o += se.dirty[h.l] === 0;
       let m; // m:regex match object
@@ -619,9 +620,8 @@
             se.lineEditor[h.l - h.o + 1] // support for old interpreters (pre object lines)
             || [11, 14].includes((se.lines[h.l - h.o] || {}).type) // object lines with type
           ))) {
-        offset = eol;
         h.l += 1;
-        return lt;
+        return plain();
       }
       if (h.s && (m = line.match(/^(\s*)\)(\w+).*/))) {
         if (m[1]) {

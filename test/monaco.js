@@ -11,6 +11,30 @@ test('monaco worker completes a real RPC in the native webview', async (t) => {
   }));
 });
 
+// Monaco tokenizes the clean input line with the bracket inserted before it
+// auto-closes it (#308). The session is fresh, so its input line is clean.
+test('monaco session auto-closes a bracket typed on a clean input line', async (t) => {
+  const c = t.context.app.client;
+  const errors = await c.execute(async () => {
+    const seen = [];
+    const record = (e) => seen.push(e.message);
+    window.addEventListener('error', record);
+    const { me } = D.ide.wins[0];
+    me.focus();
+    me.trigger('keyboard', 'type', { text: '(' });
+    await new Promise((r) => { setTimeout(r, 300); });
+    window.removeEventListener('error', record);
+    return seen;
+  });
+  t.deepEqual(errors, []);
+  t.is((await c.execute(sessionLastLines, 1))[0], '      ()');
+  await c.execute(() => {
+    const { me } = D.ide.wins[0];
+    const n = me.getModel().getLineCount();
+    me.executeEdits('test', [{ range: new monaco.Range(n, 7, n, me.getModel().getLineMaxColumn(n)), text: '' }]);
+  });
+});
+
 test('monaco session executes input and expands APL prefix characters', async (t) => {
   const c = t.context.app.client;
   await c.execute(() => {
