@@ -41,11 +41,13 @@
 	width: 20px;
 	text-align: center;
 }
+// Key height: room for two stacked glyph inputs.
+@LYT_KEY_H: 58px;
 #lyt_kbd {
 	font-family: @APL_FONT;
 	font-size: 18px;
 	border-radius: 2px;
-	height: 250px;
+	height: 302px;
 	clear: both;
 	cursor: default;
 	b {
@@ -55,7 +57,7 @@
 .lyt_k {
 	float: left;
 	width: 6%;
-	height: 45px;
+	height: @LYT_KEY_H;
 	border-radius: 2px;
 	margin-left: 0.6%;
 	margin-top: 4px;
@@ -67,19 +69,19 @@
 }
 .lyt_g1 {
 	width: 40%;
-	height: 20px;
-	line-height: 20px;
+	height: 24px;
+	line-height: 24px;
 	padding: 0;
 	border-width: 0;
-	margin-top: 1px;
+	margin-top: 2px;
 }
 .lyt_g3 {
 	width: 40%;
-	height: 20px;
-	line-height: 20px;
+	height: 24px;
+	line-height: 24px;
 	padding: 0;
 	border-width: 0;
-	margin-top: 1px;
+	margin-top: 2px;
 }
 
 #lyt_spc {
@@ -119,38 +121,38 @@ input.lyt_g1, input.lyt_g3 {
 	}
 }
 #lyt_15 {
-	line-height: 45px;
+	line-height: @LYT_KEY_H;
 	cursor: default;
 	font-size: 32px;
 	width: 13%;
 }
 #lyt_16 {
-	line-height: 45px;
+	line-height: @LYT_KEY_H;
 	cursor: default;
 	clear: left;
 	font-size: 32px;
 	width: 10%;
 }
 #lyt_30 {
-	line-height: 45px;
+	line-height: @LYT_KEY_H;
 	cursor: default;
 	clear: left;
 	width: 12%;
 }
 #lyt_43 {
-	line-height: 45px;
+	line-height: @LYT_KEY_H;
 	cursor: default;
 	font-size: 32px;
 	width: 13.6%;
 }
 #lyt_44 {
-	line-height: 45px;
+	line-height: @LYT_KEY_H;
 	cursor: default;
 	clear: left;
 	width: 16.1%;
 }
 #lyt_57 {
-	line-height: 45px;
+	line-height: @LYT_KEY_H;
 	cursor: default;
 	width: 16.1%;
 }
@@ -178,9 +180,9 @@ input.lyt_g1, input.lyt_g3 {
 	}
 	#lyt_43 {
 		width: 7%;
-		height: 94px;
-		line-height: 94px;
-		margin-top: -45px;
+		height: @LYT_KEY_H * 2 + 4;
+		line-height: @LYT_KEY_H * 2 + 4;
+		margin-top: -@LYT_KEY_H;
 		text-indent: -2%;
 		border-radius: 0 2px 2px 2px;
 		overflow: visible;
@@ -191,7 +193,7 @@ input.lyt_g1, input.lyt_g3 {
 			position: relative;
 			left: -30%;
 			width: 28.5%;
-			height: 45px;
+			height: @LYT_KEY_H;
 			padding-right: 1px;
 		}
 	}
