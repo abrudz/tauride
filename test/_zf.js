@@ -324,7 +324,9 @@ class ZfApplication {
       try {
         this.apl = await startInterpreter(installation(), {
           port: await freePort(),
-          env: { LOG_FILE: path.join(this.scratch, 'dyalog*.dlf') },
+          // SINGLETRACE as Tauride's spawn sets it: without it, some interpreters
+          // open a tracer for each function on the stack.
+          env: { LOG_FILE: path.join(this.scratch, 'dyalog*.dlf'), SINGLETRACE: '1' },
           onSpawn: (apl) => { spawned = apl; this.apl = apl; interpreters.add(apl); },
         });
       } catch (e) {
