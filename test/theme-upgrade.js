@@ -5,12 +5,12 @@ const { tauriOnly } = require('./_target');
 const tauriTest = tauriOnly(test, 'native theme');
 
 // prefs.json from before follow-system existed. The harness's own profile
-// ({ sqp: '0' }) is one on Default, which prefs.json stores as no
+// (test/_tauri.js) is one on Default, which prefs.json stores as no
 // colourScheme.
 tfw.init((t) => ({
   src: 'se',
   interpreter: true,
-  ...(/Nord/.test(t.title) ? { prefs: { sqp: '0', colourScheme: 'Nord' } } : {}),
+  ...(/Nord/.test(t.title) ? { prefs: { sqp: '0', gettingStarted: '0', colourScheme: 'Nord' } } : {}),
 }));
 
 async function themeState(c) {

@@ -50,7 +50,7 @@ const TAURI_ONLY = {
 
 const SWEPT = [
   ...`TB BT SA CVH RDO UND PRF ABT CAM CAW NWI DK QCP ASW LBR TTB SBR SSW WI SI FUL
-  EXP LL RL LOG TIP SC RP PV NX TGC AO DO DBG WSE POE AGO AGC AGN AGR AGF AGK PAT UAT ZM ZMI
+  EXP LL RL LOG TIP SC RP PV NX TGC AO DO DBG WSE GST POE AGO AGC AGN AGR AGF AGK PAT UAT ZM ZMI
   ZMO ZMR RLB DMN DMP IT ITL ITF ITR ITA ITRES ITPL ITPF ITPR ITPA BXQ BXH RWQ RWH CBP EMI MA
   AC VAL indentOrComplete indentMoreOrAutocomplete STL TVO TVB JBK QT ER EP UC DC RC LC US DS
   RS LS UL DL HO IN II DI DP DB RD TG OP MV FD BK RT RA ED TC NB NS ST EN IF HK FX LN MC MR JP
@@ -62,9 +62,13 @@ const SWEPT = [
 // The window modes the sweep runs in. Floating Edit and Trace windows exist in
 // Tauride only.
 const MODES = {
-  docked: { sqp: '0' },
-  floating: { sqp: '0', floating: '1', floatSingle: '1' },
-  'floating, a window per editor': { sqp: '0', floating: '1', floatSingle: '0' },
+  docked: { sqp: '0', gettingStarted: '0' },
+  floating: {
+    sqp: '0', gettingStarted: '0', floating: '1', floatSingle: '1',
+  },
+  'floating, a window per editor': {
+    sqp: '0', gettingStarted: '0', floating: '1', floatSingle: '0',
+  },
 };
 
 let app;
@@ -144,6 +148,7 @@ const dismiss = (command) => app.client.execute((cmd) => {
   se.undoChanges();
   se.setDecorations();
   if (cmd === 'PAT') D.send('PauseAllThreads', { pause: 0 });
+  if (cmd === 'GST') D.ide.hideGettingStarted();
   if (D.abtw) D.abtw.close();
   else if (window.I && I.abt && !I.abt.hidden) I.abt_close.click();
   if (D.logw) D.logw.close();

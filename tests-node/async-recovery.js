@@ -274,6 +274,7 @@ function explorer() {
   };
   context.updMenu = () => {};
   ide.focusMRUWin = () => {};
+  ide.restoreBeforeClose = () => {};
   const toggle = vm.runInContext(`${text.slice(text.indexOf('  const togglePanel ='), text.indexOf('  const toggleDBG ='))}; toggleWSE`, context);
   mount();
   const reply = (id, nodes) => ide.wse.replyTreeList({
