@@ -138,6 +138,7 @@ tauriTest('Enter in a configuration field presses OK once', async (t) => {
   // The name and a drop-down list are not connection addresses; the host is.
   const fields = ['cn_fav_name', 'cn_type', 'cn_tcp_host'];
   for (let i = 0; i < fields.length; i++) {
+    await (await c.$(`#${fields[i]}`)).waitForDisplayed(); // New shows the pane from a timer
     await c.execute((id) => { document.getElementById(id).focus(); }, fields[i]);
     await c.waitUntil(() => c.execute(
       (id) => document.hasFocus() && document.activeElement.id === id,
