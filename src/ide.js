@@ -889,7 +889,9 @@ D.IDE = function IDE(opts = {}) {
         w.entityType = x.entityType;
         w.specialWindow = x.special_window;
         w.update(x);
-        x.debugger && ide.refreshStats();
+        // At a prompt only a quit moves the tracer. While code runs the next
+        // prompt brings a status report.
+        x.debugger && ide.promptType && ide.refreshStats();
         ide.refreshInlineInspectionState();
       }
     },
