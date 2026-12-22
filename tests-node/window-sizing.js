@@ -231,6 +231,27 @@ test('connection cog uses content minima without legacy frame offsets', async ()
   }
 });
 
+test('a configuration pane toggle reports back once the pane is shown (#320)', () => {
+  const steps = [];
+  const timers = [];
+  const toggle = cnCore.createToggleConfig({
+    winstate: { launchWin: { width: 400, expandedWidth: 900, expanded: false } },
+    rhsVisible: () => false,
+    wm: {
+      main: () => ({
+        setMinSize() {}, contentBounds: async () => ({ height: 700 }), setContentSize() {},
+      }),
+      saveLaunchState() {},
+    },
+    toggleMaximize() { steps.push('shown'); },
+    setTimer(callback) { timers.push(callback); },
+  });
+  toggle(true, () => { steps.push('done'); });
+  assert.deepEqual(steps, []);
+  timers.forEach((f) => f());
+  assert.deepEqual(steps, ['shown', 'done']);
+});
+
 test('launch/session geometry reports use the native window adapter with the exact saved state', async () => {
   const calls = [];
   const D = {};
