@@ -73,6 +73,7 @@
         }
         return !0;
       };
+      D.util.enterClicks(d, I.prf_dlg_ok);
       //    onresize=function(){for(var i in tabs)tabs[i].resize&&tabs[i].resize()}
       I.prf_dlg_ok.onclick = () => { ok(); return !1; };
       I.prf_dlg_apply.onclick = () => { apply(); return !1; };

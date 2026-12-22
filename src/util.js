@@ -83,6 +83,18 @@
         x.key || '',
       ].join('');
     },
+    // Enter anywhere in dialog d presses its default button btn, except where
+    // the focused element or a handler nearer to it uses Enter itself.
+    enterClicks(d, btn) {
+      d.addEventListener('keydown', (e) => {
+        if (D.util.fmtKey(e) !== 'Enter' || e.isComposing) return;
+        if (e.repeat) { e.target === btn && e.preventDefault(); return; }
+        if (e.defaultPrevented || e.target.closest('a,button,textarea,.monaco-editor')) return;
+        e.preventDefault();
+        btn.focus(); // a field being edited fires its change event first
+        btn.click();
+      });
+    },
     ucLength(s) {
       return window.punycode.ucs2.decode(s).length;
     },

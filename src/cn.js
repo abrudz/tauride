@@ -797,12 +797,7 @@
       sel.respawn = q.respawn_cb.checked;
     };
     q.ssh_user.placeholder = user;
-    const enterConnect = (event) => { if (event.keyCode === 13) { $('#cn_go').click(); } };
-    $('#cn_tcp_host').keyup(enterConnect);
-    $('#cn_tcp_port').keyup(enterConnect);
-    $('#cn_ssh_host').keyup(enterConnect);
-    $('#cn_ssh_port').keyup(enterConnect);
-    $('#cn_exe').keyup(enterConnect);
+    D.util.enterClicks(I.cn, q.go);
     q.fetch.onclick = () => {
       if (!validate($.extend({}, sel, { exe: 'x' }))) return; // validate all except "exe"
       q.fetch.disabled = 1;
