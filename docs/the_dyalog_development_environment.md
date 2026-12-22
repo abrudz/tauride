@@ -62,6 +62,18 @@ At the top of the interactive session, you can find the language bar. Click on a
 
 Display of the language bar can be toggled with the `View > Show Language Bar` menu option.
 
+## Ribbon
+
+The ribbon is an alternative to the language bar that shows what the glyphs mean. To use it instead of the language bar, select the `View > Use Ribbon` menu option; select it again to return to the language bar. The `View > Show Language Bar` menu option shows or hides whichever of the two is in use.
+
+The glyphs are grouped by meaning, so a glyph with several meanings appears in several groups. A function has its dyadic meaning to the left of the glyph and its monadic meaning to the right. Operators and other syntax have a single label, to the right of the glyph.
+
+Click on an item to type it. Quotes, parentheses, brackets and braces are typed as a pair with the cursor between them; if text is selected, they enclose it. Hover your mouse over an item for a description.
+
+The ribbon shows as much as fits in the width of the window. In a narrower window the groups on the right show fewer items, and then only an icon and a short name. Click on the arrow below a group, or anywhere on its icon, to see the items that are not shown. If there is not even room for all the icons, the ribbon scrolls: use the mouse wheel, or the arrow at either end.
+
+Glyphs that the connected interpreter does not support are not shown.
+
 ## Keyboard Mappings for APL Glyphs
 
 A set of keyboard key mappings for APL glyphs is installed with Ride. When Ride is the active application, these key mappings are automatically enabled. Ride attempts to identify a user's locale and use the appropriate key mappings; if the locale cannot be identified or the locale-specific key mappings have not been configured, then the default configuration is used (key mappings for a US keyboard).

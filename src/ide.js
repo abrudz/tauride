@@ -2,7 +2,7 @@
 // represents the main screen of a connected Ride
 // holds refs to the session (.win[0]), editors/tracers (.win[i])
 // and an instance of the workspace explorer (.wse) defined in wse.js
-// manages the language bar, its tooltips, and the insertion of characters
+// manages the language bar and the ribbon, their tooltips, and the insertion of characters
 // processes incoming Ride protocol messages
 D.IDE = function IDE(opts = {}) {
   const ide = this;
@@ -326,11 +326,12 @@ D.IDE = function IDE(opts = {}) {
     });
   });
 
-  // language bar
+  // language bar and ribbon
   let ttid; // tooltip timeout id
   let tthide = 0;
   let lbDragged;
-  const reqTip = (x, desc, text, t) => { // request tooltip, x:event
+  // Requests a tooltip. place(width) gives its position for its width: { left, top }.
+  const reqTip = (desc, text, place) => {
     clearTimeout(tthide); tthide = 0;
     clearTimeout(ttid);
     ttid = setTimeout(() => {
@@ -339,48 +340,56 @@ D.IDE = function IDE(opts = {}) {
       I.lb_tip_text.textContent = text;
       I.lb_tip.hidden = 0;
       const s = I.lb_tip.style;
-      const x0 = t.offsetLeft - 21;
-      const x1 = x0 + I.lb_tip.offsetWidth;
-      const y0 = (t.offsetTop + t.offsetHeight) - 3;
-      s.top = `${y0}px`;
+      // Placed for the width it has at the left edge, where the window's does not limit it.
+      s.left = '0'; s.right = '';
+      const width = I.lb_tip.offsetWidth;
+      const { left, top } = place(width);
+      s.top = `${top}px`;
       const maxHeight = window.innerHeight - (I.lb_tip_body.getBoundingClientRect().top + 30);
-      I.lb_tip_body.style.maxHeight = `${maxHeight}px`;
-      if (x1 > document.body.offsetWidth) {
+      I.lb_tip_body.style.maxHeight = `${Math.max(0, maxHeight)}px`;
+      if (left + width > document.body.offsetWidth) {
         s.left = ''; s.right = '0';
       } else {
-        s.left = `${Math.max(0, x0)}px`;
-        s.right = '';
+        s.left = `${Math.max(0, left)}px`;
       }
     }, 20);
+  };
+  const below = (e) => () => {
+    const r = e.getBoundingClientRect();
+    return { left: r.left - 21, top: r.bottom - 3 };
+  };
+  // Types what an item of the language bar or the ribbon stands for. The find widget is
+  // absent from the stand-in for a window in another process.
+  const typeItem = (s) => {
+    const w = ide.focusedWin;
+    const fw = ((w.me._overlayWidgets || {})['editor.contrib.findWidget'] || {}).widget;
+    const ae = document.activeElement;
+    // find or replace fields focused?
+    if (!w.hasFocus() && fw && [fw._findInput.inputBox, fw._replaceInput.inputBox]
+      .some((box) => box.inputElement === ae)) {
+      const { text, back } = D.ribbonCore.typed(
+        s,
+        ae.value.slice(ae.selectionStart, ae.selectionEnd),
+      );
+      D.util.insert(ae, text);
+      ae.selectionStart -= back;
+      ae.selectionEnd = ae.selectionStart;
+      ae.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (D.ribbonCore.isPair(s)) w.enclose(s);
+    else w.insert(s);
   };
   I.lb.onclick = (x) => {
     const s = x.target.textContent;
     if (lbDragged || x.target.nodeName !== 'B' || /\s/.test(s)) return !1;
-    const w = ide.focusedWin;
-    const fw = (w.me._overlayWidgets['editor.contrib.findWidget'] || {}).widget;
-    if (w.hasFocus() || !fw) {
-      w.insert(s);
-    } else { // find widget exists
-      const ae = document.activeElement;
-      const fi = fw._findInput;
-      const fr = fw._replaceInput.inputBox;
-      // find or replace fields focused?
-      if (ae === fi.inputBox.inputElement || ae === fr.inputElement) {
-        D.util.insert(ae, s);
-        ae.dispatchEvent(new Event('input', { bubbles: true }));
-      } else { // something else has focus, insert into window
-        w.insert(s);
-      }
-    }
+    typeItem(s);
     return !1;
   };
   function hideTT() { I.lb_tip.hidden = 1; tthide = 0; }
-  I.lb.onmouseout = (x) => {
-    if (x.target.nodeName === 'B') {
-      clearTimeout(ttid); ttid = 0;
-      tthide = tthide || setTimeout(hideTT, 200);
-    }
+  const leaveItem = () => {
+    clearTimeout(ttid); ttid = 0;
+    tthide = tthide || setTimeout(hideTT, 200);
   };
+  I.lb.onmouseout = (x) => { x.target.nodeName === 'B' && leaveItem(); };
   I.lb_tip.onmouseover = () => {
     clearTimeout(tthide); tthide = 0;
   };
@@ -388,12 +397,17 @@ D.IDE = function IDE(opts = {}) {
     clearTimeout(tthide);
     tthide = setTimeout(hideTT, 200);
   };
+  const itemTip = (item, place) => {
+    const c = item.text;
+    const k = D.getBQKeyFor(c);
+    const s = k && c.charCodeAt(0) > 127 ? `Keyboard: ${D.prf.prefixKey()}${k}\n\n` : '';
+    const [desc, text] = D.ribbonCore.tip(item, D.lb.tips);
+    reqTip(desc, s + text, place);
+  };
   I.lb.onmouseover = (x) => {
     if (lbDragged || x.target.nodeName !== 'B') return;
     const c = x.target.textContent;
-    const k = D.getBQKeyFor(c);
-    const s = k && c.charCodeAt(0) > 127 ? `Keyboard: ${D.prf.prefixKey()}${k}\n\n` : '';
-    if (/\S/.test(c)) { const h = D.lb.tips[c] || [c, '']; reqTip(x, h[0], s + h[1], x.target); }
+    if (/\S/.test(c)) itemTip({ text: c }, below(x.target));
   };
   I.lb_prf.onmouseover = (x) => {
     const h = D.prf.keys();
@@ -407,7 +421,7 @@ D.IDE = function IDE(opts = {}) {
       const d = desc || c.replace(/PF(\d+)/, (_, n) => pfk[n]);
       shc && d && (s += `${code}: ${d}:${' '.repeat(Math.max(1, 25 - d.length))}${shc}\n`);
     }
-    reqTip(x, 'Keyboard Shortcuts', s, x.currentTarget);
+    reqTip('Keyboard Shortcuts', s, below(x.currentTarget));
   };
   I.lb_prf.onmouseout = I.lb_tip.onmouseout;
   I.lb_prf.onmousedown = () => { D.prf_ui('shc'); return !1; };
@@ -421,6 +435,20 @@ D.IDE = function IDE(opts = {}) {
     stop() { D.prf.lbarOrder(I.lb_inner.textContent); lbDragged = 0; },
   });
   D.prf.lbarOrder(this.lbarRecreate);
+  ide.ribbon = new D.Ribbon({
+    type: typeItem,
+    // Clear of the items around the one it belongs to: below the ribbon, or outside a fold-out.
+    tip: (item, b, fold) => itemTip(item, (width) => {
+      if (fold) {
+        const box = I.rbn_fold.getBoundingClientRect();
+        return D.ribbonCore.beside(box, width, document.body.offsetWidth);
+      }
+      const top = I.rbn.getBoundingClientRect().bottom;
+      return { left: b.getBoundingClientRect().left - 21, top };
+    }),
+    hideTip: leaveItem,
+    closeTip() { clearTimeout(ttid); ttid = 0; clearTimeout(tthide); hideTT(); },
+  });
 
   const eachWin = (f) => { Object.keys(ide.wins).forEach((k) => { f(ide.wins[k]); }); };
   // Tab titles are names from the interpreter: text, not markup. GoldenLayout
@@ -647,12 +675,20 @@ D.IDE = function IDE(opts = {}) {
     // the html menu (browser and Tauri builds, see menu.js) takes 23px;
     // Tauri on macOS has the native menu bar instead
     const htmlMenu = !D.el || (window.__RIDE__ && !D.mac);
-    ide.dom.style.top = `${(D.prf.lbar() ? I.lb.offsetHeight : 0) + (htmlMenu ? 23 : 0)}px`;
+    ide.ribbon.fit();
+    // a hidden bar has no height
+    ide.dom.style.top = `${I.lb.offsetHeight + I.rbn.offsetHeight + (htmlMenu ? 23 : 0)}px`;
     ide.dom.style.bottom = `${I.sb.offsetHeight}px`;
     gl.updateSize(ide.dom.clientWidth, ide.dom.clientHeight);
     ide.updPW();
   });
-  I.lb.hidden = !D.prf.lbar();
+  // The preference lbar shows the bar in use, and ribbon chooses which one that is.
+  const showBar = () => {
+    I.lb.hidden = !D.prf.lbar() || !!D.prf.ribbon();
+    I.rbn.hidden = !D.prf.lbar() || !D.prf.ribbon();
+    ide.ribbon.fit();
+  };
+  showBar();
   I.sb.hidden = !D.prf.sbar();
   updTopBtm();
   $(window).resize(updTopBtm);
@@ -668,11 +704,9 @@ D.IDE = function IDE(opts = {}) {
     );
   };
   ide.updMenu = updMenu;
-  D.prf.lbar((x) => {
-    I.lb.hidden = !x;
-    updTopBtm();
-    updMenu();
-  });
+  const updBar = () => { showBar(); updTopBtm(); updMenu(); };
+  D.prf.lbar(updBar);
+  D.prf.ribbon(updBar);
   D.prf.sbar((x) => {
     toggleStats();
     I.sb.hidden = !x; updTopBtm();
@@ -852,6 +886,7 @@ D.IDE = function IDE(opts = {}) {
         }
       });
       ide.lbarRecreate();
+      ide.ribbon.build();
     },
     ReplyGetSyntaxInformation(x) {
       D.parseSyntaxInformation(x);
@@ -1345,6 +1380,7 @@ D.IDE.prototype = {
   },
   ASW: D.prf.autoStatus.toggle,
   LBR: D.prf.lbar.toggle,
+  RBN: D.prf.ribbon.toggle,
   TTB: D.prf.showEditorToolbar.toggle,
   SBR: D.prf.sbar.toggle,
   SSW: D.prf.statusWindow.toggle,

@@ -1,5 +1,5 @@
 {
-  const pm = ('clearAllStops die execCommand focus insert open processAutocompleteReply prompt saved setTC stateChanged'
+  const pm = ('clearAllStops die execCommand enclose focus insert open processAutocompleteReply prompt saved setTC stateChanged'
     + ' update zoom ReplyFormatCode SetHighlightLine ValueTip').split(' ');
   D.IPC_Client = function IPCClient(winId) {
     // start IPC client

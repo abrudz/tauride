@@ -217,7 +217,8 @@ Ride protocol handlers that need only the IDE's state, spread into the handler
 table in `src/ide.js`), `src/prf_core.js`
 (preference coercion and the preferences file), `src/menu_dsl.js` (the menu
 language and the default-menu fallback), `src/prf_shc_core.js` (shortcut
-duplicates and overrides) and `tauri/shim_core.js` (path, querystring, event
+duplicates and overrides), `src/ribbon_core.js` (the ribbon's content, how much of it
+fits, and what an item types) and `tauri/shim_core.js` (path, querystring, event
 emitter, sync-bridge errors). `src/cn_core.js` is required by `src/cn.js` and
 listed in `tauri/stage.js` with it; the others are `<script>` tags ahead of their
 users in `index.html`. The Workspace Explorer and Debug panel are tested in
@@ -366,7 +367,7 @@ writes `_/coverage/unit/lcov.info` and an HTML report. c8 attributes coverage by
 script URL. Frontend files that the tests `require` are attributed directly
 (`src/integration_core.js`, `error_context.js`, `help_local.js`,
 `silex.js`, and the pure modules the page scripts use: `cn_core.js`, `wm_core.js`, `ide_core.js`,
-`prf_core.js`, `menu_dsl.js`, `prf_shc_core.js`, `tauri/shim_core.js`,
+`prf_core.js`, `menu_dsl.js`, `prf_shc_core.js`, `ribbon_core.js`, `tauri/shim_core.js`,
 `tauri/sourcemap.js`). Files loaded into a `vm` context by
 `tests-node/support/frontend.js` are attributed too, because the loader gives each
 script its `file://` URL as filename. A test that cuts a file with `indexOf` and runs

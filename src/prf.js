@@ -61,6 +61,7 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['presetsCreated', []],
   ['pfkeys', [...Array(49)].map(() => '')], // command strings for pfkeys
   ['renderLineHighlight', 'none'], // highlight current line
+  ['ribbon', 0], // show the ribbon instead of the language bar
   ['sbar', 1], // show status bar
   ['selectedExe', ''], // which interpreter is selected in dropdown in the Connect page?
   ['selectionHighlight', 0], // hightlight matching words
@@ -127,6 +128,7 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n  Preferences...           =PRF {!mac}'
     + '\n&View'
     + '\n  Show Language Bar        =LBR'
+    + '\n  Use Ribbon               =RBN'
     + '\n  Show Trace/Edit Toolbar  =TTB'
     + '\n  Show Status Bar          =SBR'
     + '\n  Show Workspace Explorer  =WSE'
@@ -229,7 +231,7 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n# Syntax:'
     + '\n#   &x   access key, alt+x'
     + '\n#   =CMD command code; some are special:'
-    + '\n#          LBR TTB WRP WSE AGK AGO AGC render as checkboxes'
+    + '\n#          LBR RBN TTB WRP WSE AGK AGO AGC render as checkboxes'
     + '\n#          AGN AGR AGF render as one radio group'
     + '\n#   =http://example.com/  open a URL'
     + '\n#   {}   conditional display, a boolean expression'

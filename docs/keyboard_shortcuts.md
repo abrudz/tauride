@@ -77,6 +77,7 @@ The Dyalog keyboard shortcuts that are supported by the Ride are listed below; t
 | QCP | Quick Command Palette | macOS: Command-Shift-P | Expose the underlying (Monaco) editor command palette |
 | QIT* | Quit Session | <kbd>Ctrl</kbd> + <kbd>Q</kbd> | Terminate the Dyalog Session |
 | QT* | Close window (and lose changes) | <kbd>Shift</kbd> + <kbd>Esc</kbd> | Session : Undo changes to a previously-entered expression that has not been re-executed and advance the cursor to the next line Edit : Close without saving changes |
+| RBN* | Toggle ribbon |  | Use the [Ribbon](the_dyalog_development_environment.md/#ribbon) instead of the Language bar, or return to the Language bar |
 | RC | Right cursor | <kbd>Right Arrow</kbd> | Move cursor right one character |
 | RD* | Reformat | Keypad Divide; macOS also Shift-Option-F | Edit : Formats function to have correct indentation and spacing between tokens |
 | RL | Right limit | Linux: <kbd>End</kbd> macOS: <kbd>Fn</kbd> + <kbd>Right Arrow</kbd> Windows: <kbd>End</kbd> | Move cursor to the last non-blank character on the current line. If already there, move to end of line. |

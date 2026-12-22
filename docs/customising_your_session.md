@@ -20,6 +20,7 @@ Customisations performed using any of these methods persist between Sessions (th
 The View menu includes options that enable the appearance of the Dyalog Session running through the Ride to be changed. Select these options to:
 
 - show/hide the [Language bar](the_dyalog_development_environment.md/#language-bar)
+- use the [Ribbon](the_dyalog_development_environment.md/#ribbon) instead of the Language bar
 - show/hide the [Status bar](the_dyalog_development_environment.md/#status-bar)
 - show/hide the [Workspace Explorer](the_dyalog_development_environment.md/#workspace-explorer)
 - show/hide the [debug information window](the_dyalog_development_environment.md/#debug-information-window)

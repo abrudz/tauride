@@ -20,29 +20,29 @@ const { order, tips } = bundled.lb;
 // right; an operator or a piece of syntax has its label on the right. Secondary items follow --.
 const CONTENT = {
   Arithmetic: `
-    Plus · + · Conjugate
-    Minus · - · Negate
+    Plus · + · Conj
+    Minus · - · Neg
     Times · × · Sign
-    Divide · ÷ · Reciprocal
+    Divide · ÷ · Recip
     --
-    Residue · | · Magnitude
-    Maximum · ⌈ · Ceiling
-    Minimum · ⌊ · Floor
-    Circular · ○ · Pi times
+    Mod · | · Abs
+    Max · ⌈ · Ceil
+    Min · ⌊ · Floor
+    Circ · ○ · π ×
     GCD · ∨ ·
     LCM · ∧ ·`,
   Algebra: `
-    Power · * · Exponential
-    Logarithm · ⍟ · Natural logarithm
-    Binomial · ! · Factorial
+    Power · * · Exp
+    Log · ⍟ · Ln
+    Binom · ! · Fact
     Deal · ? · Roll
     --
     Root · *∘÷⍨ ·
     Decode · ⊥ ·
     Encode · ⊤ ·
-    Matrix multiplication · +.× ·
-    Matrix divide · ⌹ · Matrix inverse
-    · ⍉ · Transpose`,
+    Mat mult · +.× ·
+    Mat div · ⌹ · Mat inv
+    · ⍉ · Transp`,
   Logic: `
     · ~ · NOT
     AND · ∧ ·
@@ -57,63 +57,63 @@ const CONTENT = {
     NIMPLY · > ·
     CNIMPLY · < ·`,
   Comparison: `
-    Less than · < ·
-    Greater than · > ·
-    Equal to · = ·
-    Not equal to · ≠ ·
+    Less · < ·
+    Greater · > ·
+    Equal · = ·
+    Not Eq · ≠ ·
     --
     Match · ≡ ·
     Not match · ≢ ·
-    Less than or equal to · ≤ ·
-    Greater than or equal to · ≥ ·`,
+    Less or eq · ≤ ·
+    Greater or eq · ≥ ·`,
   Structure: `
     Reshape · ⍴ · Shape
     Catenate · , · Ravel
     Take · ↑ · Mix
     Drop · ↓ · Split
     --
-    Catenate first · ⍪ · Table
+    Cat first · ⍪ · Table
     Rotate · ⌽ · Reverse
-    Rotate first · ⊖ · Reverse first
-    Reorder axes · ⍉ · Transpose
-    Partitioned enclose · ⊂ · Enclose
+    Rot first · ⊖ · Rev first
+    Re-axis · ⍉ · Transp
+    Part encl · ⊂ · Enclose
     Partition · ⊆ · Nest
     · ≡ · Depth
     · ≢ · Tally
     · ∊ · Enlist`,
   Selection: `
-    Index · ⌷ · Materialise
+    Index · ⌷ ·
     Pick · ⊃ · First
     Replicate · / ·
-    Replicate first · ⌿ ·
+    Repl first · ⌿ ·
     --
     Expand · \\ ·
-    Expand first · ⍀ ·
+    Exp first · ⍀ ·
     Left · ⊣ · Same
     Right · ⊢ · Same`,
   Sets: `
     Without · ~ ·
-    Intersection · ∩ ·
+    Intersect · ∩ ·
     Union · ∪ · Unique
-    · ≠ · Unique mask`,
+    · ≠ · Uniq mask`,
   'Search & Order': `
-    Index of · ⍳ · Index generator
-    Membership · ∊ ·
-    Interval index · ⍸ · Where
+    Index of · ⍳ · Indices
+    Member · ∊ ·
+    Interval · ⍸ · Where
     Find · ⍷ ·
     --
     Grades up · ⍋ · Grade up
     Grades down · ⍒ · Grade down
     Sorts up · ⊂⍤⍋⍛⌷ · Sort up
     Sorts down · ⊂⍤⍒⍛⌷ · Sort down`,
-  Composition: `
-    · ∘ · Beside
-    · ⍛ · Behind
+  Combinators: `
     · ⍤ · Atop
-    · ⍥ · Over`,
+    · ⍥ · Over
+    · ∘ · Beside
+    · ⍛ · Behind`,
   'Function Application': `
     · ∘ · Bind
-    · ⍨ · Constant/Commute
+    · ⍨ · Const/Commute
     · / · Reduce
     · ⌿ · Reduce first
     --
@@ -127,44 +127,61 @@ const CONTENT = {
     · ¨ · Each
     · ⍤ · Rank
     · ⍣ · Power
-    · . · Inner product
+    · . · Inner prod
     --
-    · ∘. · Outer product
+    · ∘. · Outer prod
     · ⌸ · Key
     · ⌺ · Stencil`,
   Execution: `
-    · ⋄ · Statement separator
+    · ⋄ · Statement sep
     · ⍝ · Comment
-    · ⎕ · Evaluated input/StdOut
-    · ⍞ · StdIn/StdErr
+    · ⎕ · Eval input/stdout
+    · ⍞ · stdin/stderr
     --
-    · # · Root namespace
-    · ## · Parent namespace
+    · # · Root
+    · ## · Parent
     · → · Branch
     · ⍎ · Execute`,
   Values: `
     · ← · Assign
     · ¯ · Negative
-    · ⍬ · Empty numeric vector
+    · ⍬ · Empty num vec
     · ⍕ · Format
     --
-    · ∆ · Identifier delta
-    · ⍙ · Identifier delta-underscore`,
+    · ⌷ · Materialise`,
   'Dfns & Dops': `
-    · {} · Begin/end dfn/dop
-    · ⍺ · Left argument
-    · ⍵ · Right argument
-    · ∇ · Recurse function
+    · {} · Dfn/dop
+    · ⍺ · Left arg
+    · ⍵ · Right arg
+    · ∇ · Recur fn
     --
-    · ⍺⍺ · Left operand
-    · ⍵⍵ · Right operand
-    · ∇∇ · Recurse operator`,
+    · ⍺⍺ · Left op
+    · ⍵⍵ · Right op
+    · ∇∇ · Recur op`,
   Enclosures: `
-    · '' · Character vector
-    · () · Precedence/vector/namespace
-    · [] · Indexing/axis/high-rank
-    · {} · Dfn/dop/shy/optional`,
+    · '' · Character vec
+    · () · Preced/vec/ns
+    · [] · Index/axis/array
+    · {} · Dfn/dop/shy/opt`,
 };
+
+// What stands for a group that has no room for its labels: an icon and a short name.
+const TILES = `
+  Arithmetic · + · Arith
+  Algebra · * · Alg
+  Logic · ∧ · Logic
+  Comparison · = · Comp
+  Structure · ⍴ · Struct
+  Selection · ⊃ · Select
+  Sets · ∪ · Sets
+  Search & Order · ⍳ · Order
+  Combinators · ∘ · Comb
+  Function Application · ⍨ · Func
+  Iteration · ⍣ · Iter
+  Execution · ⋄ · Exec
+  Values · ← · Vals
+  Dfns & Dops · {} · Dfns
+  Enclosures · () · Encl`;
 
 const glyphs = () => core().tabs[0].groups;
 const group = (name) => glyphs().find((g) => g.name === name);
@@ -188,6 +205,14 @@ Object.entries(CONTENT).forEach(([name, content]) => {
     assert.deepEqual(shown(group(name).primary), lines.slice(0, split));
     assert.deepEqual(shown(group(name).secondary), lines.slice(split + 1));
   });
+});
+
+test('each group has an icon and a short name', () => {
+  assert.deepEqual(glyphs().map((g) => `${g.name} · ${g.icon} · ${g.short}`), listed(TILES));
+});
+
+test('the icon of a group is one of its items', () => {
+  glyphs().forEach((g) => assert.ok(texts(itemsOf(g)).includes(g.icon), g.name));
 });
 
 test('the primary items of a group fit the four rows of the ribbon', () => {
@@ -221,7 +246,7 @@ test('every item is available when the interpreter knows every glyph', () => {
 test('items with a glyph that the interpreter lacks are left out', () => {
   const before20 = core().available(glyphs(), order, order.replace('⍛', ''));
   const of = (name) => before20.find((g) => g.name === name);
-  assert.deepEqual(texts(of('Composition').primary), ['∘', '⍤', '⍥']);
+  assert.deepEqual(texts(of('Combinators').primary), ['⍤', '⍥', '∘']);
   assert.deepEqual(texts(of('Search & Order').secondary), ['⍋', '⍒']);
   const count = (groups) => groups.flatMap(itemsOf).length;
   assert.equal(count(before20), count(glyphs()) - 3);
@@ -229,12 +254,12 @@ test('items with a glyph that the interpreter lacks are left out', () => {
 
 test('text that no language bar lists is always available', () => {
   const none = core().available(glyphs(), order, '');
-  assert.deepEqual(none.flatMap(itemsOf).map((x) => x.text), ['#', '##', '∆', '⍙', '{}', "''", '()', '[]', '{}']);
+  assert.deepEqual(none.flatMap(itemsOf).map((x) => x.text), ['#', '##', '{}', "''", '()', '[]', '{}']);
 });
 
 test('a group without available items is left out', () => {
   const names = core().available(glyphs(), order, '').map((g) => g.name);
-  assert.deepEqual(names, ['Execution', 'Values', 'Dfns & Dops', 'Enclosures']);
+  assert.deepEqual(names, ['Execution', 'Dfns & Dops', 'Enclosures']);
 });
 
 test('finding the available items leaves the ribbon\'s content alone', () => {
@@ -284,9 +309,73 @@ test('a labelled group has its secondary items in its fold-out', () => {
   assert.deepEqual(core().foldOut(group('Sets'), 'labelled'), []);
 });
 
-test('a compact group has all its items in its fold-out, as none shows its label', () => {
+test('a compact group has all its items in its fold-out', () => {
   assert.deepEqual(core().foldOut(group('Algebra'), 'compact'), itemsOf(group('Algebra')));
   assert.deepEqual(core().foldOut(group('Sets'), 'compact'), group('Sets').primary);
+});
+
+// scrolled(widths, room, button, at, step): where a scroll button takes a ribbon of compact groups.
+// The button at an end covers part of the ribbon, unless that end has been reached.
+
+const five = [100, 100, 100, 100, 100];
+
+test('scrolling right makes the last group in view the first, clear of the button there', () => {
+  assert.equal(core().scrolled(five, 320, 20, 0, 1), 180);
+  assert.equal(core().scrolled(five, 300, 20, 0, 1), 180);
+});
+
+test('scrolling left makes the first group in view the last, clear of the button there', () => {
+  assert.equal(core().scrolled(five, 220, 20, 280, -1), 200);
+  assert.equal(core().scrolled(five, 220, 20, 200, -1), 100);
+});
+
+test('scrolling stops at the ends', () => {
+  assert.equal(core().scrolled(five, 320, 20, 100, 1), 180);
+  assert.equal(core().scrolled(five, 320, 20, 180, 1), 180);
+  assert.equal(core().scrolled(five, 320, 20, 100, -1), 0);
+  assert.equal(core().scrolled(five, 320, 20, 0, -1), 0);
+});
+
+test('scrolling moves on by a group when only one is in view', () => {
+  assert.equal(core().scrolled(five, 110, 20, 0, 1), 80);
+  assert.equal(core().scrolled(five, 110, 20, 80, 1), 180);
+  assert.equal(core().scrolled(five, 110, 20, 390, -1), 310);
+  assert.equal(core().scrolled(five, 110, 20, 310, -1), 210);
+});
+
+// ends(widths, room, at): the ends that the ribbon can be scrolled towards
+
+test('a ribbon that fits cannot be scrolled', () => {
+  assert.deepEqual(core().ends(five, 500, 0), { left: false, right: false });
+});
+
+test('a ribbon can be scrolled towards the groups out of view', () => {
+  assert.deepEqual(core().ends(five, 300, 0), { left: false, right: true });
+  assert.deepEqual(core().ends(five, 300, 100), { left: true, right: true });
+  assert.deepEqual(core().ends(five, 300, 200), { left: true, right: false });
+});
+
+test('a fraction of a pixel out of view is not worth scrolling to', () => {
+  assert.deepEqual(core().ends([100.4, 100.4], 200, 0), { left: false, right: false });
+  assert.deepEqual(core().ends(five, 300, 199.5), { left: true, right: false });
+});
+
+// beside(box, width, room): where a tooltip goes that must not cover the box of the fold-out
+
+const box = {
+  left: 200, right: 400, top: 100, bottom: 300,
+};
+
+test('a tooltip goes to the right of the fold-out when there is room', () => {
+  assert.deepEqual(core().beside(box, 300, 700), { left: 400, top: 100 });
+});
+
+test('a tooltip goes to the left of the fold-out when there is room only there', () => {
+  assert.deepEqual(core().beside(box, 200, 599), { left: 0, top: 100 });
+});
+
+test('a tooltip goes below the fold-out when neither side has room', () => {
+  assert.deepEqual(core().beside(box, 201, 600), { left: 200, top: 300 });
 });
 
 // typed(text, selection): what a click types over the selection, and how far the caret then

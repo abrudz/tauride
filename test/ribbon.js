@@ -1,7 +1,7 @@
 const test = require('ava');
 const { Key } = require('webdriverio');
 const {
-  sessionLastLines, inWin, tfw, keys, click, moveTo, parkPointer,
+  sessionLastLines, inWin, tfw, keys, click, moveTo,
 } = require('./_utils');
 
 // The ribbon in the running app. tests-node/ribbon.js covers its content and the choice of what
@@ -33,12 +33,16 @@ const useRibbon = async (c) => {
   await settled(c);
 };
 
-// Sets the width of the page, or of the window around it.
+// Sets the width of the page, or of the window around it, and waits for the ribbon to be fitted
+// to it. The panes are sized right after the ribbon (updTopBtm in src/ide.js).
 const setWidth = async (c, width) => {
   if (c.zf) await c.page.setViewportSize({ width, height: 800 });
   else await c.setWindowRect(null, null, width, 800);
   await c.waitUntil(async () => Math.abs(await c.execute(() => window.innerWidth) - width) <= 40, {
     timeout, timeoutMsg: `the window did not become ${width} px wide`,
+  });
+  await c.waitUntil(() => c.execute(() => D.ide.gl.width === I.ide.clientWidth), {
+    timeout, timeoutMsg: `the panes did not follow the window to ${width} px`,
   });
 };
 
@@ -48,6 +52,8 @@ const groups = (c) => c.execute(() => [...I.rbn.querySelectorAll('.rbn_group')].
   level: g.dataset.level,
   glyphs: [...g.querySelectorAll('.rbn_item')].filter((b) => b.offsetWidth).map((b) => b.dataset.text),
   labels: [...g.querySelectorAll('.rbn_label')].filter((e) => e.offsetWidth && e.textContent).length,
+  names: [...g.querySelectorAll('.rbn_icon,.rbn_short,.rbn_name')].filter((e) => e.offsetWidth)
+    .map((e) => e.textContent),
   right: g.getBoundingClientRect().right,
 })));
 
@@ -81,6 +87,23 @@ const folded = (c) => c.execute(() => I.rbn_fold.hidden);
 const foldedOut = async (c, name) => {
   await unfold(c, name);
   await c.waitUntil(async () => !(await folded(c)), { timeout, timeoutMsg: 'the fold-out did not open' });
+};
+
+// Clicks an item, in the fold-out if its group has no room for labels.
+const choose = async (c, text, name) => {
+  const { level } = (await groups(c)).find((g) => g.name === name);
+  if (level === 'compact') await foldedOut(c, name);
+  await click(c, await itemAt(c, text, level === 'compact' ? undefined : name));
+};
+
+// The items in the fold-out of a group, which is then closed again.
+const inFoldOut = async (c, name) => {
+  await foldedOut(c, name);
+  const texts = await c.execute(() => [...I.rbn_fold.querySelectorAll('.rbn_item')]
+    .map((b) => b.dataset.text));
+  await unfold(c, name);
+  await c.waitUntil(() => folded(c), { timeout, timeoutMsg: 'the arrow did not close the fold-out' });
+  return texts;
 };
 
 const sessionEndsWith = async (c, expected) => {
@@ -129,7 +152,7 @@ test('brackets take the caret inside', async (t) => {
   const c = t.context.app.client;
   await useRibbon(c);
   await c.execute(() => D.ide.wins[0].me.focus());
-  await click(c, await itemAt(c, '()', 'Enclosures'));
+  await choose(c, '()', 'Enclosures');
   await sessionEndsWith(c, '()');
   await keys(c, 'x');
   await sessionEndsWith(c, '(x)');
@@ -145,8 +168,25 @@ test('brackets enclose the selection', async (t) => {
     me.trigger('test', 'type', { text: 'ab' });
     me.trigger('test', 'cursorLeftSelect');
   });
-  await click(c, await itemAt(c, '[]', 'Enclosures'));
+  await choose(c, '[]', 'Enclosures');
   await sessionEndsWith(c, 'a[b]');
+  t.pass();
+});
+
+test('brackets enclose each of several selections, as one step for Undo', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await c.execute(() => {
+    const { me } = D.ide.wins[0];
+    me.focus();
+    me.trigger('test', 'type', { text: 'ab cde' });
+    const line = me.getModel().getLineCount();
+    me.setSelections([[7, 9], [10, 13]].map(([a, b]) => new monaco.Selection(line, a, line, b)));
+  });
+  await choose(c, '()', 'Enclosures');
+  await sessionEndsWith(c, ' (ab) (cde)');
+  await command(c, 'UND');
+  await sessionEndsWith(c, ' ab cde');
   t.pass();
 });
 
@@ -165,7 +205,7 @@ test('a click types into the Find field when that has the focus', async (t) => {
     field.focus();
     field.select();
   }, find);
-  await click(c, await itemAt(c, '⍵', 'Dfns & Dops'));
+  await choose(c, '⍵', 'Dfns & Dops');
   await c.waitUntil(async () => await c.execute((s) => document.querySelector(s).value, find) === '⍵', {
     timeout, timeoutMsg: 'the Find field did not take the glyph',
   });
@@ -173,24 +213,72 @@ test('a click types into the Find field when that has the focus', async (t) => {
   t.is((await c.execute(sessionLastLines, 1))[0].trim(), '⍺⍵');
 });
 
-test('an item has the tooltip of its glyph, right below it', async (t) => {
+// Points at an item and returns the boxes of the tooltip, the ribbon and the fold-out.
+const pointAt = async (c, at, title) => {
+  await moveTo(c, at);
+  await c.waitUntil(() => c.execute((s) => !I.lb_tip.hidden
+    && I.lb_tip_desc.textContent.toUpperCase() === s, title), { timeout, timeoutMsg: `no tooltip ${title}` });
+  return c.execute(() => [I.lb_tip, I.rbn, I.rbn_fold].map((e) => {
+    const r = e.getBoundingClientRect();
+    return {
+      top: r.top, bottom: r.bottom, left: r.left, right: r.right,
+    };
+  }));
+};
+
+test('the tooltip of an item is below the ribbon, clear of the other items', async (t) => {
   const c = t.context.app.client;
   await useRibbon(c);
-  const tipBelow = async (at, title) => {
-    await moveTo(c, at);
-    await c.waitUntil(() => c.execute((s) => !I.lb_tip.hidden
-      && I.lb_tip_desc.textContent.toUpperCase() === s, title), { timeout, timeoutMsg: `no tooltip ${title}` });
-    const tip = await c.execute(() => {
-      const r = I.lb_tip.getBoundingClientRect();
-      return { top: r.top, left: r.left, right: r.right };
-    });
-    t.true(Math.abs(tip.top - at.bottom) <= 10, `the tooltip for ${title} is at ${tip.top}, its item ends at ${at.bottom}`);
-    t.true(tip.left < at.right && tip.right > at.left, `the tooltip for ${title} is under its item`);
-  };
-  await tipBelow(await itemAt(c, '⍤', 'Iteration'), 'JOT DIAERESIS (⍤)');
-  await parkPointer(c);
-  await foldedOut(c, 'Iteration');
-  await tipBelow(await itemAt(c, '⌸'), 'QUAD EQUAL (⌸)');
+  const at = await itemAt(c, '+', 'Arithmetic');
+  const [tip, ribbon] = await pointAt(c, at, 'PLUS (+)');
+  t.true(Math.abs(tip.top - ribbon.bottom) <= 1, `the tooltip is at ${tip.top}, the ribbon ends at ${ribbon.bottom}`);
+  t.true(tip.left < at.right && tip.right > at.left, 'the tooltip is under its item');
+});
+
+['Structure', 'Enclosures'].forEach((name) => {
+  test(`the tooltip of an item in the fold-out of ${name} is beside the fold-out`, async (t) => {
+    const c = t.context.app.client;
+    await useRibbon(c);
+    await setWidth(c, 1000);
+    await foldedOut(c, name);
+    const [text, title] = name === 'Structure' ? ['⊖', 'CIRCLE BAR (⊖)'] : ['()', 'PARENTHESES (())'];
+    const [tip, , fold] = await pointAt(c, await itemAt(c, text), title);
+    t.true(tip.left >= fold.right - 1 || tip.right <= fold.left + 1, 'the tooltip covers the fold-out');
+    t.true(tip.left >= 0 && tip.right <= await c.execute(() => window.innerWidth), 'the tooltip is in view');
+  });
+});
+
+test('the tooltip of an item is below the fold-out when neither side has room', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 500);
+  await foldedOut(c, 'Structure');
+  const [tip, , fold] = await pointAt(c, await itemAt(c, '⊖'), 'CIRCLE BAR (⊖)');
+  const room = await c.execute(() => window.innerWidth);
+  const width = tip.right - tip.left;
+  t.true(fold.left < width && room - fold.right < width, 'neither side has room');
+  t.true(Math.abs(tip.top - fold.bottom) <= 1, `the tooltip is at ${tip.top}, the fold-out ends at ${fold.bottom}`);
+  t.true(tip.left >= 0 && tip.right <= room, 'the tooltip is in view');
+});
+
+test('while a fold-out is open, only its own items have a tooltip', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  const titles = () => c.execute(() => I.rbn.querySelectorAll('[title]').length);
+  const before = await titles();
+  t.true(before >= 15, 'each group has its full name as a title');
+  const plus = await itemAt(c, '+', 'Arithmetic');
+  await foldedOut(c, 'Arithmetic');
+  t.is(await titles(), 0);
+  await moveTo(c, plus);
+  // Ten times as long as a tooltip takes to show.
+  await c.execute(() => new Promise((done) => { setTimeout(done, 200); }));
+  t.true(await c.execute(() => I.lb_tip.hidden), 'an item outside the fold-out has a tooltip');
+  await pointAt(c, await itemAt(c, '|'), 'STILE (|)');
+  await unfold(c, 'Arithmetic');
+  await c.waitUntil(() => folded(c), { timeout, timeoutMsg: 'the arrow did not close the fold-out' });
+  t.is(await titles(), before);
+  await pointAt(c, plus, 'PLUS (+)');
 });
 
 test('a fold-out holds what its group does not show with a label', async (t) => {
@@ -198,19 +286,23 @@ test('a fold-out holds what its group does not show with a label', async (t) => 
   await useRibbon(c);
   await setWidth(c, 1000);
   await settled(c);
-  const inFoldOut = async (name) => {
-    await foldedOut(c, name);
-    const texts = await c.execute(() => [...I.rbn_fold.querySelectorAll('.rbn_item')]
-      .map((b) => b.dataset.text));
-    await unfold(c, name);
-    await c.waitUntil(() => folded(c), { timeout, timeoutMsg: 'the arrow did not close the fold-out' });
-    return texts;
-  };
   const all = await groups(c);
   t.is(all.find((g) => g.name === 'Arithmetic').level, 'labelled');
-  t.deepEqual(await inFoldOut('Arithmetic'), ['|', '⌈', '⌊', '○', '∨', '∧']);
+  t.deepEqual(await inFoldOut(c, 'Arithmetic'), ['|', '⌈', '⌊', '○', '∨', '∧']);
   t.is(all.find((g) => g.name === 'Iteration').level, 'compact');
-  t.deepEqual(await inFoldOut('Iteration'), ['¨', '⍤', '⍣', '.', '∘.', '⌸', '⌺']);
+  t.deepEqual(await inFoldOut(c, 'Iteration'), ['¨', '⍤', '⍣', '.', '∘.', '⌸', '⌺']);
+});
+
+test('the π in the label of ○ is italic, and the rest of the label is not', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await foldedOut(c, 'Arithmetic');
+  t.deepEqual(await c.execute(() => {
+    const label = I.rbn_fold.querySelector('.rbn_item[data-text="○"] .rbn_label:last-child');
+    const style = (e) => window.getComputedStyle(e).fontStyle;
+    const parts = [...label.children].map((e) => [e.textContent, style(e)]);
+    return [label.textContent, style(label), parts];
+  }), ['π ×', 'normal', [['π', 'italic']]]);
 });
 
 test('choosing an item in a fold-out types it and closes the fold-out', async (t) => {
@@ -264,6 +356,121 @@ test('Escape closes the fold-out and not the editor', async (t) => {
   });
 });
 
+test('a group without room for labels opens its fold-out from anywhere on it, and types nothing', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 1000);
+  await c.execute(() => {
+    const { me } = D.ide.wins[0];
+    me.focus();
+    me.trigger('test', 'type', { text: 'ab' });
+  });
+  for (const part of ['icon', 'short', 'arrow']) {
+    const at = await c.execute((name) => {
+      const r = I.rbn.querySelector(`.rbn_group[data-name=Iteration] .rbn_${name}`).getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, part);
+    await click(c, at);
+    await c.waitUntil(async () => !(await folded(c)), { timeout, timeoutMsg: `the ${part} did not open the fold-out` });
+    t.is(await c.execute(() => I.rbn_fold_name.textContent), 'Iteration');
+    await click(c, at);
+    await c.waitUntil(() => folded(c), { timeout, timeoutMsg: `the ${part} did not close the fold-out` });
+  }
+  await keys(c, 'c');
+  await sessionEndsWith(c, ' abc');
+  t.pass();
+});
+
+test('the ribbon is as high without labels as with them', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  const height = () => c.execute(() => I.rbn.offsetHeight);
+  await setWidth(c, 1200);
+  const labelled = await height();
+  await setWidth(c, 600);
+  t.true((await groups(c)).every((g) => g.level === 'compact'));
+  t.is(await height(), labelled);
+});
+
+// The scroll buttons that show, and the groups in view, in whole or in part, between them.
+const scrollState = (c) => c.execute(() => {
+  const [left, right] = [I.rbn_left, I.rbn_right].map((e) => e.offsetWidth > 0);
+  const from = left ? I.rbn_left.getBoundingClientRect().right : 0;
+  const to = right ? I.rbn_right.getBoundingClientRect().left : window.innerWidth;
+  const inView = [...I.rbn.querySelectorAll('.rbn_group')].filter((g) => {
+    const r = g.getBoundingClientRect();
+    return r.right > from + 2 && r.left < to - 2;
+  }).map((g) => g.dataset.name);
+  return {
+    left, right, first: inView[0], last: inView[inView.length - 1], at: I.rbn_groups.scrollLeft,
+  };
+});
+// Clicks a scroll button and returns the state once the ribbon has stopped.
+const scroll = async (c, button) => {
+  const before = await scrollState(c);
+  await click(c, await c.$(button));
+  let last = before;
+  await c.waitUntil(async () => {
+    const now = await scrollState(c);
+    const still = now.at !== before.at && now.at === last.at;
+    last = now;
+    return still;
+  }, { timeout, timeoutMsg: `${button} did not scroll the ribbon` });
+  return last;
+};
+
+test('a ribbon too narrow for its groups has a button at each end that it can scroll towards', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  const buttons = async () => {
+    const { left, right } = await scrollState(c);
+    return { left, right };
+  };
+  t.deepEqual(await buttons(), { left: false, right: false });
+  await setWidth(c, 400);
+  t.deepEqual(await buttons(), { left: false, right: true });
+  await c.execute(() => { I.rbn_groups.scrollLeft = 60; });
+  await c.waitUntil(async () => (await buttons()).left, { timeout, timeoutMsg: 'no button on the left' });
+  t.deepEqual(await buttons(), { left: true, right: true });
+  await c.execute(() => { I.rbn_groups.scrollLeft = 10000; });
+  await c.waitUntil(async () => !(await buttons()).right, { timeout, timeoutMsg: 'a button on the right at the end' });
+  t.deepEqual(await buttons(), { left: true, right: false });
+  await setWidth(c, 1000);
+  t.deepEqual(await buttons(), { left: false, right: false });
+});
+
+test('a scroll button brings the group at its end to the other end', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 400);
+  await c.execute(() => D.ide.wins[0].me.focus());
+  let state = await scrollState(c);
+  t.is(state.first, 'Arithmetic');
+  for (let i = 0; state.right && i < 15; i += 1) {
+    const { last } = state;
+    state = await scroll(c, '#rbn_right');
+    if (state.right) t.is(state.first, last);
+  }
+  t.is(state.last, 'Enclosures');
+  for (let i = 0; state.left && i < 15; i += 1) {
+    const { first } = state;
+    state = await scroll(c, '#rbn_left');
+    if (state.left) t.is(state.last, first);
+  }
+  t.is(state.at, 0);
+  t.true(await c.execute(() => D.ide.wins[0].hasFocus()));
+});
+
+test('scrolling the ribbon closes the fold-out', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 400);
+  await foldedOut(c, 'Logic');
+  await c.execute(() => { I.rbn_groups.scrollLeft = 60; });
+  await c.waitUntil(() => folded(c), { timeout, timeoutMsg: 'the fold-out stayed open' });
+  t.pass();
+});
+
 test('a narrower window shows fewer labels, and every group stays in view', async (t) => {
   const c = t.context.app.client;
   await useRibbon(c);
@@ -284,8 +491,12 @@ test('a narrower window shows fewer labels, and every group stays in view', asyn
       `${g.name} is ${g.level} right of ${all[i].name}, which is ${all[i].level}, at ${width} px`,
     ));
     all.forEach((g) => {
-      t.true(g.glyphs.length > 0, `${g.name} shows glyphs at ${width} px`);
-      t.is(g.labels > 0, g.level !== 'compact', `labels of ${g.name} at ${width} px`);
+      const compact = g.level === 'compact';
+      t.is(g.glyphs.length > 0, !compact, `glyphs of ${g.name} at ${width} px`);
+      t.is(g.labels > 0, !compact, `labels of ${g.name} at ${width} px`);
+      // An icon and a short name stand for a compact group.
+      t.is(g.names.length, compact ? 2 : 1, `${g.name} at ${width} px is named ${g.names}`);
+      if (!compact) t.is(g.names[0], g.name);
     });
     return all.filter((g) => g.level !== 'compact').length;
   };
@@ -312,20 +523,13 @@ test('the ribbon follows the font size, and the panes start right below it', asy
 test('glyphs that the interpreter lacks are not offered', async (t) => {
   const c = t.context.app.client;
   await useRibbon(c);
-  const composition = async () => (await groups(c)).find((g) => g.name === 'Composition').glyphs;
-  t.deepEqual(await composition(), ['∘', '⍛', '⍤', '⍥']);
+  await setWidth(c, 1000);
+  const combinators = () => inFoldOut(c, 'Combinators');
+  t.deepEqual(await combinators(), ['⍤', '⍥', '∘', '⍛']);
   await c.execute(() => D.ide.handlers.ReplyGetLanguageBar({
     entries: [...D.lb.order].filter((x) => x !== '⍛').map((x) => (
       { avchar: x, name: x, helptext: (D.lb.tips[x] || ['', ''])[1].split('\n') }
     )),
   }));
-  t.deepEqual(await composition(), ['∘', '⍤', '⍥']);
-});
-
-test('the keyboard button of the ribbon opens the shortcuts preferences', async (t) => {
-  const c = t.context.app.client;
-  await useRibbon(c);
-  await c.execute(() => { D.prf_ui = (tab) => { window.ribbonTab = tab; }; });
-  await click(c, await c.$('#rbn_prf'));
-  t.is(await c.execute(() => window.ribbonTab), 'shc');
+  t.deepEqual(await combinators(), ['⍤', '⍥', '∘']);
 });

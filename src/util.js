@@ -120,6 +120,18 @@
         x.selectionEnd = d;
       }
     },
+    enclose(me, pair) { // put each selection of the editor me, or its caret, inside a pair
+      const model = me.getModel();
+      const parts = me.getSelections()
+        .map((range) => ({ range, ...D.ribbonCore.typed(pair, model.getValueInRange(range)) }));
+      const edits = parts.map(({ range, text }) => ({ range, text }));
+      me.pushUndoStop();
+      me.executeEdits('D', edits, (undo) => undo.map(({ range }, i) => {
+        const column = range.endColumn - parts[i].back;
+        return new monaco.Selection(range.endLineNumber, column, range.endLineNumber, column);
+      }));
+      me.pushUndoStop();
+    },
     optionsDialog(x, f) {
       let text = typeof x.text === 'string' ? x.text : x.text.join('\n');
       if (D.el) {
