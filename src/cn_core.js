@@ -101,7 +101,7 @@ const newPresets = (interpreters, conns, created) => interpreters
 // is showing; wm is D.wm; toggleMaximize is I.cn.toggleMaximize.
 const createToggleConfig = ({
   winstate, rhsVisible, wm, toggleMaximize, setTimer = setTimeout,
-}) => (show) => {
+}) => (show, done) => {
   const expanded = (show === undefined) ? !rhsVisible() : !!show;
   const newWidth = expanded ? winstate.launchWin.expandedWidth : winstate.launchWin.width;
   winstate.launchWin.expanded = expanded;
@@ -109,7 +109,10 @@ const createToggleConfig = ({
   const w = wm.main();
   w.setMinSize(minwidth, 400);
   w.contentBounds().then(({ height }) => w.setContentSize(newWidth, height));
-  setTimer(() => { toggleMaximize(expanded ? winstate.launchWin.width : 0); }, 10);
+  setTimer(() => {
+    toggleMaximize(expanded ? winstate.launchWin.width : 0);
+    done && done(); // the pane's fields can take focus only once it is shown
+  }, 10);
   wm.saveLaunchState(true);
 };
 

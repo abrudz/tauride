@@ -152,3 +152,20 @@ tauriTest('Enter in a configuration field presses OK once', async (t) => {
   }
   t.pass();
 });
+
+tauriTest('New focuses the name field when the configuration pane is collapsed', async (t) => {
+  const c = t.context.app.client;
+  await c.execute(async () => {
+    await window.__TAURI__.window.getCurrentWindow().setFocus();
+    if ($(I.cn_rhs).is(':visible')) document.querySelector('#cn_favs .list_sel .cog').click();
+  });
+  await c.waitUntil(() => c.execute(() => $(I.cn_rhs).is(':hidden')), { timeoutMsg: 'The pane did not collapse' });
+  await (await c.$('#cn_neu')).click();
+  await c.waitUntil(
+    () => c.execute(() => document.activeElement === I.cn_fav_name),
+    { timeoutMsg: 'The name field did not take focus' },
+  );
+  await keys(c, 'abc');
+  await c.waitUntil(() => c.execute(() => I.cn_fav_name.value === 'abc'));
+  t.is(await c.execute(() => document.querySelector('#cn_favs .list_sel .name').textContent), 'abc');
+});
