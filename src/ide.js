@@ -526,11 +526,17 @@ D.IDE = function IDE(opts = {}) {
   gl.registerComponent('win', Win);
   gl.registerComponent('wse', WSE);
   gl.registerComponent('dbg', DBG);
-  // A pane drop or a maximise/restore click re-parents DOM and drops the keyboard focus to
-  // body. Put it back on the element that held it, only if nothing else has taken it since.
+  // A pane drop, a panel toggle or a maximise/restore click re-parents DOM and drops the keyboard
+  // focus to body. Put it back on what held it, only if nothing else has taken it since.
   const focusLost = () => {
     const a = document.activeElement;
     return document.hasFocus() && (!a || a === document.body);
+  };
+  // Monaco's own focus() does nothing here: it still counts the re-parented editor as focused.
+  // An editor in a floating window (bwId) has no DOM in this one.
+  const restoreFocus = (w) => {
+    const input = w && !w.bwId && w.me && w.me.getDomNode().querySelector('textarea, .native-edit-context');
+    input && focusLost() && input.focus();
   };
   let maximiseFocus = null; // element focused when a maximise or restore button was pressed
   const watch = (type, f) => ide.dom.addEventListener(type, f, true);
@@ -557,10 +563,7 @@ D.IDE = function IDE(opts = {}) {
     ide.dbgw = ide.DBGwidth;
   });
   gl.on('itemDropped', (x) => {
-    const w = ide.wins[x.config.componentState && x.config.componentState.id];
-    // Monaco's own focus() does nothing here: it still counts the re-parented editor as focused.
-    const input = w && w.me && w.me.getDomNode().querySelector('textarea');
-    input && focusLost() && input.focus();
+    restoreFocus(ide.wins[x.config.componentState && x.config.componentState.id]);
   });
   gl.on('itemDestroyed', () => { ide.wins[0] && ide.wins[0].saveScrollPos(); });
   gl.on('tabCreated', (x) => {
@@ -717,6 +720,7 @@ D.IDE = function IDE(opts = {}) {
   const togglePanel = (on, compName, compTitle, left) => {
     if (!on) {
       gl.root.getComponentsByName(compName).forEach((x) => { x.container.close(); });
+      restoreFocus(ide.getMRUWin());
       return;
     }
     // var si=D.ide.wins[0].cm.getScrollInfo() //remember session scroll position
@@ -738,6 +742,7 @@ D.IDE = function IDE(opts = {}) {
     D.ide[`${compName.toUpperCase()}width`] = w;
     D.ide[`${compName}w`] = w;
     D.ide.focusMRUWin();
+    restoreFocus(ide.getMRUWin());
   };
   const toggleWSE = (x) => {
     togglePanel(x, 'wse', 'Workspace Explorer', 1);
