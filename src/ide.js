@@ -533,8 +533,9 @@ D.IDE = function IDE(opts = {}) {
     return document.hasFocus() && (!a || a === document.body);
   };
   // Monaco's own focus() does nothing here: it still counts the re-parented editor as focused.
+  // An editor in a floating window (bwId) has no DOM in this one.
   const restoreFocus = (w) => {
-    const input = w && w.me && w.me.getDomNode().querySelector('textarea, .native-edit-context');
+    const input = w && !w.bwId && w.me && w.me.getDomNode().querySelector('textarea, .native-edit-context');
     input && focusLost() && input.focus();
   };
   let maximiseFocus = null; // element focused when a maximise or restore button was pressed
