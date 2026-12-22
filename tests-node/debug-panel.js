@@ -36,7 +36,7 @@ function setup() {
   }, { extend: Object.assign });
   const { D } = loadFrontend({ files: ['src/listview.js', 'src/dbg.js'], extra: { I, $ } });
   D.send = (name, args) => sent.push([name, JSON.parse(JSON.stringify(args))]);
-  D.ide = { getStats: () => stats.push(1) };
+  D.ide = { refreshStats: () => stats.push(1) };
   const dbg = new D.DBG();
   const row = (list, index) => ({
     className: 'stackitem ctl_listview_item',

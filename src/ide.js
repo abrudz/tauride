@@ -603,12 +603,18 @@ D.IDE = function IDE(opts = {}) {
   gl.init();
 
   let statsTid = 0;
+  const requestStats = () => {
+    D.send('GetSIStack', {});
+    D.send('GetThreads', {});
+  };
   ide.getStats = $.debounce(100, () => {
     if (ide.floating) ide.ipc.emit('getStats');
-    else if (statsTid) {
-      D.send('GetSIStack', {});
-      D.send('GetThreads', {});
-    }
+    else if (statsTid) requestStats();
+  });
+  // Asks even an interpreter that reports status changes itself: it reports
+  // none when a function is quit from the tracer.
+  ide.refreshStats = $.debounce(100, () => {
+    if (!ide.floating && (D.prf.dbg() || D.prf.sbar())) requestStats();
   });
   const toggleStats = () => {
     if (ide.floating) return;
@@ -881,6 +887,7 @@ D.IDE = function IDE(opts = {}) {
         w.entityType = x.entityType;
         w.specialWindow = x.special_window;
         w.update(x);
+        x.debugger && ide.refreshStats();
         ide.refreshInlineInspectionState();
       }
     },
@@ -905,7 +912,7 @@ D.IDE = function IDE(opts = {}) {
       ide.refreshInlineInspectionState();
       ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
       ide.fitMaximised();
-      w.tc && ide.getStats();
+      w.tc && ide.refreshStats();
     },
     OpenWindow(ee) {
       if (!ee.debugger && D.el && process.env.RIDE_EDITOR) {
