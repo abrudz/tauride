@@ -1,7 +1,10 @@
 const test = require('ava');
 const fs = require('node:fs');
 const path = require('node:path');
-const { tfw, resolveDyalog, setFieldValue } = require('./_utils');
+const { Key } = require('webdriverio');
+const {
+  tfw, keys, resolveDyalog, setFieldValue,
+} = require('./_utils');
 const { tauriOnly } = require('./_target');
 
 const tauriTest = tauriOnly(test, 'connection screen');
@@ -123,3 +126,28 @@ tauriTest(
     t.is(await ide.getAttribute('title'), 'Session');
   },
 );
+
+tauriTest('Enter in a configuration field presses OK once', async (t) => {
+  const c = t.context.app.client;
+  await c.execute(async () => {
+    await window.__TAURI__.window.getCurrentWindow().setFocus();
+    window.goes = 0;
+    I.cn_go.onclick = () => { window.goes += 1; return !1; };
+  });
+  await (await c.$('#cn_neu')).click();
+  // The name and a drop-down list are not connection addresses; the host is.
+  const fields = ['cn_fav_name', 'cn_type', 'cn_tcp_host'];
+  for (let i = 0; i < fields.length; i++) {
+    await c.execute((id) => { document.getElementById(id).focus(); }, fields[i]);
+    await c.waitUntil(() => c.execute(
+      (id) => document.hasFocus() && document.activeElement.id === id,
+      fields[i],
+    ), { timeoutMsg: `${fields[i]} did not take focus` });
+    await keys(c, Key.Enter);
+    await c.waitUntil(
+      () => c.execute((n) => window.goes === n, i + 1),
+      { timeoutMsg: `Enter in ${fields[i]} did not press OK once` },
+    );
+  }
+  t.pass();
+});

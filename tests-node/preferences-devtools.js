@@ -39,6 +39,7 @@ function preferences(desktop) {
       ...(desktop ? { el: {} } : {}),
       util: {
         fmtKey: (event) => event.key,
+        enterClicks() {},
         dlg(element) { element.hidden = false; },
       },
     },
