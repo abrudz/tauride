@@ -36,6 +36,7 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['floating', 0], // floating editor and tracer windows
   ['floatSingle', 1], // create single floating edit window
   ['fold', 1], // code folding
+  ['gettingStarted', 1], // open the Getting Started pane when a session starts
   ['ilf', 1], // when re-formating use ODE style (interpreter level formatting)
   ['ime', 0], // switch to dyalog IME when Ride starts (Windows-only)
   ['indent', 4], // -1 disables autoindent
@@ -211,7 +212,7 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n  -'
     + '\n  Confirm Each Action      =AGK'
     + '\n&Help'
-    + '\n  Getting &Started         =https://dyalog.com/getting-started.htm'
+    + '\n  Getting &Started         =GST'
     + '\n  -'
     + '\n  &Ride User Guide         =RHP'
     + '\n  Dyalog &Help             =DHI'
@@ -229,7 +230,7 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n# Syntax:'
     + '\n#   &x   access key, alt+x'
     + '\n#   =CMD command code; some are special:'
-    + '\n#          LBR TTB WRP WSE AGK AGO AGC render as checkboxes'
+    + '\n#          LBR TTB WRP WSE GST AGK AGO AGC render as checkboxes'
     + '\n#          AGN AGR AGF render as one radio group'
     + '\n#   =http://example.com/  open a URL'
     + '\n#   {}   conditional display, a boolean expression'

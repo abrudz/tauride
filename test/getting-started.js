@@ -1,7 +1,7 @@
 const test = require('ava');
 const { Key } = require('webdriverio');
 const {
-  sessionLastLines, tfw, keys, click, clickAt,
+  sessionLastLines, tfw, keys, click, clickAt, drag,
 } = require('./_utils');
 
 // The Getting Started pane in the running app. The harness's own profile turns the pane off;
@@ -92,7 +92,18 @@ test('a clicked expression waits on the input line and Enter runs it', async (t)
   await lastLines(c, ['      4 2 3 + 8 5 7', '12 7 10', '      ']);
 });
 
-test('the link step offers a folder in the home directory of the interpreter', async (t) => {
+test('Undo after a click brings back the line the expression replaced', async (t) => {
+  const c = t.context.app.client;
+  await opened(c);
+  await keys(c, 'my draft');
+  await lastLines(c, ['      my draft']);
+  await clickExpression(c, '2 + 2');
+  await lastLines(c, ['      2 + 2']);
+  await c.execute(() => D.commands.UND(D.ide.wins[0].me));
+  t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().pop()), '      my draft');
+});
+
+test('the link step offers a folder where the interpreter keeps the files of its user', async (t) => {
   const c = t.context.app.client;
   await opened(c);
   const label = await c.execute(() => [...document.querySelectorAll('#gst button')]
@@ -103,7 +114,7 @@ test('the link step offers a folder in the home directory of the interpreter', a
     [line] = await c.execute(sessionLastLines, 1);
     return /LINK\.Create/.test(line);
   }, { timeout: TIMEOUT, timeoutMsg: 'the link command was not inserted' });
-  t.regex(line, /^ {6}\]LINK\.Create # "?.+[\\/]\d{8}\.\d{6}"?$/);
+  t.regex(line, /^ {6}\]LINK\.Create # ("?)(\/|[A-Z]:\\|\\\\).+[\\/]firstDyalogProj\1$/);
 });
 
 test('with the preference off the pane stays closed until it is asked for', async (t) => {
@@ -114,6 +125,81 @@ test('with the preference off the pane stays closed until it is asked for', asyn
   await c.execute(() => D.commands.GST());
   await opened(c);
   t.true(await c.execute(() => I.gst_hide.checked));
+});
+
+test('the command closes the open pane and opens the closed one', async (t) => {
+  const c = t.context.app.client;
+  await opened(c);
+  // The macOS menu is native and has no element in the page.
+  const checked = () => c.execute(() => (D.mac && D.el ? null : [...document.querySelectorAll('.menu a.m-checked')]
+    .some((a) => a.textContent.startsWith('Getting Started'))));
+  t.not(await checked(), false);
+  await c.execute(() => D.commands.GST());
+  await closed(c);
+  t.not(await checked(), true);
+  await c.execute(() => D.commands.GST());
+  await opened(c);
+  t.not(await checked(), false);
+  t.is(await c.execute(() => D.prf.gettingStarted()), 1);
+});
+
+test('the explanations stand beside the expressions only in a wide pane', async (t) => {
+  const c = t.context.app.client;
+  await opened(c);
+  const layout = (width) => c.execute((w) => {
+    D.ide.GSTwidth = w;
+    const rows = [...document.querySelectorAll('#gst .gst_group > div')].map((row) => {
+      const b = row.querySelector('button').getBoundingClientRect();
+      const s = row.querySelector('span').getBoundingClientRect();
+      return {
+        beside: s.left >= b.right && s.top < b.bottom, below: s.top >= b.bottom, left: s.left,
+      };
+    });
+    return {
+      beside: rows.every((r) => r.beside),
+      below: rows.every((r) => r.below),
+      columns: new Set(rows.map((r) => Math.round(r.left))).size,
+    };
+  }, width);
+  t.deepEqual(await layout(360), { beside: false, below: true, columns: 1 });
+  t.deepEqual(await layout(620), { beside: true, below: false, columns: 1 });
+  t.deepEqual(await layout(360), { beside: false, below: true, columns: 1 });
+});
+
+test('the pane says where the Session is as it is moved, maximised and restored', async (t) => {
+  const c = t.context.app.client;
+  await opened(c);
+  const says = async (where) => {
+    let text;
+    await c.waitUntil(async () => {
+      text = await c.execute(() => document.querySelectorAll('#gst > p')[1].textContent);
+      return text.startsWith(`The Session, ${where}, is where`);
+    }, { timeout: TIMEOUT, timeoutMsg: `the pane does not say ${where}` })
+      .catch((error) => { throw new Error(`${error.message}: ${text}`); });
+  };
+  await says('to the right');
+  await clickHeader(c, '.lm_maximise');
+  await says('the big blank text area');
+  await clickHeader(c, '.lm_maximise');
+  await says('to the right');
+  // Drags the tab of the pane to a point of the Session, given as fractions of its size.
+  const dock = async (x, y) => {
+    const [from, to] = await c.execute((fx, fy) => {
+      const tab = I.gst.closest('.lm_stack').querySelector('.lm_tab .lm_title').getBoundingClientRect();
+      const se = D.ide.wins[0].dom.getBoundingClientRect();
+      return [
+        { x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 },
+        { x: se.x + se.width * fx, y: se.y + se.height * fy },
+      ];
+    }, x, y);
+    await drag(c, from, to, { steps: 30 });
+  };
+  await dock(0.95, 0.5);
+  await says('to the left');
+  await dock(0.5, 0.95);
+  await says('above');
+  const { gst, session } = await panes(c);
+  t.true(session.left === gst.left && session.height > 0 && gst.height > 0);
 });
 
 test('closing the tab keeps the preference, and the command opens the pane again', async (t) => {

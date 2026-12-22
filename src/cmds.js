@@ -66,6 +66,7 @@ D.cmds = [
   ['EXP','Expand selection',        [D.mac?'Shift+Option+Up':'Shift+Alt+Up']],
   ['FD', 'Forward or Redo',         ['Ctrl+Shift+Enter']],
   ['FX', 'Fix the current function',D.mac?['Cmd+S']:[]],
+  ['GST','Toggle Getting Started',  []],
   ['HLP','Help',                    ['F1']],
   ['IT', 'Inline Tracing',          ['Ctrl+Alt+Enter']],
   ...D.inlineTracingViews.map(([code, label]) => [code, `Inline Tracing: ${label}`, []]),

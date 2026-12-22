@@ -313,7 +313,11 @@ D.IDE = function IDE(opts = {}) {
   // ide.promptType and ide.wins only once they have caught up.
   ide.quiescent = () => !mq.length && !blk;
   ide.tracer = () => ide.getMRUWin(1);
-  [{ comp_name: 'wse', prop_name: 'WSEwidth' }, { comp_name: 'dbg', prop_name: 'DBGwidth' }].forEach((obj) => {
+  [
+    { comp_name: 'wse', prop_name: 'WSEwidth' },
+    { comp_name: 'dbg', prop_name: 'DBGwidth' },
+    { comp_name: 'gst', prop_name: 'GSTwidth' },
+  ].forEach((obj) => {
     Object.defineProperty(ide, obj.prop_name, {
       get() {
         const comp = this.gl.root.getComponentsByName(obj.comp_name)[0];
@@ -494,7 +498,7 @@ D.IDE = function IDE(opts = {}) {
       });
     });
     c.getElement().append(u.dom);
-    ide.DBGwidth = ide.dbgw;
+    ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
     return u;
   }
   function DBG(c) {
@@ -502,7 +506,15 @@ D.IDE = function IDE(opts = {}) {
     ide.dbg = u;
     u.container = c;
     c.getElement().append(u.dom);
-    ide.WSEwidth = ide.wsew;
+    ide.WSEwidth = ide.wsew; ide.GSTwidth = ide.gstw;
+    return u;
+  }
+  function GST(c) {
+    const u = ide.gst || new D.GST();
+    ide.gst = u;
+    u.container = c;
+    c.getElement().append(u.dom);
+    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
     return u;
   }
   // A maximised item is detached from its parent's layout, but adding or removing a sibling makes
@@ -526,6 +538,7 @@ D.IDE = function IDE(opts = {}) {
   gl.registerComponent('win', Win);
   gl.registerComponent('wse', WSE);
   gl.registerComponent('dbg', DBG);
+  gl.registerComponent('gst', GST);
   // A pane drop or a maximise/restore click re-parents DOM and drops the keyboard focus to
   // body. Put it back on the element that held it, only if nothing else has taken it since.
   const focusLost = () => {
@@ -552,9 +565,11 @@ D.IDE = function IDE(opts = {}) {
     clearTimeout(sctid);
     sctid = setTimeout(() => {
       eachWin((w) => { w.stateChanged(); });
+      ide.gst && ide.gst.locate();
     }, 50);
     ide.wsew = ide.WSEwidth;
     ide.dbgw = ide.DBGwidth;
+    ide.gstw = ide.GSTwidth;
   });
   gl.on('itemDropped', (x) => {
     const w = ide.wins[x.config.componentState && x.config.componentState.id];
@@ -583,6 +598,10 @@ D.IDE = function IDE(opts = {}) {
       case 'wse':
         x.middleClick = D.prf.wse.toggle;
         cls.off('click').click(D.prf.wse.toggle);
+        break;
+      case 'gst':
+        x.middleClick = ide.hideGettingStarted;
+        cls.off('click').click(ide.hideGettingStarted);
         break;
       case 'win': {
         const { id } = x.contentItem.config.componentState;
@@ -714,9 +733,12 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   });
   D.prf.matchBrackets((x) => { eachWin((w) => { !w.bwId && w.matchBrackets(!!x); }); });
-  const togglePanel = (on, compName, compTitle, left) => {
+  const togglePanel = (on, compName, compTitle, left, w) => {
     if (!on) {
-      gl.root.getComponentsByName(compName).forEach((x) => { x.container.close(); });
+      gl.root.getComponentsByName(compName).forEach((x) => {
+        ide.restoreBeforeClose(x.container);
+        x.container.close();
+      });
       return;
     }
     // var si=D.ide.wins[0].cm.getScrollInfo() //remember session scroll position
@@ -734,19 +756,32 @@ D.IDE = function IDE(opts = {}) {
       fixedSize: true,
     }, left ? 0 : p.contentItems.length);
     // // D.ide.wins[0].me.scrollTo(si.left,si.top)
-    const w = left ? 200 : 300;
     D.ide[`${compName.toUpperCase()}width`] = w;
     D.ide[`${compName}w`] = w;
     D.ide.focusMRUWin();
   };
   const toggleWSE = (x) => {
-    togglePanel(x, 'wse', 'Workspace Explorer', 1);
+    togglePanel(x, 'wse', 'Workspace Explorer', 1, 200);
     ide.wse.refresh();
     updMenu();
   };
   const toggleDBG = (x) => {
     toggleStats();
-    togglePanel(x, 'dbg', 'Debug', 0);
+    togglePanel(x, 'dbg', 'Debug', 0, 300);
+    updMenu();
+  };
+  // The preference says whether the pane opens at startup, not whether it is open.
+  ide.gettingStartedOpen = () => gl.root.getComponentsByName('gst').length > 0;
+  ide.showGettingStarted = () => {
+    if (ide.gettingStartedOpen()) return;
+    gl._maximisedItem && gl._maximisedItem.toggleMaximise(); // it would cover the pane
+    // The pane takes its width from the Session, which keeps at least half of what it has.
+    const width = Math.min(360, Math.floor(ide.wins[0].container.width / 2));
+    togglePanel(1, 'gst', 'Getting Started', 1, width);
+    updMenu();
+  };
+  ide.hideGettingStarted = () => {
+    togglePanel(0, 'gst');
     updMenu();
   };
   if (!ide.floating) {
@@ -754,6 +789,7 @@ D.IDE = function IDE(opts = {}) {
     D.prf.dbg(toggleDBG);
     D.prf.wse() && setTimeout(() => toggleWSE(D.prf.wse()), 500);
     D.prf.dbg() && setTimeout(() => toggleDBG(D.prf.dbg()), 500);
+    D.prf.gettingStarted() && setTimeout(ide.showGettingStarted, 500);
   }
   // Restore editor focus only while this native window is still active.
   D.mac && !ide.floating && setTimeout(async () => {
@@ -914,7 +950,7 @@ D.IDE = function IDE(opts = {}) {
       }
       delete ide.wins[x.win]; ide.focusMRUWin();
       ide.refreshInlineInspectionState();
-      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
+      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
       ide.fitMaximised();
       w.tc && ide.refreshStats();
     },
@@ -1023,7 +1059,7 @@ D.IDE = function IDE(opts = {}) {
         componentState: { id: w },
         title: ee.name,
       }, ind);
-      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
+      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
       ide.fitMaximised();
       if (tc) {
         ide.getStats();

@@ -127,6 +127,102 @@ test('the pane offers the expressions of the TryAPL introduction', () => {
   ].forEach((text) => assert.ok(s.expression(text), text));
 });
 
+const words = (e) => e.textContent.replace(/\s+/g, ' ').trim();
+
+test('the pane starts with what APL is, then the Session', () => {
+  const s = setup(); s.open();
+  const [apl, session] = s.all('#gst > p').map(words);
+  assert.match(apl, /^APL is an array-oriented programming language .* how to express it to a computer\.$/);
+  assert.match(session, /^The Session, /);
+});
+
+test('the section on files adds what is defined in the Session, then edits and runs a function', () => {
+  const s = setup({ version: '21.0' }); s.open();
+  assert.deepEqual(s.all('#gst h2').map(words), ['Keep your work in files', 'Learn more']);
+  const rows = s.all('#gst .gst_group > div').map(words);
+  assert.deepEqual(rows.slice(rows.findIndex((x) => /^matrix/.test(x))), [
+    `${ARRAY_NOTATION}An array of two rows`,
+    'Turn←{⌽⍉⍵}A function to turn it',
+    'Turn matrixTest it',
+    ']LINK.Add matrix TurnSave both',
+    "⎕ED'Foo'Create/edit Foo",
+    'FooRun it',
+  ]);
+});
+
+test('the steps in the editor stand between the expression that opens it and the one that runs the function', () => {
+  const s = setup(); s.open();
+  const text = words(s.I.gst);
+  const order = [
+    'This opens an editor on a new one:',
+    "⎕ED'Foo'",
+    'Add a line such as 2+2 below its name, then press Esc to save it and close the editor.',
+    'FooRun it',
+    'To continue your work later',
+  ].map((x) => text.indexOf(x));
+  assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), `${order}`);
+});
+
+test('the link step shows a placeholder for the path', () => {
+  const s = setup(); s.open();
+  const [row] = s.all('#gst .gst_group > div').map(words).filter((x) => /LINK\.Create/.test(x));
+  assert.equal(row, ']LINK.Create # <path>Link a new folder; edit the path first if you like');
+});
+
+test('the section on files ends with the command that links the same folder again', () => {
+  const s = setup(); s.open();
+  assert.deepEqual(
+    s.all('#gst > p + h2').map((h) => h.textContent),
+    ['Learn more'],
+    'a paragraph comes right before it',
+  );
+  assert.equal(
+    words(s.all('#gst > p').pop()),
+    'To continue your work later, start by doing ]LINK.Create # <path> again.',
+  );
+});
+
+test('the pane says where the Session is from where the pane is docked', () => {
+  const s = setup(); s.open();
+  const where = (pane, session) => {
+    const rect = ([left, top, right, bottom]) => () => ({
+      left, top, right, bottom, width: right - left, height: bottom - top,
+    });
+    s.I.gst.getBoundingClientRect = rect(pane);
+    s.ide.wins[0].dom = { getBoundingClientRect: rect(session) };
+    s.ide.gst.locate();
+    return /^The Session, (.*), is where you type/.exec(words(s.all('#gst > p')[1]))[1];
+  };
+  const fallback = 'the big blank text area';
+  const hidden = [0, 0, 0, 0];
+  assert.equal(where([0, 95, 360, 700], [366, 70, 1280, 700]), 'to the right');
+  assert.equal(where([920, 95, 1280, 700], [0, 70, 914, 700]), 'to the left');
+  assert.equal(where([0, 95, 1280, 300], [0, 330, 1280, 700]), 'below');
+  assert.equal(where([0, 425, 1280, 700], [0, 70, 1280, 394]), 'above');
+  assert.equal(where([0, 95, 1280, 700], hidden), fallback, 'the pane is maximised, or in front of the Session');
+  assert.equal(where(hidden, [0, 95, 1280, 700]), fallback, 'the pane is behind another tab');
+  assert.equal(where([0, 95, 360, 700], [366, 70, 1280, 700]), 'to the right');
+});
+
+test('each entry under Learn more is a linked title and a short description', () => {
+  const s = setup(); s.open();
+  const entries = s.all('#gst li').map(words);
+  entries.forEach((x) => assert.match(x, /^[^:]+: [^:]{1,45}$/));
+  assert.deepEqual(entries.map((x) => x.split(':')[0]), s.all('#gst li > a').map(words));
+  assert.deepEqual(s.all('#gst li > a').map((a) => a.href), [
+    'https://www.dyalog.com/learn/dyalog-quick-start/',
+    'https://course.dyalog.com/',
+    'https://mastering.dyalog.com/',
+    'https://aplcart.info/',
+    'https://forums.dyalog.com/',
+  ]);
+});
+
+test('the way to bring the pane back is right below the checkbox', () => {
+  const s = setup(); s.open();
+  assert.equal(s.all('#gst label + p').map((p) => p.textContent).join(), 'Help > Getting Started brings this pane back.');
+});
+
 test('a clicked expression goes on the input line and is not executed', () => {
   const s = setup(); s.open();
   s.click(s.expression('2 + 2'));
@@ -164,32 +260,33 @@ test('an expression clicked while the Session is not at its prompt is not insert
 
 const linkButton = (s) => s.all('#gst button').find((b) => /LINK\.Create/.test(b.textContent));
 
-test('the link step names a new folder in the home directory of the interpreter', async () => {
+test('the link step names a folder where the interpreter keeps the files of its user', async () => {
   const s = setup({ silex: async () => '/home/ann' }); s.open();
   s.click(linkButton(s));
   await tick();
   assert.equal(s.queries.length, 1);
-  assert.match(s.queries[0], /'HOME'.*'USERPROFILE'/);
-  assert.equal(s.inserted.length, 1);
-  assert.match(s.inserted[0], /^ {6}\]LINK\.Create # \/home\/ann\/\d{8}\.\d{6}$/);
+  assert.match(s.queries[0], /'Win'≡.*:⊃⌽4070⌶⍬ ⋄ .*'HOME'/, 'as the interpreter itself does on Windows');
+  assert.deepEqual(s.inserted, ['      ]LINK.Create # /home/ann/firstDyalogProj']);
   assert.equal(s.ide.focused, 1);
   assert.deepEqual(s.executed, []);
 });
 
-test('the link step quotes a folder with a space and keeps the separator of its home', async () => {
-  const link = async (home) => {
-    const s = setup({ silex: async () => home }); s.open();
+test('the link step quotes a path with a space and keeps the separator of its platform', async () => {
+  const link = async (parent) => {
+    const s = setup({ silex: async () => parent }); s.open();
     s.click(linkButton(s));
     await tick();
     return s.inserted[0];
   };
-  assert.match(await link('/home/ann lee'), /^ {6}\]LINK\.Create # "\/home\/ann lee\/\d{8}\.\d{6}"$/);
-  assert.match(await link('C:\\Users\\Ann Lee'), /^ {6}\]LINK\.Create # "C:\\Users\\Ann Lee\\\d{8}\.\d{6}"$/);
-  assert.match(await link('C:\\Users\\ann'), /^ {6}\]LINK\.Create # C:\\Users\\ann\\\d{8}\.\d{6}$/);
-  assert.match(await link('/'), /^ {6}\]LINK\.Create # \/\d{8}\.\d{6}$/, 'no doubled separator');
+  const documents = 'C:\\Users\\ann\\Documents\\Dyalog APL-64 21.0 Unicode Files';
+  assert.equal(await link('/home/ann lee'), '      ]LINK.Create # "/home/ann lee/firstDyalogProj"');
+  assert.equal(await link(documents), `      ]LINK.Create # "${documents}\\firstDyalogProj"`);
+  assert.equal(await link(`${documents}\\`), `      ]LINK.Create # "${documents}\\firstDyalogProj"`, 'no doubled separator');
+  assert.equal(await link('\\\\server\\ann'), '      ]LINK.Create # \\\\server\\ann\\firstDyalogProj');
+  assert.equal(await link('/'), '      ]LINK.Create # /firstDyalogProj', 'no doubled separator');
 });
 
-test('the link step offers a path to edit when the home directory is not known', async () => {
+test('the link step offers a path to edit when the interpreter gives none', async () => {
   const link = async (silex) => {
     const s = setup({ silex }); s.open();
     s.click(linkButton(s));
@@ -199,7 +296,7 @@ test('the link step offers a path to edit when the home directory is not known',
   };
   assert.deepEqual(await link(null), [PLACEHOLDER], 'no silent execute');
   assert.deepEqual(await link(async () => { throw new Error('silex: needs 18.0'); }), [PLACEHOLDER], 'the query fails');
-  assert.deepEqual(await link(async () => ''), [PLACEHOLDER], 'neither variable is set');
+  assert.deepEqual(await link(async () => ''), [PLACEHOLDER], 'the variable is not set');
   assert.deepEqual(await link(async () => undefined), [PLACEHOLDER], 'no result');
 });
 
@@ -301,27 +398,42 @@ function commands() {
   return { ...frontend, dom };
 }
 
-test('Help > Getting Started shows the pane and opens no web page', () => {
+test('Help > Getting Started is checked while the pane is open, toggles it and opens no web page', () => {
   const { D, dom, externalUrls } = commands();
-  let shown = 0;
-  D.ide = { focusedWin: {}, showGettingStarted: () => { shown += 1; } };
-  D.installMenu(D.parseMenuDSL(D.prf.menu.getDefault()));
-  const help = dom.doc('.menu > .m-sub').toArray()
+  let open = false;
+  const install = () => D.installMenu(D.parseMenuDSL(D.prf.menu.getDefault()));
+  // As in src/ide.js, the menu is rebuilt when the pane opens or closes.
+  D.ide = {
+    focusedWin: {},
+    gettingStartedOpen: () => open,
+    showGettingStarted: () => { open = true; install(); },
+    hideGettingStarted: () => { open = false; install(); },
+  };
+  const help = () => dom.doc('.menu > .m-sub').toArray()
     .find((el) => dom.doc(el).find('> .m-opener').text() === 'Help');
-  const item = dom.doc(help).find('a').toArray()
+  const item = () => dom.doc(help()).find('a').toArray()
     .find((el) => dom.doc(el).children('span').first().text() === 'Getting Started');
-  dom.click(dom.doc(help).find('> .m-opener')[0]);
-  dom.click(item);
-  assert.equal(shown, 1);
+  const checked = () => dom.doc(item()).hasClass('m-checked');
+  const choose = () => {
+    dom.click(dom.doc(help()).find('> .m-opener')[0]);
+    dom.click(item());
+  };
+  install();
+  assert.equal(checked(), false);
+  choose();
+  assert.deepEqual([open, checked()], [true, true]);
+  choose();
+  assert.deepEqual([open, checked()], [false, false]);
+  assert.equal(D.prf.gettingStarted(), 1, 'the startup preference is not the check mark');
   assert.deepEqual(plain(externalUrls), []);
 });
 
-test('a shortcut can be given to the command that shows the pane', () => {
+test('a shortcut can be given to the command that toggles the pane', () => {
   const { D } = commands();
-  assert.deepEqual(plain(D.cmds.find(([code]) => code === 'GST')), ['GST', 'Getting Started', []]);
+  assert.deepEqual(plain(D.cmds.find(([code]) => code === 'GST')), ['GST', 'Toggle Getting Started', []]);
 });
 
-test('the command in a floating window shows the pane in its session window', () => {
+test('the command in a floating window toggles the pane in its session window', () => {
   const { D } = commands();
   const emitted = [];
   D.ide = { floating: true, ipc: { emit: (...args) => emitted.push(args) } };
@@ -348,7 +460,7 @@ test('the command in a floating window shows the pane in its session window', ()
 
 // The docking code of src/ide.js over a stand-in for GoldenLayout: one row holding the
 // Session's stack. `maximised` is the maximised stack: 'session', 'pane' or null.
-function docking({ prefs = {}, floating = false } = {}) {
+function docking({ prefs = {}, floating = false, sessionWidth = 1280 } = {}) {
   const text = read('src/ide.js');
   const part = (from, to) => {
     const start = text.indexOf(from);
@@ -391,20 +503,30 @@ function docking({ prefs = {}, floating = false } = {}) {
       .filter((s) => s.name === name).map((s) => s.component),
   };
   const ide = {
-    floating, wse: { refresh() {} }, focusMRUWin: () => log.push(['focusMRUWin']),
+    floating,
+    wins: { 0: { container: { width: sessionWidth } } },
+    wse: { refresh() {} },
+    focusMRUWin: () => log.push(['focusMRUWin']),
   };
+  const menu = []; // whether the pane was open at each rebuild of the menu
   D.ide = ide;
   vm.runInNewContext([
     part('  ide.restoreBeforeClose =', '  gl.registerComponent('),
     part('  const togglePanel =', '  // Restore editor focus only while'),
   ].join('\n'), {
-    D, ide, gl, updMenu() {}, toggleStats() {}, setTimeout: (f, ms) => timers.push([f, ms]),
+    D,
+    ide,
+    gl,
+    updMenu: () => menu.push(ide.gettingStartedOpen()),
+    toggleStats() {},
+    setTimeout: (f, ms) => timers.push([f, ms]),
   });
   return {
     D,
     ide,
     gl,
     log,
+    menu,
     start: () => timers.splice(0).forEach(([f]) => f()),
     stacks: () => row.contentItems.map((s) => s.name),
     stack: (name) => row.contentItems.find((s) => s.name === name),
@@ -419,6 +541,15 @@ test('the pane opens left of the Session at startup and leaves it the focus', ()
   assert.deepEqual(s.log, [['add', 'gst', 'Getting Started', 0], ['focusMRUWin']]);
   assert.equal(s.ide.GSTwidth, 360);
   assert.equal(s.ide.gstw, 360);
+});
+
+test('the pane takes no more than half of the width the Session has', () => {
+  const width = (sessionWidth) => {
+    const s = docking({ sessionWidth }); s.start();
+    assert.equal(s.ide.gstw, s.ide.GSTwidth);
+    return s.ide.GSTwidth;
+  };
+  assert.deepEqual([1280, 720, 700, 291].map(width), [360, 360, 350, 145]);
 });
 
 test('the other panels keep their widths and sides', () => {
@@ -459,22 +590,15 @@ test('showing the pane restores a maximised stack that would cover it', () => {
   s.ide.showGettingStarted();
   assert.equal(s.gl._maximisedItem, null);
   assert.deepEqual(s.log.slice(0, 2).map((x) => x[0]), ['toggleMaximise', 'add'], 'restored before the pane is added');
-
-  s.gl._maximisedItem = s.stack('session');
-  s.ide.showGettingStarted();
-  assert.equal(s.gl._maximisedItem, null, 'the pane was open behind it');
-
-  s.gl._maximisedItem = s.stack('gst');
-  s.ide.showGettingStarted();
-  assert.equal(s.gl._maximisedItem, s.stack('gst'), 'the pane itself stays maximised');
 });
 
-test('showing the pane brings its tab to the front of its stack', () => {
+test('the menu is rebuilt with the new state when the pane opens or closes', () => {
   const s = docking(); s.start();
-  const stack = s.stack('gst');
-  stack.active = null;
+  assert.deepEqual(s.menu, [true]);
+  s.ide.hideGettingStarted();
+  assert.deepEqual(s.menu, [true, false]);
   s.ide.showGettingStarted();
-  assert.equal(stack.active, stack.contentItems[0]);
+  assert.deepEqual(s.menu, [true, false, true]);
 });
 
 test('closing the pane leaves the preference on and restores it first if it is maximised', () => {
