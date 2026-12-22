@@ -527,7 +527,7 @@ D.IDE = function IDE(opts = {}) {
   gl.registerComponent('wse', WSE);
   gl.registerComponent('dbg', DBG);
   // A pane drop, a panel toggle or a maximise/restore click re-parents DOM and drops the keyboard
-  // focus to body. Put it back on the element that held it, only if nothing else has taken it since.
+  // focus to body. Put it back on what held it, only if nothing else has taken it since.
   const focusLost = () => {
     const a = document.activeElement;
     return document.hasFocus() && (!a || a === document.body);
