@@ -507,6 +507,7 @@ function docking({ prefs = {}, floating = false, sessionWidth = 1280 } = {}) {
     wins: { 0: { container: { width: sessionWidth } } },
     wse: { refresh() {} },
     focusMRUWin: () => log.push(['focusMRUWin']),
+    getMRUWin() {},
   };
   const menu = []; // whether the pane was open at each rebuild of the menu
   D.ide = ide;
@@ -519,6 +520,7 @@ function docking({ prefs = {}, floating = false, sessionWidth = 1280 } = {}) {
     gl,
     updMenu: () => menu.push(ide.gettingStartedOpen()),
     toggleStats() {},
+    restoreFocus() {},
     setTimeout: (f, ms) => timers.push([f, ms]),
   });
   return {

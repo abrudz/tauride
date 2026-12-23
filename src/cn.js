@@ -1021,13 +1021,12 @@
       });
     { const [a] = q.favs.querySelectorAll('a'); a && a.focus(); }
     D.configNew = () => {
-      if ($(q.rhs).is(':hidden')) {
-        toggleConfig();
-      }
+      const focusName = () => { q.fav_name.focus(); };
+      const collapsed = $(q.rhs).is(':hidden');
       const $e = $(favDOM({}));
       q.favs.appendChild($e[0]);
       $(q.favs).list('select', $e.index());
-      q.fav_name.focus();
+      collapsed ? toggleConfig(true, focusName) : focusName();
     };
     q.neu.onclick = D.configNew;
     D.configClone = () => {

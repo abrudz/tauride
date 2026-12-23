@@ -273,8 +273,10 @@ function explorer() {
     root: { contentItems: [row], getComponentsByName: () => (mounted ? [mounted] : []) },
   };
   context.updMenu = () => {};
+  context.restoreFocus = () => {};
   ide.focusMRUWin = () => {};
   ide.restoreBeforeClose = () => {};
+  ide.getMRUWin = () => {};
   const toggle = vm.runInContext(`${text.slice(text.indexOf('  const togglePanel ='), text.indexOf('  const toggleDBG ='))}; toggleWSE`, context);
   mount();
   const reply = (id, nodes) => ide.wse.replyTreeList({
