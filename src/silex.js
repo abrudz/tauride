@@ -4,10 +4,9 @@
 // ]rows leave it alone), `<tag>[0,value]`,
 // `<tag>[1,EM,Message]` or `<tag>[2]` (no result). The session folds the
 // line at its width; the JSON has no raw newlines, so dropping them rejoins it. Between the Execute
-// and the next non-zero prompt the
-// echo, output, errors and busy prompt are swallowed; other messages (e.g.
-// OpenWindow from ⎕ED) pass through. Loads as a plain script (D.silexCore)
-// and as a node module.
+// and the prompt that ends it the echo, output, errors and prompts are
+// swallowed; other messages (e.g. OpenWindow from ⎕ED) pass through. Loads as
+// a plain script (D.silexCore) and as a node module.
 (function silexModule(root) {
   const wrap = (tag, expr) => `{⍞←'${tag}',({0 1000::⎕JSON 1 ⎕DMX.EM ⎕DMX.Message⋄85::⎕JSON,2⋄⎕JSON⍠'HighRank' 'Split'⊢0(1(85⌶)⍵)}⍵),⎕UCS 10}'${expr.replace(/'/g, "''")}'`;
 
@@ -31,7 +30,7 @@
   function create(io) {
     const queue = [];
     const held = []; // the IDE's own sends made while a silent execute runs
-    let cur = null; // { tag, resolve, reject, result }
+    let cur = null; // { tag, resolve, reject, result, started, text }
     let prompt = io.prompt ? io.prompt() : 0;
     const forward = io.forward || io.send;
     const changed = io.changed || (() => {});
@@ -87,7 +86,11 @@
         const t = args.type;
         prompt = t;
         if (!cur) { pump(); return false; }
-        if (t === 0) return true;
+        // The prompt after the echo only says that the query has started. It is 0, or 1
+        // while other threads are suspended. A ready prompt after that ends the query.
+        const { started } = cur;
+        cur.started = true;
+        if (t === 0 || (t === 1 && !started && cur.text == null)) return true;
         if (t !== 1) { // ⍞ or ⎕ input: a silent query cannot have any
           cur.askedInput = true;
           own(() => io.send('StrongInterrupt', {})); // a weak one does not end ⍞ input
@@ -101,7 +104,9 @@
       if (name === 'EchoInput' || name === 'HadError') return true;
       if (name === 'AppendSessionOutput') {
         const s = args.result || '';
-        if (cur.text != null) cur.text += s;
+        // The echo of the query itself: an earlier prompt belonged to another thread.
+        if (cur.text == null && s.includes(`'${cur.tag}'`)) cur.started = false;
+        else if (cur.text != null) cur.text += s;
         else if (s.startsWith(cur.tag)) cur.text = s.slice(cur.tag.length);
         return true;
       }

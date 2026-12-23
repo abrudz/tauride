@@ -146,6 +146,7 @@ test('interrupts pass straight through to a query in flight', () => {
 test('a query interrupted before it answers rejects as interrupted', async () => {
   const { s } = fake();
   const p = s.run('⎕DL 9');
+  s.filter('SetPromptType', { type: 0 });
   s.send('WeakInterrupt', {});
   s.filter('SetPromptType', { type: 1 });
   await assert.rejects(p, /interrupted/);
@@ -216,4 +217,51 @@ test('a query after SetThread runs without waiting for a prompt', () => {
   s.send('SetThread', { tid: 2 });
   s.run('1+1');
   assert.deepEqual(sent.map(([n]) => n), ['SetThread', 'Execute']);
+});
+
+// While threads are suspended the interpreter sends a ready prompt where the busy
+// one belongs, before the expression runs (#323).
+const echo = (sent) => ({ result: sent.at(-1)[1].text, type: 14 });
+
+test('a ready prompt in place of the busy one does not end the query', async () => {
+  const { s, sent } = fake();
+  const p = s.run('1');
+  assert.ok(s.filter('AppendSessionOutput', echo(sent)));
+  assert.ok(s.filter('SetPromptType', { type: 1 }));
+  assert.equal(s.busy(), true);
+  assert.ok(s.filter('AppendSessionOutput', { result: 'T1-RIDE:[0,1]\n', type: 2 }));
+  assert.ok(s.filter('SetPromptType', { type: 1 }));
+  assert.equal(await p, 1);
+  assert.equal(s.busy(), false);
+});
+
+test('a prompt from another thread before the echo does not count towards the query', async () => {
+  const { s, sent } = fake();
+  const p = s.run('1');
+  s.filter('SetPromptType', { type: 1 });
+  s.filter('AppendSessionOutput', echo(sent));
+  s.filter('SetPromptType', { type: 1 });
+  s.filter('AppendSessionOutput', { result: 'T1-RIDE:[0,1]\n', type: 2 });
+  s.filter('SetPromptType', { type: 1 });
+  assert.equal(await p, 1);
+});
+
+test('a query that prints nothing ends at its second ready prompt', async () => {
+  const { s, sent } = fake();
+  const p = s.run('1');
+  s.filter('AppendSessionOutput', echo(sent));
+  s.filter('SetPromptType', { type: 1 });
+  s.filter('SetPromptType', { type: 1 });
+  await assert.rejects(p, /no result/);
+});
+
+test('a query that asks for input after an early ready prompt is interrupted', async () => {
+  const { s, sent } = fake();
+  const p = s.run('⍞');
+  s.filter('AppendSessionOutput', echo(sent));
+  s.filter('SetPromptType', { type: 1 });
+  s.filter('SetPromptType', { type: 4 });
+  assert.deepEqual(sent.at(-1), ['StrongInterrupt', {}]);
+  s.filter('SetPromptType', { type: 1 });
+  await assert.rejects(p, /asked for input/);
 });
