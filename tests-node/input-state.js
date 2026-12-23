@@ -4,11 +4,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+// eslint-disable-next-line import/no-extraneous-dependencies -- cheerio is a dev dependency
+const cheerio = require('cheerio');
 
 const root = process.env.TAURIDE_TEST_ROOT || path.resolve(__dirname, '..');
 // eslint-disable-next-line import/no-dynamic-require -- the root comes from the environment
 const ideCore = require(path.resolve(root, 'src', 'ide_core.js'));
 const source = fs.readFileSync(path.join(root, 'src/ide.js'), 'utf8');
+const page = cheerio.load(fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
+const icons = page('#sb_busy_icon').children().toArray().map((e) => page(e));
+
+// The names of the icons that the status bar shows.
+const shownIcons = ({ sb_busy_icon: box }) => (box.hidden ? [] : box.children)
+  .filter((e) => !e.hidden).map((e) => e.dataset.name);
 
 function load() {
   const I = {
@@ -17,7 +25,10 @@ function load() {
     sb: { hidden: false },
     sb_busy: { hidden: true },
     sb_input_state: { textContent: '' },
-    sb_busy_icon: { hidden: true },
+    sb_busy_icon: {
+      hidden: page('#sb_busy_icon').is('[hidden]'),
+      children: icons.map((e) => ({ hidden: e.is('[hidden]'), dataset: { name: e.attr('data-name') } })),
+    },
   };
   for (const name of ['ml', 'io', 'trap', 'dq', 'cc', 'gc']) I[`sb_${name}`] = {};
   const pref = Object.assign(() => 0, { toggle() {} });
@@ -69,14 +80,23 @@ test('input availability distinguishes identification, all prompt modes, and unk
   assert.equal(typeof ide.updateInputState, 'function', 'IDE must render input availability');
   ide.updateInputState();
   assert.equal(I.sb_input_state.textContent, 'Interpreter unavailable');
+  assert.deepEqual(shownIcons(I), ['circle-exclamation']);
   handlers.Identify(identity);
   assert.equal(I.sb_input_state.textContent, 'Interpreter unavailable');
-  for (const [type, text] of [[0, 'Busy'], [1, 'Ready'], [2, 'Enter expression (⎕)'],
-    [3, 'Multiline input'], [4, 'Enter text (⍞)'], [5, 'Awaiting input'], [99, 'Input status unknown']]) {
+  assert.deepEqual(shownIcons(I), ['circle-exclamation']);
+  for (const [type, text, icon] of [
+    [0, 'Busy', 'clock'],
+    [1, 'Ready', 'circle-check'],
+    [2, 'Enter expression', 'circle-quad'],
+    [3, 'Multiline input', 'circle-ellipsis-vertical'],
+    [4, 'Enter text', 'circle-quote-quad'],
+    [5, 'Awaiting input', 'circle-question'],
+    [99, 'Input status unknown', 'circle'],
+  ]) {
     handlers.SetPromptType({ type });
     assert.equal(I.sb_input_state.textContent, text);
     assert.equal(I.sb_busy.hidden, false);
-    assert.equal(I.sb_busy_icon.hidden, type !== 0);
+    assert.deepEqual(shownIcons(I), [icon]);
     assert.equal(se.promptType, type);
   }
 });
@@ -85,21 +105,35 @@ test('recoverable errors and unsupported status subscription preserve input stat
   const { ide, I, handlers } = load();
   handlers.Identify(identity);
   handlers.SetPromptType({ type: 4 });
-  assert.equal(I.sb_input_state.textContent, 'Enter text (⍞)');
+  assert.equal(I.sb_input_state.textContent, 'Enter text');
   I.sb.hidden = true;
   handlers.SetPromptType({ type: 2 });
   handlers.HadError();
   handlers.UnknownCommand({ name: 'Subscribe' });
-  assert.equal(I.sb_input_state.textContent, 'Enter expression (⎕)');
+  assert.equal(I.sb_input_state.textContent, 'Enter expression');
   assert.equal(I.sb_busy.hidden, false);
   I.sb.hidden = false;
-  assert.equal(I.sb_input_state.textContent, 'Enter expression (⎕)');
+  assert.equal(I.sb_input_state.textContent, 'Enter expression');
   ide.die();
   assert.equal(I.sb_input_state.textContent, 'Disconnected');
   for (const type of [0, 1, 4]) handlers.SetPromptType({ type });
   handlers.Identify(identity);
   assert.equal(I.sb_input_state.textContent, 'Disconnected');
-  assert.equal(I.sb_busy_icon.hidden, true);
+  assert.deepEqual(shownIcons(I), ['circle-xmark']);
+});
+
+// Font Awesome replaces a name that it does not have with a placeholder.
+test('every input state icon has a drawing of its own or a glyph in the bundled Font Awesome', () => {
+  const bundle = fs.readFileSync(path.join(root, 'lib/fontawesome-all.min.js'), 'utf8');
+  assert.deepEqual(icons.map((e) => e.attr('data-name')).sort(), [
+    'circle', 'circle-check', 'circle-ellipsis-vertical', 'circle-exclamation', 'circle-quad',
+    'circle-question', 'circle-quote-quad', 'circle-xmark', 'clock',
+  ]);
+  for (const icon of icons) {
+    const [, glyph] = /\bfa-([a-z-]+)/.exec(icon.find('.fas').attr('class')) || [];
+    const drawn = glyph ? new RegExp(`[{,]"?${glyph}"?:\\[`).test(bundle) : icon.find('svg path').length > 0;
+    assert.ok(drawn, icon.attr('data-name'));
+  }
 });
 
 test('floating editors do not present an unsynchronized session input state', () => {

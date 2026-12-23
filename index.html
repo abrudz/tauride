@@ -278,7 +278,29 @@
 <div id=sb hidden>
   <div id=sb_left >
     <div id=sb_busy role=status aria-live=polite aria-atomic=true hidden>
-      <span id=sb_busy_icon aria-hidden=true hidden><span class="fas fa-clock"></span></span>
+      <span id=sb_busy_icon aria-hidden=true>
+        <span data-name=circle-xmark hidden><span class="fas fa-times-circle"></span></span>
+        <span data-name=circle-exclamation hidden><span class="fas fa-exclamation-circle"></span></span>
+        <span data-name=clock hidden><span class="fas fa-clock"></span></span>
+        <span data-name=circle-check hidden><span class="fas fa-check-circle"></span></span>
+        <span data-name=circle-quad hidden>
+          <svg class="svg-inline--fa fa-w-16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <path fill="currentColor" fill-rule="evenodd" d="M256 8a248 248 0 1 0 0 496a248 248 0 1 0 0-496zM168 72h176a48 48 0 0 1 48 48v272a48 48 0 0 1-48 48h-176a48 48 0 0 1-48-48v-272a48 48 0 0 1 48-48zM168 120h176v272h-176z" />
+          </svg>
+        </span>
+        <span data-name=circle-ellipsis-vertical hidden>
+          <svg class="svg-inline--fa fa-w-16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <path fill="currentColor" fill-rule="evenodd" d="M256 8a248 248 0 1 0 0 496a248 248 0 1 0 0-496zM256 98a42 42 0 1 0 0 84a42 42 0 1 0 0-84zM256 214a42 42 0 1 0 0 84a42 42 0 1 0 0-84zM256 330a42 42 0 1 0 0 84a42 42 0 1 0 0-84z" />
+          </svg>
+        </span>
+        <span data-name=circle-quote-quad hidden>
+          <svg class="svg-inline--fa fa-w-16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <path fill="currentColor" fill-rule="evenodd" d="M256 8a248 248 0 1 0 0 496a248 248 0 1 0 0-496zM168 72h176a48 48 0 0 1 48 48v272a48 48 0 0 1-48 48h-176a48 48 0 0 1-48-48v-272a48 48 0 0 1 48-48zM168 120h64v96a24 24 0 0 0 48 0v-96h64v272h-176z" />
+          </svg>
+        </span>
+        <span data-name=circle-question hidden><span class="fas fa-question-circle"></span></span>
+        <span data-name=circle hidden><span class="fas fa-circle"></span></span>
+      </span>
       <span id=sb_input_state></span>
     </div>
   </div>

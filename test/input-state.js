@@ -8,15 +8,16 @@ tfw.init({ src: 'se', interpreter: true });
 
 async function display(c) {
   return c.execute(() => {
-    const icon = document.getElementById('sb_busy_icon');
-    const clock = document.querySelector('#sb_busy_icon svg, svg#sb_busy_icon');
-    const rect = clock && clock.getBoundingClientRect();
+    const drawn = (e) => {
+      const svg = e.querySelector('svg');
+      const rect = svg && svg.getBoundingClientRect();
+      return !!rect && rect.width > 0 && rect.height > 0;
+    };
     return {
       text: document.getElementById('sb_input_state')?.textContent || '',
       prompt: D.ide.wins[0].promptType,
       readOnly: D.ide.wins[0].me.getOption(monaco.editor.EditorOption.readOnly),
-      iconVisible: !!clock && getComputedStyle(icon).display !== 'none'
-        && getComputedStyle(clock).display !== 'none' && rect.width > 0 && rect.height > 0,
+      icons: [...document.getElementById('sb_busy_icon').children].filter(drawn).map((e) => e.dataset.name),
     };
   });
 }
@@ -32,42 +33,60 @@ async function execute(c, text) {
   await c.execute((expression) => D.ide.exec([expression], 0), text);
 }
 
+async function waitIcons(c) {
+  await c.waitUntil(
+    async () => c.execute(() => !!document.querySelector('#sb_busy_icon svg')
+      && !document.querySelector('#sb_busy_icon .fas:not(svg)')),
+    { timeout: 10000, timeoutMsg: 'FontAwesome did not convert the input state icons to SVG' },
+  );
+}
+
 test('input-state-real-interpreter-busy-ready-text-expression-and-multiline', async (t) => {
   const c = t.context.app.client;
-  await c.waitUntil(
-    async () => c.execute(() => !!document.querySelector('#sb_busy_icon svg, svg#sb_busy_icon')),
-    { timeout: 10000, timeoutMsg: 'FontAwesome did not convert the Busy clock to SVG' },
-  );
-  t.is((await display(c)).text, 'Ready');
-  t.false((await display(c)).readOnly);
+  await waitIcons(c);
+  t.deepEqual(await display(c), {
+    text: 'Ready', prompt: 1, readOnly: false, icons: ['circle-check'],
+  });
   await execute(c, '⎕DL 1');
   await waitPrompt(c, 0);
   t.deepEqual(await display(c), {
-    text: 'Busy', prompt: 0, readOnly: true, iconVisible: true,
+    text: 'Busy', prompt: 0, readOnly: true, icons: ['clock'],
   });
   await waitPrompt(c, 1);
   t.is((await display(c)).text, 'Ready');
-  t.false((await display(c)).iconVisible);
+  t.deepEqual((await display(c)).icons, ['circle-check']);
   await execute(c, 'auditInputText←⍞');
   await waitPrompt(c, 4);
   t.deepEqual(await display(c), {
-    text: 'Enter text (⍞)', prompt: 4, readOnly: false, iconVisible: false,
+    text: 'Enter text', prompt: 4, readOnly: false, icons: ['circle-quote-quad'],
   });
   await execute(c, 'hello from input state test');
   await waitPrompt(c, 1);
   await execute(c, 'auditInputValue←⎕');
   await waitPrompt(c, 2);
-  t.is((await display(c)).text, 'Enter expression (⎕)');
-  t.false((await display(c)).readOnly);
+  t.deepEqual(await display(c), {
+    text: 'Enter expression', prompt: 2, readOnly: false, icons: ['circle-quad'],
+  });
   await execute(c, '2+2');
   await waitPrompt(c, 1);
   await execute(c, '∇ auditInputFunction');
   await waitPrompt(c, 3);
-  t.is((await display(c)).text, 'Multiline input');
-  t.false((await display(c)).readOnly);
+  t.deepEqual(await display(c), {
+    text: 'Multiline input', prompt: 3, readOnly: false, icons: ['circle-ellipsis-vertical'],
+  });
   await c.execute(() => D.commands.EMI(D.ide.wins[0].me));
   await waitPrompt(c, 1);
   t.is((await display(c)).text, 'Ready');
+});
+
+test('input-state-label-keeps-its-place-when-the-state-changes', async (t) => {
+  const c = t.context.app.client;
+  await waitIcons(c);
+  const places = await c.execute(() => [1, 0, 2, 3, 4, 5, 99, 1].map((type) => {
+    D.ide.handlers.SetPromptType({ type });
+    return document.getElementById('sb_input_state').getBoundingClientRect().left;
+  }));
+  t.deepEqual([...new Set(places)], [places[0]]);
 });
 
 tauriTest('input-state-accessible-current-while-hidden-narrow-layout-and-disconnection', async (t) => {
@@ -88,7 +107,7 @@ tauriTest('input-state-accessible-current-while-hidden-narrow-layout-and-disconn
   await c.execute(() => D.prf.sbar(0));
   await execute(c, 'auditHiddenInput←⎕');
   await waitPrompt(c, 2);
-  t.is((await display(c)).text, 'Enter expression (⎕)');
+  t.is((await display(c)).text, 'Enter expression');
   t.true(await c.execute(() => I.sb.hidden));
   await c.execute(() => D.prf.sbar(1));
   await c.setWindowSize(320, 600);
@@ -101,14 +120,16 @@ tauriTest('input-state-accessible-current-while-hidden-narrow-layout-and-disconn
       && state.width > 0 && state.left >= bar.left && state.right <= bar.right + 1
       && state.bottom <= bar.bottom + 1 && state.height <= bar.height + 1;
   }), { timeout: 3000, timeoutMsg: 'Input label overflowed the narrow zoomed status bar' });
-  t.is((await display(c)).text, 'Enter expression (⎕)');
-  t.is(await c.execute(() => I.sb_busy.title), 'Enter expression (⎕)');
+  t.is((await display(c)).text, 'Enter expression');
+  t.is(await c.execute(() => I.sb_busy.title), 'Enter expression');
   await execute(c, '2+2');
   await waitPrompt(c, 1);
   await c.execute(() => D.ide.handlers.SetPromptType({ type: 5 }));
   t.is((await display(c)).text, 'Awaiting input');
+  t.deepEqual((await display(c)).icons, ['circle-question']);
   await c.execute(() => D.ide.handlers.SetPromptType({ type: 99 }));
   t.is((await display(c)).text, 'Input status unknown');
+  t.deepEqual((await display(c)).icons, ['circle']);
   await c.execute(() => D.ide.handlers.UnknownCommand({ name: 'Subscribe' }));
   t.is((await display(c)).text, 'Input status unknown');
   await c.execute(() => {
@@ -117,5 +138,5 @@ tauriTest('input-state-accessible-current-while-hidden-narrow-layout-and-disconn
     D.ide.handlers.Identify({ arch: 'U/64', apiVersion: 0, version: '20.0' });
   });
   t.is((await display(c)).text, 'Disconnected');
-  t.false((await display(c)).iconVisible);
+  t.deepEqual((await display(c)).icons, ['circle-xmark']);
 });
