@@ -24,6 +24,7 @@ const EXCLUDED = {
   CNCP: 'acts on the connection screen',
   OWS: 'opens a file picker',
   LNK: 'opens a folder picker',
+  ONB: 'opens a file picker',
   DMR: 'opens a file picker',
   DHI: 'opens a URL',
   RHP: 'opens a URL',
