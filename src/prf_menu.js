@@ -19,6 +19,7 @@
     // A preference change rebuilds the menu (src/ide.js), so the radio group
     // shows the level at the time of parsing.
     const level = D.integrationLevel();
+    const place = D.htmlPlace();
     const extraOpts = {
       ASW: { checkBoxPref: D.prf.autoStatus },
       LN: { checkBoxPref: D.prf.lineNums },
@@ -37,6 +38,9 @@
       AGN: { group: 'integration', checked: level === null },
       AGR: { group: 'integration', checked: level === 'observe' },
       AGF: { group: 'integration', checked: level === 'control' },
+      HTW: { group: 'htmlOutput', checked: place === 'window' },
+      HTP: { group: 'htmlOutput', checked: place === 'pane' },
+      HTS: { group: 'htmlOutput', checked: place === 'session' },
       AGK: { checkBoxPref: D.prf.agentConfirm, isEnabled: () => D.integrationLevel() === 'control' },
     };
     D.inlineTracingViews.forEach(([code]) => {

@@ -24,7 +24,31 @@ The View menu includes options that enable the appearance of the Dyalog Session 
 - show/hide the [Workspace Explorer](the_dyalog_development_environment.md/#workspace-explorer)
 - show/hide the [debug information window](the_dyalog_development_environment.md/#debug-information-window)
 - change the font size in all windows in the Session
+- choose where the output of `3500⌶` is shown (see [HTML Output](#html-output))
 - configure the display/functionality of the **Trace/Edit** windows
+
+### HTML Output
+
+`View > HTML Output` chooses where the HTML that `3500⌶` sends is shown, from the next call on:
+
+- **Window** (the default): a window of its own, which each call reuses.
+- **Pane**: a pane to the right of the Session, which each call reuses. If you close it, the next call opens it again.
+- **Session**: a box in the Session, below the output so far. Each call adds one, and the latest 50 are kept. A box is as tall as its page, up to what fits in the Session together with the prompt. Click a box to scroll or use its page; until then the mouse wheel scrolls the Session. `View > Clear Visible History` removes the boxes.
+
+Scripts and redirects work in all three, except that scripts do not run in a window when Ride itself runs in a browser. In a pane or the Session a page has no access to Ride or to your files, and also:
+
+- it has no cookies or local storage
+- a site that does not allow itself to be framed shows nothing; use a window for such a site
+- a script that never ends can make the Session stop responding
+
+The command codes are `HTW`, `HTP` and `HTS`, with no default keyboard shortcuts. If you have customised the menu, add these lines under View in the Menu preferences:
+
+```
+  HTML Output
+    Window                   =HTW
+    Pane                     =HTP
+    Session                  =HTS
+```
 
 ## Preferences Dialog Box
 

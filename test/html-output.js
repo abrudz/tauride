@@ -49,6 +49,14 @@ async function probed(c, n = 1) {
   return probes(c);
 }
 
+// Checks that the line at the prompt becomes text, which a key taken by a page
+// would prevent.
+async function typed(t, c, text) {
+  const line = () => c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().at(-1).trim());
+  await c.waitUntil(async () => await line() === text, { timeout: 3000 }).catch(() => {});
+  t.is(await line(), text);
+}
+
 const rect = (c, selector) => c.execute((s) => {
   const e = s === 'session' ? D.ide.wins[0].dom : document.querySelector(s);
   const {
@@ -163,17 +171,38 @@ test('each page replaces the last in the one pane, and its title is shown as tex
   t.is(await count(c, FRAME.pane), 1);
 });
 
+const paneInView = (c) => wait(c, () => {
+  const e = document.querySelector('.html_pane');
+  if (!e) return false;
+  const r = e.getBoundingClientRect();
+  return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+}, 'The pane is not in view');
+
 test('the pane is in view when the Session was maximised', async (t) => {
   const c = t.context.app.client;
   await choose(c, 'pane');
   await c.execute(() => { D.ide.wins[0].focus(); D.commands.ZM(D.ide.wins[0].me); });
   await show(c, 'text');
-  await wait(c, (s) => {
-    const e = document.querySelector(s);
-    const at = e && e.getBoundingClientRect();
-    return at && document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2) === e;
-  }, 'The pane is not in view', FRAME.pane);
+  await paneInView(c);
   t.true((await rect(c, 'session')).right <= (await rect(c, FRAME.pane)).left);
+});
+
+test('the pane is in view when an editor was maximised', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'pane');
+  await run(c, ')ED abc');
+  await wait(c, () => Object.keys(D.ide.wins).length === 2, 'The editor did not open');
+  const maximise = () => c.execute(() => {
+    const button = [...document.querySelectorAll('.lm_maximise')].find((e) => e.offsetWidth);
+    const r = button && button.getBoundingClientRect();
+    return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await c.waitUntil(maximise, { timeout: 5000 });
+  await click(c, await maximise());
+  await wait(c, () => !!document.querySelector('.lm_maximised'), 'The editor was not maximised');
+  await show(c, 'text');
+  await paneInView(c);
+  t.pass();
 });
 
 test('a closed pane stays closed until the next page', async (t) => {
@@ -344,30 +373,36 @@ zfTest('the wheel scrolls the Session over a box, and the page once the box is c
   await boxHeight(c, 200, 5000);
   await delay(300);
   const top = () => c.execute(() => D.ide.wins[0].me.getScrollTop());
-  // Chrome sends the wheel to what it first turned over until it has been still for half a second.
-  const wheel = async (dy) => { await c.page.mouse.wheel(0, dy); await delay(700); };
+  // Chrome sends the wheel to what it first turned over until it has been still
+  // for half a second, which starts when the last turn has had its effect.
+  const wheel = async (dy, effect) => {
+    await c.page.mouse.wheel(0, dy);
+    await c.waitUntil(effect, { timeout: 5000 }).catch(() => {});
+    await delay(700);
+  };
   const middle = async () => {
     const r = await rect(c, '.html_box');
     return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
   };
   const start = await top();
+  const above = async () => await top() < start;
   await moveTo(c, await middle());
-  await wheel(-60);
+  await wheel(-60, above);
   t.true(await top() < start, 'the Session scrolls while the box is not active');
-  await wheel(60);
+  await wheel(60, async () => await top() === start);
   t.is(await top(), start);
   t.deepEqual(await probes(c), []);
 
   const at = await middle();
   await clickAt(c, at.x, at.y);
-  await wheel(100);
+  await wheel(100, async () => (await probes(c)).length > 0);
   t.is(await top(), start, 'the Session stays');
   t.deepEqual((await probes(c)).slice(-1), [100], 'the page scrolls');
 
   const session = await rect(c, 'session');
   await moveTo(c, { x: at.x, y: session.bottom - 5 });
   await moveTo(c, await middle());
-  await wheel(-60);
+  await wheel(-60, above);
   t.true(await top() < start, 'the box is inactive again once the pointer has left it');
 });
 
@@ -399,7 +434,30 @@ PLACES.forEach((place) => {
     </script>`);
     await probed(c, 1);
     await keys(c, 'abc');
-    t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().at(-1).trim()), 'abc');
+    await typed(t, c, 'abc');
+  });
+
+  test(`a field in the ${place} gets what is typed once it is clicked, also when the pointer has left`, async (t) => {
+    const c = t.context.app.client;
+    await collect(c);
+    await choose(c, place);
+    await show(c, `<body style="margin:0"><input id=i style="display:block;width:200px;height:60px">
+      <script>i.oninput = () => parent.postMessage({ probe: i.value }, '*');
+      parent.postMessage({ probe: '' }, '*')</script>`);
+    await probed(c, 1);
+    await wait(c, (s) => document.querySelector(s).parentElement.clientHeight >= 60, 'The page has no height', FRAME[place]);
+    const { left, top } = await rect(c, FRAME[place]);
+    await clickAt(c, left + 40, top + 30); // a box takes the first click to become live
+    await delay(200);
+    await clickAt(c, left + 42, top + 31);
+    await delay(200);
+    const session = await rect(c, 'session');
+    await moveTo(c, { x: session.left + 300, y: session.bottom - 20 });
+    await keys(c, 'abc');
+    await wait(c, () => window.probes.at(-1) === 'abc', 'The field did not get the text');
+    await clickAt(c, session.left + 300, session.bottom - 20);
+    await keys(c, 'de');
+    await typed(t, c, 'de');
   });
 
   test(`a page in the ${place} reaches neither the session window nor Ride's port`, async (t) => {
@@ -416,7 +474,7 @@ PLACES.forEach((place) => {
       const attempt = (name, f) => { try { r[name] = f() ? 'worked' : 'nothing'; } catch (e) { r[name] = 'refused'; } };
       attempt('session', () => parent.D);
       attempt('storage', () => localStorage);
-      attempt('cookies', () => { document.cookie = 'a=1'; return true; });
+      attempt('cookies', () => { document.cookie = 'a=1'; return document.cookie; });
       attempt('popup', () => open('about:blank'));
       attempt('window', () => { top.location = 'about:blank'; return true; });
       attempt('socket', () => { new WebSocket('ws://127.0.0.1:${server.address().port}/'); return false; });

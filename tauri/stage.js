@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, '..');
 const out = path.join(root, '_', 'tauri-dist');
 
 const entries = [
-  'index.html', 'about.html', 'dialog.html', 'status.html', 'log.html', 'empty.html',
+  'index.html', 'about.html', 'dialog.html', 'status.html', 'log.html', 'empty.html', 'html_frame.html',
   'D.png', 'favicon.ico', 'favicon.png', 'licence',
   'src', 'lib', 'style', '_/version.js', '_/monaco',
   'node_modules/jquery/dist',

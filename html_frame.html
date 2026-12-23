@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+<head>
+  <title></title>
+  <meta charset=utf-8>
+  <meta http-equiv="Content-Security-Policy" content="default-src http: https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src http: https: data: blob: wss:">
+  <script>
+    // Shows the HTML that the session page sends (src/html_output.js). The HTML
+    // is not trusted: it runs here only in a sandboxed frame, whose origin is
+    // opaque and so has no access to Ride. The policy above outlives the write.
+    if (window.origin === 'null' && window.parent !== window) {
+      const say = (message) => window.parent.postMessage(message, '*');
+      // The height the page needs, which is its content's if that is shorter
+      // than the frame.
+      const needed = () => {
+        const view = document.scrollingElement || document.documentElement;
+        const bar = window.innerHeight - view.clientHeight;
+        if (view.scrollHeight > view.clientHeight) return view.scrollHeight + bar;
+        const content = document.createRange();
+        content.selectNodeContents(document.body);
+        const { bottom } = content.getBoundingClientRect();
+        return Math.ceil(bottom + parseFloat(getComputedStyle(document.body).marginBottom)) + bar;
+      };
+      const show = (html) => {
+        document.open();
+        document.write(html);
+        document.close();
+        let view = window.innerHeight;
+        const tell = () => {
+          // What changes with the frame's own height says nothing about the
+          // content; answering it would never end for one sized in vh.
+          if (window.innerHeight !== view) view = window.innerHeight;
+          else if (document.body) say({ height: needed() });
+        };
+        const watch = () => {
+          tell(); // the observer waits while the frame is out of view
+          const sizes = new ResizeObserver(tell);
+          [document.documentElement, document.body].forEach((e) => e && sizes.observe(e));
+        };
+        if (document.readyState === 'complete') watch();
+        else window.addEventListener('load', watch);
+        // Another page takes its place, whose height is not known.
+        window.addEventListener('pagehide', () => say({ gone: true }));
+      };
+      window.addEventListener('message', (e) => {
+        if (e.source === window.parent && typeof e.data.html === 'string') show(e.data.html);
+      });
+      // The token in the address shows the session page that it is this page
+      // that asks, and not one the frame has moved on to.
+      say({ ready: window.location.hash.slice(1) });
+    } else if (window.parent !== window) {
+      // A copy of this page that needs no server. A page made from a blob takes
+      // the policy of the page that opens it: this one's, and not the session
+      // page's, which would stop its scripts.
+      let copy;
+      window.fill = (frame, token) => {
+        copy = copy || URL.createObjectURL(new Blob(
+          [`<!doctype html>${document.documentElement.outerHTML}`],
+          { type: 'text/html;charset=utf-8' },
+        ));
+        frame.contentWindow.location.replace(`${copy}#${token}`);
+      };
+    }
+  </script>
+</head>
+<body></body>
+</html>
