@@ -91,7 +91,7 @@
       if (name === 'SetPromptType') {
         const t = args.type;
         prompt = t;
-        if (!cur) { pump(); return false; }
+        if (!cur) return false; // the next query goes out from handled()
         // The prompt after the echo only says that the query has started. It is 0, or 1
         // while other threads are suspended. A ready prompt after that ends the query.
         const { started } = cur;
@@ -122,6 +122,11 @@
       }
       return false;
     }
+
+    // Call once the IDE has handled a message that filter() let through. A waiting query
+    // starts here and not in filter(): the desktop's send drops an Execute until the
+    // IDE knows of the ready prompt.
+    const handled = () => pump();
 
     // The IDE's sends go through here. While a silent execute is in flight
     // a resuming message waits, or its output would be taken for ours; once
@@ -167,7 +172,7 @@
     }
 
     return {
-      run, filter, send, cancel, claims, busy: () => !!cur || queue.length > 0,
+      run, filter, handled, send, cancel, claims, busy: () => !!cur || queue.length > 0,
     };
   }
 
