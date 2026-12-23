@@ -8,7 +8,7 @@
  *   CSS px in the window's viewport.
  * @typedef {{
  *   id: string,
- *   kind: 'session'|'editor'|'tracer'|'wse'|'dbg',
+ *   kind: 'session'|'editor'|'tracer'|'wse'|'threads'|'sistack',
  *   active: boolean,
  *   display: string,
  *   rect: Rect,
@@ -18,7 +18,7 @@
  *   toolbar: boolean|null,
  *   above: number,
  * }} PaneSnapshot
- *   `id` is 'session', 'wse' or 'dbg' for those panes and the model pane id for editors
+ *   `id` is the kind for the session and the panels, and the model pane id for editors
  *   and tracers. `active` is the active tab of its stack and `display` the computed
  *   display of the pane's element; an inactive tab must have 'none'. `rect` is the
  *   pane's content element, the parent that `monaco` (Monaco's layout size) is
@@ -29,9 +29,9 @@
  *   toolbar is shown, null where it is not measured: inactive tabs, inline inspection
  *   windows and the other kinds. Panes without the field count as not measured.
  * @typedef {{
- *   lbar:boolean, sbar:boolean, menuBar:boolean, wse:boolean, dbg:boolean,
+ *   lbar:boolean, sbar:boolean, menuBar:boolean, wse:boolean, threads:boolean, sistack:boolean,
  * }} Chrome  Presence of the language bar, status bar, HTML menu bar,
- *   Workspace Explorer and Debug panel.
+ *   Workspace Explorer, Threads and SI Stack.
  * @typedef {{
  *   gl: string[],
  *   panes: PaneSnapshot[],
@@ -116,22 +116,24 @@ const modePrefs = (mode) => {
   throw new Error(`unknown mode ${mode}`);
 };
 
-const PREFS = ['floating', 'floatSingle', 'editWinsRememberPos', 'wse', 'dbg', 'lbar', 'sbar', 'showEditorToolbar'];
+const PREFS = ['floating', 'floatSingle', 'editWinsRememberPos', 'wse', 'threads', 'sistack', 'lbar', 'sbar', 'showEditorToolbar'];
 const DEFAULT_PREFS = {
   floating: false,
   floatSingle: false,
   editWinsRememberPos: false,
   wse: false,
-  dbg: false,
+  threads: false,
+  sistack: false,
   lbar: true,
   sbar: true,
   showEditorToolbar: true,
 };
+const PANELS = new Set(['wse', 'threads', 'sistack']);
 const VIA = ['EP', 'QT', 'button', 'CAW'];
 // Windows shorter than this are not walked: small-window behaviour is undecided (issue #106).
 const MIN_HEIGHT = 520;
 const WSE_WIDTH = 200;
-const DBG_WIDTH = 300;
+const DEBUG_WIDTH = 300; // of the column that Threads and SI Stack share
 const COLUMN_WIDTH = 220;
 
 const minSize = (model) => {
@@ -139,8 +141,8 @@ const minSize = (model) => {
   return {
     width: WSE_WIDTH
       * +!!model.prefs.wse
-      + DBG_WIDTH
-      * +!!model.prefs.dbg
+      + DEBUG_WIDTH
+      * +!!(model.prefs.threads || model.prefs.sistack)
       + COLUMN_WIDTH * (1 + +docked),
     height: MIN_HEIGHT,
   };
@@ -240,6 +242,10 @@ const apply = (model, action) => {
     }
     case 'togglePref':
       m.prefs[action.name] = !m.prefs[action.name];
+      // A panel that opens restores the main layout first.
+      if (PANELS.has(action.name) && m.prefs[action.name] && stackOf(m.panes, m.maximised)) {
+        m.maximised = null;
+      }
       break;
     case 'maximise':
       m.maximised = action.id;
@@ -333,7 +339,8 @@ const MATRIX_FACTORS = {
   mode: MODES,
   editWinsRememberPos: [0, 1],
   wse: [0, 1],
-  dbg: [0, 1],
+  threads: [0, 1],
+  sistack: [0, 1],
   lbar: [0, 1],
   sbar: [0, 1],
   showEditorToolbar: [0, 1],
@@ -344,7 +351,8 @@ const matrixPrefs = (row) => ({
   ...modePrefs(row.mode),
   editWinsRememberPos: row.editWinsRememberPos,
   wse: row.wse,
-  dbg: row.dbg,
+  threads: row.threads,
+  sistack: row.sistack,
   lbar: row.lbar,
   sbar: row.sbar,
   showEditorToolbar: row.showEditorToolbar,
@@ -373,7 +381,7 @@ const matrixScript = (row) => {
 };
 
 const LAYOUT_ACTIONS = new Set(['openEditor', 'openTracer', 'close', 'maximise', 'restore', 'resize', 'reconnect']);
-const LAYOUT_PREFS = new Set(['floating', 'wse', 'dbg']);
+const LAYOUT_PREFS = new Set(['floating', ...PANELS]);
 const heavyStep = (action, index) => LAYOUT_ACTIONS.has(action.type)
   || (action.type === 'togglePref' && LAYOUT_PREFS.has(action.name))
   || index % 5 === 4;
@@ -382,7 +390,6 @@ const SIZE_TOL = 2; // px, as test/window-layout.js
 const EDGE_TOL = 5;
 const MIN_PANE = 100;
 const GAP_TOL = 8; // splitters are narrower than this
-const PANELS = new Set(['wse', 'dbg']);
 const SIZED = new Set(['session', 'editor', 'tracer']);
 const SBAR_ALLOWANCE = 40;
 
@@ -450,11 +457,13 @@ const checkWindow = (w, model, platform, isMain, out) => {
     expect('lbar', model.prefs.lbar, 'language bar');
     expect('sbar', model.prefs.sbar, 'status bar');
     expect('wse', model.prefs.wse, 'workspace explorer');
-    expect('dbg', model.prefs.dbg, 'debug panel');
+    expect('threads', model.prefs.threads, 'threads panel');
+    expect('sistack', model.prefs.sistack, 'SI stack panel');
     expect('menuBar', platform !== 'darwin', 'menu bar');
   } else {
     if (ide.chrome.wse) out.push(`${at}: workspace explorer in a floating window`);
-    if (ide.chrome.dbg) out.push(`${at}: debug panel in a floating window`);
+    if (ide.chrome.threads) out.push(`${at}: threads panel in a floating window`);
+    if (ide.chrome.sistack) out.push(`${at}: SI stack panel in a floating window`);
   }
   // The toolbar belongs to each editor and tracer pane; `toolbar` is null where it was not measured
   // (inactive tabs, inline inspection windows, other kinds).

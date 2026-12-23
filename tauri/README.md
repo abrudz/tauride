@@ -221,7 +221,7 @@ duplicates and overrides), `src/ribbon_core.js` (the ribbon's content, how much 
 fits, and what an item types) and `tauri/shim_core.js` (path, querystring, event
 emitter, sync-bridge errors). `src/cn_core.js` is required by `src/cn.js` and
 listed in `tauri/stage.js` with it; the others are `<script>` tags ahead of their
-users in `index.html`. The Workspace Explorer and Debug panel are tested in
+users in `index.html`. The Workspace Explorer, Threads and SI Stack are tested in
 `tests-node/workspace-explorer.js` and `tests-node/debug-panel.js` against the real
 `bonsai.js`, `wse.js`, `listview.js` and `dbg.js` with hand-made elements. The Getting
 Started pane is tested in `tests-node/getting-started.js`: the real `gst.js` over the
@@ -305,9 +305,9 @@ The extra seeds exist only when `RIDE_LAYOUT_WALK` is set, so replaying one need
 
 `layout-matrix.js` runs a pairwise covering array (`matrixRows` in `test/_layout.js`)
 over the window mode (docked, one floating window, a floating window per pane),
-`editWinsRememberPos`, `wse`, `dbg`, `lbar`, `sbar`, `showEditorToolbar` and the
+`editWinsRememberPos`, `wse`, `threads`, `sistack`, `lbar`, `sbar`, `showEditorToolbar` and the
 route that closes the first editor (`EP`, `QT`, the tab button, `CAW`): every pair
-of values appears in at least one of its 13 rows. Each row is a test named after its
+of values appears in at least one of its 16 rows. Each row is a test named after its
 values. All rows share one app; each sets its preferences, opens two editors and a
 tracer, maximises and restores the first editor, resizes the main window, returns the
 focus to the session and closes the first editor, with the checks after every

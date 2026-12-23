@@ -191,7 +191,7 @@
       r && r.origin === 'agent' && io.onAgentEcho && io.onAgentEcho(r.seq, r.text);
     };
     // GetThreads requests the interpreter has not yet answered. Ride sends
-    // them with GetSIStack while the debug panel is open.
+    // them itself while Threads or the status bar is shown.
     let threadsPending = 0;
     const threadsSeen = new WeakSet();
     const recv = (x, y) => {

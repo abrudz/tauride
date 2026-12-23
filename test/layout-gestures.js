@@ -20,7 +20,14 @@ const tauriTest = tauriOnly(test, 'native pointer');
 const nativeTest = ['darwin', 'win32'].includes(process.platform) || process.env.RIDE_TEST_WM
   ? tauriOnly(test, 'window geometry') : test.skip;
 const DEFAULT_PREFS = {
-  wse: 0, dbg: 0, lbar: 1, sbar: 1, showEditorToolbar: 1, floating: 0, floatSingle: 0,
+  wse: 0,
+  threads: 0,
+  sistack: 0,
+  lbar: 1,
+  sbar: 1,
+  showEditorToolbar: 1,
+  floating: 0,
+  floatSingle: 0,
 };
 const TIMEOUT = 10000;
 

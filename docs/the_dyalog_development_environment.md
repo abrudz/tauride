@@ -56,15 +56,15 @@ The workspace explorer provides a tree view of the current workspace (`#`) and s
 
 Display of the workspace explorer can be toggled with the `View > Show Workspace Explorer` menu option.
 
-## Debug Information Window
+## Threads and SI Stack
 
-The debug window provides information about currently running threads and the current stack.
+Two panes to the right of the Session show the state of running and suspended code. When both are open, Threads is above SI Stack. Drag the border between them to change their heights, or drag the tab of a pane to move it elsewhere. When only one is open, it has the whole height.
 
-The **Threads** area shows each thread's number (`⎕TID`) and name (`⎕TNAME`), its state (for example, `Session`, `Pending`, `:Hold`, `⎕NA`), and which tokens it awaits (`⎕TREQ`). For information on how to use threads, see the [Dyalog Programming Reference Guide](https://docs.dyalog.com/latest/Dyalog%20Programming%20Reference%20Guide.pdf).
+The **Threads** pane shows each thread's number (`⎕TID`) and name (`⎕TNAME`), its state (for example, `Session`, `Pending`, `:Hold`, `⎕NA`), and which tokens it awaits (`⎕TREQ`). For information on how to use threads, see the [Dyalog Programming Reference Guide](https://docs.dyalog.com/latest/Dyalog%20Programming%20Reference%20Guide.pdf).
 
-The **SI Stack** area lists the functions in the execution stack, similar to the display of `)SI`.
+The **SI Stack** pane lists the functions in the execution stack, similar to the display of `)SI`.
 
-Display of the debug information window can be toggled with the `View > Show Debug` menu option.
+Display of the panes can be toggled with the `View > Show Threads` and `View > Show SI Stack` menu options.
 
 ## Language Bar
 

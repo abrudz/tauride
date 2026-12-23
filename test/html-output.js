@@ -299,16 +299,16 @@ test('the pane opens right of the Session, half as wide, and leaves the keyboard
   t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().at(-1).trim()), 'abc');
 });
 
-test('the pane opens left of the Debug panel', async (t) => {
+test('the pane opens left of the SI Stack', async (t) => {
   const c = t.context.app.client;
-  await c.execute(() => D.prf.dbg(1));
-  await wait(c, () => !!D.ide.dbg && document.body.contains(D.ide.dbg.dom), 'The Debug panel did not open');
+  await c.execute(() => D.prf.sistack(1));
+  await wait(c, () => !!D.ide.sistack && document.body.contains(D.ide.sistack.dom), 'The SI Stack did not open');
   await choose(c, 'pane');
   await show(c, 'text');
   await wait(c, (s) => !!document.querySelector(s), 'No pane opened', FRAME.pane);
   const session = await rect(c, 'session');
   const pane = await rect(c, FRAME.pane);
-  const debug = await c.execute(() => D.ide.dbg.dom.getBoundingClientRect().left);
+  const debug = await c.execute(() => D.ide.sistack.dom.getBoundingClientRect().left);
   t.true(session.right <= pane.left && pane.right <= debug, JSON.stringify([session, pane, debug]));
 });
 
@@ -495,8 +495,8 @@ test('pages stay shown when a panel opens beside the Session', async (t) => {
   await show(c, block('40px') + post(1));
   await boxHeight(c, 40, 80);
   await probed(c, 1);
-  await c.execute(() => D.prf.dbg(1));
-  await wait(c, () => !!D.ide.dbg && document.body.contains(D.ide.dbg.dom), 'The Debug panel did not open');
+  await c.execute(() => D.prf.sistack(1));
+  await wait(c, () => !!D.ide.sistack && document.body.contains(D.ide.sistack.dom), 'The SI Stack did not open');
   await delay(1000);
   await boxHeight(c, 40, 80);
   // Moving the Session within the page reloads the frames in it.

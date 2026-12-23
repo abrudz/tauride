@@ -74,7 +74,14 @@ tauriTest('a modified editor closed by its button reports the Save? dialog', asy
 });
 
 const DEFAULT_PREFS = {
-  wse: 0, dbg: 0, lbar: 1, sbar: 1, showEditorToolbar: 1, floating: 0, floatSingle: 0,
+  wse: 0,
+  threads: 0,
+  sistack: 0,
+  lbar: 1,
+  sbar: 1,
+  showEditorToolbar: 1,
+  floating: 0,
+  floatSingle: 0,
 };
 const SEEDS = [1, 2, 3, 5, 8, 13];
 const STEPS = 25;

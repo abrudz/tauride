@@ -316,23 +316,43 @@ D.IDE = function IDE(opts = {}) {
   // ide.promptType and ide.wins only once they have caught up.
   ide.quiescent = () => !mq.length && !blk;
   ide.tracer = () => ide.getMRUWin(1);
-  [
-    { comp_name: 'wse', prop_name: 'WSEwidth' },
-    { comp_name: 'dbg', prop_name: 'DBGwidth' },
-    { comp_name: 'gst', prop_name: 'GSTwidth' },
-    { comp_name: 'htm', prop_name: 'HTMwidth' },
-  ].forEach((obj) => {
-    Object.defineProperty(ide, obj.prop_name, {
+  // The panels at the sides of the main window. Each has a property for its width, WSEwidth for
+  // 'wse' and so on, and keeps its last width in ide.wsew and so on.
+  const PANELS = ['wse', 'threads', 'sistack', 'gst', 'htm'];
+  const panel = (name) => ide.gl.root.getComponentsByName(name)[0];
+  // The row that gives a panel its width, and the item of that row that holds the panel: its
+  // stack, or the column that the stack is in.
+  const panelSlot = (name) => {
+    const comp = panel(name);
+    let item = comp && comp.container && comp.container.parent.parent;
+    while (item && item.parent && item.parent.type !== 'row') item = item.parent;
+    return item && item.parent && { item, row: item.parent };
+  };
+  PANELS.forEach((name) => {
+    Object.defineProperty(ide, `${name.toUpperCase()}width`, {
       get() {
-        const comp = this.gl.root.getComponentsByName(obj.comp_name)[0];
+        const comp = panel(name);
         return comp && comp.container && comp.container.width;
       },
+      // GoldenLayout's own container.setSize takes the height of a panel in a column.
       set(w) {
-        const comp = this.gl.root.getComponentsByName(obj.comp_name)[0];
-        comp && comp.container && comp.container.setSize(w);
+        const slot = panelSlot(name);
+        const now = ide[`${name.toUpperCase()}width`];
+        // A column that also holds the Session or an editor is as wide as those need.
+        if (!slot || !(w > 0) || !now) return;
+        if (slot.item.type === 'column' && slot.item.getComponentsByName('win').length) return;
+        const others = slot.row.contentItems.filter((x) => x !== slot.item && !x.config.fixedSize);
+        if (!others.length) return;
+        const { config } = slot.item;
+        const width = config.width * (w / now);
+        others.forEach((x) => { x.config.width += (config.width - width) / others.length; });
+        config.width = width;
+        slot.row.callDownwards('setSize');
       },
     });
   });
+  const saveWidths = () => PANELS.forEach((x) => { ide[`${x}w`] = ide[`${x.toUpperCase()}width`]; });
+  const restoreWidths = () => PANELS.forEach((x) => { ide[`${x.toUpperCase()}width`] = ide[`${x}w`]; });
 
   // language bar and ribbon
   let ttid; // tooltip timeout id
@@ -530,15 +550,23 @@ D.IDE = function IDE(opts = {}) {
       });
     });
     c.getElement().append(u.dom);
-    ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw; ide.HTMwidth = ide.htmw;
+    restoreWidths();
     return u;
   }
-  function DBG(c) {
-    const u = new D.DBG();
-    ide.dbg = u;
+  function Threads(c) {
+    const u = new D.Threads();
+    ide.threads = u;
     u.container = c;
     c.getElement().append(u.dom);
-    ide.WSEwidth = ide.wsew; ide.GSTwidth = ide.gstw; ide.HTMwidth = ide.htmw;
+    restoreWidths();
+    return u;
+  }
+  function SIStack(c) {
+    const u = new D.SIStack();
+    ide.sistack = u;
+    u.container = c;
+    c.getElement().append(u.dom);
+    restoreWidths();
     return u;
   }
   function GST(c) {
@@ -546,14 +574,14 @@ D.IDE = function IDE(opts = {}) {
     ide.gst = u;
     u.container = c;
     c.getElement().append(u.dom);
-    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.HTMwidth = ide.htmw;
+    restoreWidths();
     return u;
   }
   function HTM(c) {
     const dom = document.createElement('div');
     dom.className = 'html_pane';
     c.getElement().append(dom);
-    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
+    restoreWidths();
     return { container: c, dom };
   }
   // A maximised item is detached from its parent's layout, but adding or removing a sibling makes
@@ -576,7 +604,8 @@ D.IDE = function IDE(opts = {}) {
   };
   gl.registerComponent('win', Win);
   gl.registerComponent('wse', WSE);
-  gl.registerComponent('dbg', DBG);
+  gl.registerComponent('threads', Threads);
+  gl.registerComponent('sistack', SIStack);
   function NB(c, state) { return D.nb.mount(c, state); }
   gl.registerComponent('nb', NB);
   gl.registerComponent('gst', GST);
@@ -615,10 +644,7 @@ D.IDE = function IDE(opts = {}) {
       eachWin((w) => { w.stateChanged(); });
       ide.gst && ide.gst.locate();
     }, 50);
-    ide.wsew = ide.WSEwidth;
-    ide.dbgw = ide.DBGwidth;
-    ide.gstw = ide.GSTwidth;
-    ide.htmw = ide.HTMwidth;
+    saveWidths();
   });
   gl.on('itemDropped', (x) => {
     restoreFocus(ide.wins[x.config.componentState && x.config.componentState.id]);
@@ -637,13 +663,13 @@ D.IDE = function IDE(opts = {}) {
     });
     const cls = x.closeElement;
     switch (x.contentItem.componentName) {
-      case 'dbg':
-        x.middleClick = D.prf.dbg.toggle;
-        cls.off('click').click(D.prf.dbg.toggle);
-        break;
-      case 'wse':
-        x.middleClick = D.prf.wse.toggle;
-        cls.off('click').click(D.prf.wse.toggle);
+      case 'threads':
+      case 'sistack':
+      case 'wse': {
+        const { toggle } = D.prf[x.contentItem.componentName];
+        x.middleClick = toggle;
+        cls.off('click').click(toggle);
+      }
         break;
       case 'htm':
         x.middleClick = ide.closeHtmlPane;
@@ -674,18 +700,21 @@ D.IDE = function IDE(opts = {}) {
   gl.init();
 
   let statsTid = 0;
+  // The status bar shows the size of both.
+  const wantStack = () => !!(D.prf.sistack() || D.prf.sbar());
+  const wantThreads = () => !!(D.prf.threads() || D.prf.sbar());
   const requestStats = () => {
-    D.send('GetSIStack', {});
-    D.send('GetThreads', {});
+    wantStack() && D.send('GetSIStack', {});
+    wantThreads() && D.send('GetThreads', {});
   };
   ide.getStats = $.debounce(100, () => {
     if (ide.floating) ide.ipc.emit('getStats');
     else if (statsTid) requestStats();
   });
   // Asks even an interpreter that reports status changes itself: it reports
-  // none when a function is quit from the tracer.
+  // none when a function is quit from the tracer, for example.
   ide.refreshStats = $.debounce(100, () => {
-    if (!ide.floating && (D.prf.dbg() || D.prf.sbar())) requestStats();
+    if (!ide.floating) requestStats();
   });
   const toggleStats = () => {
     if (ide.floating) return;
@@ -699,15 +728,16 @@ D.IDE = function IDE(opts = {}) {
       // New code for interpreters that support the Subscribe message
       const sbarFields = [
         ...(statusFields ? ['statusfields'] : []),
-        ...(D.prf.dbg() ? ['stack', 'threads'] : []),
+        ...(D.prf.sistack() ? ['stack'] : []),
+        ...(D.prf.threads() ? ['threads'] : []),
       ];
       const sbarReq = { status: sbarFields }; // Heartbeat not currently used.
       D.send('Subscribe', sbarReq);
-    } else if (statsTid && !D.prf.dbg() && !D.prf.sbar()) { // Fallback code
-      clearInterval(statsTid); statsTid = 0;
-    } else if (!statsTid && !ide.hasSubscribe && (D.prf.dbg() || D.prf.sbar())) {
-      ide.getStats();
+    } else if (wantStack() || wantThreads()) { // Fallback code
       statsTid = statsTid || setInterval(ide.getStats, 5000);
+      ide.getStats();
+    } else if (statsTid) {
+      clearInterval(statsTid); statsTid = 0;
     }
   };
   if (!ide.floating) D.prf.title(() => { toggleStats(); ide.updTitle(); });
@@ -790,12 +820,29 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   });
   D.prf.matchBrackets((x) => { eachWin((w) => { !w.bwId && w.matchBrackets(!!x); }); });
-  // Whether the Debug panel is the last item of the row p; others go before it.
+  // Whether a debug panel is the last item of the row p; others go before it.
   const endsInDebug = (p) => {
     const end = p.contentItems[p.contentItems.length - 1];
-    return !!end && end.getComponentsByName('dbg').length > 0;
+    return !!end && ['threads', 'sistack'].some((x) => end.getComponentsByName(x).length > 0);
   };
-  const togglePanel = (on, compName, compTitle, left, w) => {
+  // Puts a new panel above or below the panel `mate`, in half of its height, if that one stands
+  // alone at the side of a row.
+  const joinPanel = (mate, config, above) => {
+    const comp = gl.root.getComponentsByName(mate)[0];
+    const stack = comp && comp.container.parent.parent;
+    if (!stack || stack.contentItems.length > 1 || stack.parent.type !== 'row') return false;
+    const row = stack.parent;
+    const column = gl.createContentItem({ type: 'column', fixedSize: true }, row);
+    row.replaceChild(stack, column);
+    column.addChild(stack, 0, true);
+    column.addChild(config, above ? 0 : 1, true);
+    column.contentItems.forEach((x) => { x.config.height = 50; });
+    column.callDownwards('setSize');
+    column.emitBubblingEvent('stateChanged');
+    return true;
+  };
+  // `mate` names the panel that this one opens above or below, if that is open.
+  const togglePanel = (on, compName, compTitle, left, w, mate, above) => {
     if (!on) {
       gl.root.getComponentsByName(compName).forEach((x) => {
         ide.restoreBeforeClose(x.container);
@@ -806,6 +853,19 @@ D.IDE = function IDE(opts = {}) {
       restoreFocus(mru && mru.bwId ? ide.wins[0] : mru);
       return;
     }
+    // A maximised stack covers the panel, and is out of the row that the panel goes into.
+    gl._maximisedItem && gl._maximisedItem.toggleMaximise();
+    // The layout reports a width set with a splitter only later, and the new panel restores
+    // the widths of the others.
+    saveWidths();
+    const config = {
+      type: 'component', componentName: compName, title: compTitle, fixedSize: true,
+    };
+    if (mate && joinPanel(mate, config, above)) {
+      D.ide.focusMRUWin();
+      restoreFocus(ide.getMRUWin());
+      return;
+    }
     // var si=D.ide.wins[0].cm.getScrollInfo() //remember session scroll position
     let p = gl.root.contentItems[0];
     if (p.type !== 'row') {
@@ -814,12 +874,8 @@ D.IDE = function IDE(opts = {}) {
       row.addChild(p, 0, true); row.callDownwards('setSize');
       p = row;
     }
-    p.addChild({
-      type: 'component',
-      componentName: compName,
-      title: compTitle,
-      fixedSize: true,
-    }, left ? 0 : p.contentItems.length - (compName !== 'dbg' && endsInDebug(p)));
+    const beforeEnd = !['threads', 'sistack'].includes(compName) && endsInDebug(p);
+    p.addChild(config, left ? 0 : p.contentItems.length - beforeEnd);
     // // D.ide.wins[0].me.scrollTo(si.left,si.top)
     D.ide[`${compName.toUpperCase()}width`] = w;
     D.ide[`${compName}w`] = w;
@@ -831,9 +887,18 @@ D.IDE = function IDE(opts = {}) {
     ide.wse.refresh();
     updMenu();
   };
-  const toggleDBG = (x) => {
+  // An interpreter that already reports one of the two lists does not send the other one when that
+  // is added to the subscription, only when it next changes. So a pane that opens asks for it.
+  const toggleThreads = (x) => {
     toggleStats();
-    togglePanel(x, 'dbg', 'Debug', 0, 300);
+    togglePanel(x, 'threads', 'Threads', 0, 300, 'sistack', true);
+    x && ide.refreshStats();
+    updMenu();
+  };
+  const toggleSIStack = (x) => {
+    toggleStats();
+    togglePanel(x, 'sistack', 'SI Stack', 0, 300, 'threads');
+    x && ide.refreshStats();
     updMenu();
   };
   // The preference says whether the pane opens at startup, not whether it is open.
@@ -843,7 +908,7 @@ D.IDE = function IDE(opts = {}) {
   const gettingStartedWidth = () => Math.min(360, Math.floor(ide.wins[0].container.width / 2));
   ide.showGettingStarted = () => {
     if (ide.gettingStartedOpen()) return;
-    gl._maximisedItem && gl._maximisedItem.toggleMaximise(); // it would cover the pane
+    gl._maximisedItem && gl._maximisedItem.toggleMaximise(); // the width is the unmaximised one
     togglePanel(1, 'gst', 'Getting Started', 1, gettingStartedWidth());
     updMenu();
   };
@@ -852,8 +917,7 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   };
   const keepWidths = () => {
-    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
-    ide.GSTwidth = ide.gstw; ide.HTMwidth = ide.htmw;
+    restoreWidths();
     ide.fitMaximised();
   };
   let htmlPage; // the page in the HTML pane
@@ -879,9 +943,11 @@ D.IDE = function IDE(opts = {}) {
   };
   if (!ide.floating) {
     D.prf.wse(toggleWSE);
-    D.prf.dbg(toggleDBG);
+    D.prf.threads(toggleThreads);
+    D.prf.sistack(toggleSIStack);
     D.prf.wse() && setTimeout(() => toggleWSE(D.prf.wse()), 500);
-    D.prf.dbg() && setTimeout(() => toggleDBG(D.prf.dbg()), 500);
+    D.prf.threads() && setTimeout(() => toggleThreads(D.prf.threads()), 500);
+    D.prf.sistack() && setTimeout(() => toggleSIStack(D.prf.sistack()), 500);
     // Its expressions need 270px to stay on one line each. Where there is less, the pane opens
     // only when it is asked for.
     D.prf.gettingStarted() && setTimeout(() => {
@@ -1146,9 +1212,9 @@ D.IDE = function IDE(opts = {}) {
           q.addChild(p); q.callDownwards('setSize'); p = q;
         }
       }
-      // The first editor goes before the Debug panel when that panel ends the row.
-      const beforeDbg = !tc && !bro && endsInDebug(p);
-      const ind = p.contentItems.length - beforeDbg;
+      // The first editor goes before the debug panels when those end the row.
+      const beforeEnd = !tc && !bro && endsInDebug(p);
+      const ind = p.contentItems.length - beforeEnd;
       p.addChild({
         type: 'component',
         componentName: 'win',
@@ -1179,13 +1245,13 @@ D.IDE = function IDE(opts = {}) {
       const l = x.stack.length;
       I.sb_sis.innerText = `⎕SI: ${l}`;
       I.sb_sis.classList.toggle('active', l > 0);
-      ide.dbg && ide.dbg.sistack.render(x.stack);
+      ide.sistack && ide.sistack.list.render(x.stack);
     },
     ReplyGetThreads(x) {
       const l = x.threads.length;
       I.sb_threads.innerText = `&: ${l}`;
       I.sb_threads.classList.toggle('active', l > 1);
-      ide.dbg && ide.dbg.threads.render(x.threads);
+      ide.threads && ide.threads.list.render(x.threads);
     },
     ReplyFormatCode(x) {
       const w = D.wins[x.win];
