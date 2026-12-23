@@ -19,7 +19,7 @@ D.GST = function GST() {
   const insert = (expr) => {
     if (!atPrompt()) return;
     const se = D.ide.wins[0];
-    se.loadLine(`      ${expr}`);
+    se.replaceInput(`      ${expr}`);
     se.focus();
   };
 

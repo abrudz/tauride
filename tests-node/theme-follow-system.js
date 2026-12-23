@@ -29,7 +29,7 @@ test('a new profile follows the system theme with the Dyalog schemes', () => {
   assert.equal(D.prf.colourSchemeFollowSystem(), 1);
   assert.equal(D.prf.colourSchemeLight(), 'Dyalog Light');
   assert.equal(D.prf.colourSchemeDark(), 'Dyalog Dark');
-  assert.deepEqual(saved(), { colourSchemeFollowSystem: '1' });
+  assert.deepEqual(saved(), { colourSchemeFollowSystem: '1', gettingStarted: '1' });
 });
 
 test('an existing profile on Default, stored as no colourScheme, keeps Default', () => {

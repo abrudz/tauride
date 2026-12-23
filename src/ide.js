@@ -776,13 +776,14 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   };
   // The preference says whether the pane opens at startup, not whether it is open.
-  ide.gettingStartedOpen = () => gl.root.getComponentsByName('gst').length > 0;
+  // The menu asks, and can be built before the page has loaded, when the layout has no root yet.
+  ide.gettingStartedOpen = () => !!gl.root && gl.root.getComponentsByName('gst').length > 0;
+  // The pane takes its width from the Session, which keeps at least half of what it has.
+  const gettingStartedWidth = () => Math.min(360, Math.floor(ide.wins[0].container.width / 2));
   ide.showGettingStarted = () => {
     if (ide.gettingStartedOpen()) return;
     gl._maximisedItem && gl._maximisedItem.toggleMaximise(); // it would cover the pane
-    // The pane takes its width from the Session, which keeps at least half of what it has.
-    const width = Math.min(360, Math.floor(ide.wins[0].container.width / 2));
-    togglePanel(1, 'gst', 'Getting Started', 1, width);
+    togglePanel(1, 'gst', 'Getting Started', 1, gettingStartedWidth());
     updMenu();
   };
   ide.hideGettingStarted = () => {
@@ -794,7 +795,11 @@ D.IDE = function IDE(opts = {}) {
     D.prf.dbg(toggleDBG);
     D.prf.wse() && setTimeout(() => toggleWSE(D.prf.wse()), 500);
     D.prf.dbg() && setTimeout(() => toggleDBG(D.prf.dbg()), 500);
-    D.prf.gettingStarted() && setTimeout(ide.showGettingStarted, 500);
+    // Its expressions need 270px to stay on one line each. Where there is less, the pane opens
+    // only when it is asked for.
+    D.prf.gettingStarted() && setTimeout(() => {
+      gettingStartedWidth() >= 270 && ide.showGettingStarted();
+    }, 500);
   }
   // Restore editor focus only while this native window is still active.
   D.mac && !ide.floating && setTimeout(async () => {

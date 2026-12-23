@@ -4,14 +4,13 @@ const {
   sessionLastLines, tfw, keys, click, clickAt, drag,
 } = require('./_utils');
 
-// The Getting Started pane in the running app. The harness's own profile turns the pane off;
-// these tests start with a profile that has never stored the preference, except the one whose
-// title says it is off.
-tfw.init((t) => ({
-  src: 'se',
-  interpreter: true,
-  prefs: { sqp: '0', ...(/preference off/.test(t.title) ? { gettingStarted: '0' } : {}) },
-}));
+// The Getting Started pane in the running app. It is turned on for these tests, except for
+// those whose title names a new or an existing profile: they start without the preference.
+const profile = (title) => {
+  if (/new profile/.test(title)) return null;
+  return { sqp: '0', ...(/existing profile/.test(title) ? {} : { gettingStarted: '1' }) };
+};
+tfw.init((t) => ({ src: 'se', interpreter: true, prefs: profile(t.title) }));
 
 const TIMEOUT = 10000;
 const EDGE = 5; // px, as in test/_layout.js
@@ -103,6 +102,46 @@ test('Undo after a click brings back the line the expression replaced', async (t
   t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().pop()), '      my draft');
 });
 
+// Leaves the expression's own line edited and two lines on the input line, none of them run.
+const draftLines = async (c) => {
+  await keys(c, '10+1', Key.Enter);
+  await lastLines(c, ['      10+1', '11', '      ']);
+  await c.execute(() => {
+    const { me } = D.ide.wins[0];
+    const last = me.getModel().getLineCount();
+    const at = (line) => new monaco.Range(line, 7, line, me.getModel().getLineMaxColumn(line));
+    me.executeEdits('test', [
+      { range: at(last - 2), text: '20+1' },
+      { range: at(last), text: '30+1\n      40+1' },
+    ]);
+  });
+  await lastLines(c, ['      20+1', '11', '      30+1', '      40+1']);
+};
+
+test('a clicked expression replaces all lines of a draft, so that Enter runs nothing else', async (t) => {
+  const c = t.context.app.client;
+  await opened(c);
+  await draftLines(c);
+  await clickExpression(c, '2 + 2');
+  await lastLines(c, ['      10+1', '11', '      2 + 2']);
+  await keys(c, Key.Enter);
+  await lastLines(c, ['      10+1', '11', '      2 + 2', '4', '      ']);
+  t.pass();
+});
+
+test('Undo after a click brings back all lines of a draft, and Enter runs them', async (t) => {
+  const c = t.context.app.client;
+  await opened(c);
+  await draftLines(c);
+  await clickExpression(c, '2 + 2');
+  await lastLines(c, ['      2 + 2']);
+  await c.execute(() => D.commands.UND(D.ide.wins[0].me));
+  await lastLines(c, ['      20+1', '11', '      30+1', '      40+1']);
+  await keys(c, Key.Enter);
+  await lastLines(c, ['      10+1', '11', '      20+1', '21', '      30+1', '31', '      40+1', '41', '      ']);
+  t.pass();
+});
+
 test('the link step offers a folder where the interpreter keeps the files of its user', async (t) => {
   const c = t.context.app.client;
   await opened(c);
@@ -117,7 +156,7 @@ test('the link step offers a folder where the interpreter keeps the files of its
   t.regex(line, /^ {6}\]LINK\.Create # ("?)(\/|[A-Z]:\\|\\\\).+[\\/]firstDyalogProj\1$/);
 });
 
-test('with the preference off the pane stays closed until it is asked for', async (t) => {
+test('in an existing profile the pane stays closed until it is asked for', async (t) => {
   const c = t.context.app.client;
   // The panels open 500 ms after the Session window is made.
   await new Promise((resolve) => { setTimeout(resolve, 1500); });

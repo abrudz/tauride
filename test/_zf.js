@@ -341,8 +341,7 @@ class ZfApplication {
       this.apl.child.stderr.on('data', record);
       if (this.stopRequested) throw new Error('The app was stopped before it started');
       this.context = await chrome.newContext();
-      // As in test/_tauri.js, the Getting Started pane is off.
-      const prefs = this.options.prefs === undefined ? { sqp: '0', gettingStarted: '0' } : this.options.prefs;
+      const prefs = this.options.prefs === undefined ? { sqp: '0' } : this.options.prefs;
       if (prefs) {
         // Once per tab, so a reload keeps what the page has since stored.
         await this.context.addInitScript((stored) => {

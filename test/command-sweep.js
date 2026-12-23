@@ -62,13 +62,9 @@ const SWEPT = [
 // The window modes the sweep runs in. Floating Edit and Trace windows exist in
 // Tauride only.
 const MODES = {
-  docked: { sqp: '0', gettingStarted: '0' },
-  floating: {
-    sqp: '0', gettingStarted: '0', floating: '1', floatSingle: '1',
-  },
-  'floating, a window per editor': {
-    sqp: '0', gettingStarted: '0', floating: '1', floatSingle: '0',
-  },
+  docked: { sqp: '0' },
+  floating: { sqp: '0', floating: '1', floatSingle: '1' },
+  'floating, a window per editor': { sqp: '0', floating: '1', floatSingle: '0' },
 };
 
 let app;

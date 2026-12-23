@@ -428,9 +428,8 @@ class TauriApplication {
     const prefs = path.join(this.userData, 'Ride-4.8');
     fs.mkdirSync(prefs);
     // options.prefs is the profile's prefs.json; null starts without one, as
-    // a first run does. The Getting Started pane opens by default and takes
-    // width from the Session, so the harness's own profile turns it off.
-    const stored = this.options.prefs === undefined ? { sqp: '0', gettingStarted: '0' } : this.options.prefs;
+    // a first run does.
+    const stored = this.options.prefs === undefined ? { sqp: '0' } : this.options.prefs;
     if (stored) fs.writeFileSync(path.join(prefs, 'prefs.json'), JSON.stringify(stored));
     if (this.options.connections) fs.writeFileSync(path.join(prefs, 'connections.json'), JSON.stringify(this.options.connections));
   }

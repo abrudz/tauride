@@ -82,7 +82,7 @@ function setup({ silex = null, version, prefs = {} } = {}) {
     exec: (...args) => executed.push(args),
     wins: {
       0: {
-        loadLine: (text) => inserted.push(text),
+        replaceInput: (text) => inserted.push(text),
         focus: () => { ide.focused += 1; },
         exec: (...args) => executed.push(args),
       },
@@ -347,8 +347,22 @@ test('an interpreter is identified while the pane is closed', () => {
   assert.doesNotThrow(() => s.identify('21.0'));
 });
 
-test('the pane is shown at startup by default', () => {
-  assert.equal(setup().D.prf.gettingStarted.getDefault(), 1);
+test('the pane opens at startup in a new profile, at every start', () => {
+  const files = ['src/prf_core.js', 'src/prf.js'];
+  const first = loadFrontend({ files });
+  assert.equal(first.D.prf.gettingStarted(), 1);
+  const second = loadFrontend({ files, stored: first.store });
+  assert.equal(second.D.prf.gettingStarted(), 1);
+  second.D.prf.gettingStarted(0);
+  const third = loadFrontend({ files, stored: second.store });
+  assert.equal(third.D.prf.gettingStarted(), 0, 'unless it is turned off');
+});
+
+test('the pane stays closed at startup in a profile from an earlier version', () => {
+  const load = (stored) => loadFrontend({ files: ['src/prf_core.js', 'src/prf.js'], stored }).D.prf.gettingStarted();
+  assert.equal(load({ colourSchemeFollowSystem: '1' }), 0, 'one with no choices made');
+  assert.equal(load({ sqp: '0' }), 0, 'one from before the system theme was followed');
+  assert.equal(load({ sqp: '0', gettingStarted: '1' }), 1, 'unless it is turned on');
 });
 
 test('the checkbox holds the opposite of the startup preference', () => {
@@ -459,8 +473,8 @@ test('the command in a floating window toggles the pane in its session window', 
 });
 
 // The docking code of src/ide.js over a stand-in for GoldenLayout: one row holding the
-// Session's stack. `maximised` is the maximised stack: 'session', 'pane' or null.
-function docking({ prefs = {}, floating = false, sessionWidth = 1280 } = {}) {
+// Session's stack, which has what the panels leave of the window's width.
+function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
   const text = read('src/ide.js');
   const part = (from, to) => {
     const start = text.indexOf(from);
@@ -504,7 +518,16 @@ function docking({ prefs = {}, floating = false, sessionWidth = 1280 } = {}) {
   };
   const ide = {
     floating,
-    wins: { 0: { container: { width: sessionWidth } } },
+    wins: {
+      0: {
+        container: {
+          get width() {
+            return row.contentItems.filter((s) => s.name !== 'session')
+              .reduce((width, s) => width - ide[`${s.name.toUpperCase()}width`], windowWidth);
+          },
+        },
+      },
+    },
     wse: { refresh() {} },
     focusMRUWin: () => log.push(['focusMRUWin']),
     getMRUWin() {},
@@ -546,12 +569,27 @@ test('the pane opens left of the Session at startup and leaves it the focus', ()
 });
 
 test('the pane takes no more than half of the width the Session has', () => {
-  const width = (sessionWidth) => {
-    const s = docking({ sessionWidth }); s.start();
+  const width = (windowWidth) => {
+    const s = docking({ windowWidth }); s.ide.showGettingStarted();
     assert.equal(s.ide.gstw, s.ide.GSTwidth);
     return s.ide.GSTwidth;
   };
   assert.deepEqual([1280, 720, 700, 291].map(width), [360, 360, 350, 145]);
+});
+
+test('the pane opens at startup only if its expressions fit in half of the Session', () => {
+  const start = (windowWidth, prefs) => {
+    const s = docking({ windowWidth, prefs }); s.start();
+    return s;
+  };
+  assert.equal(start(540).ide.GSTwidth, 270);
+  assert.deepEqual(start(539).stacks(), ['session']);
+  assert.equal(start(800, { wse: 1 }).ide.GSTwidth, 300);
+  const narrow = start(800, { wse: 1, dbg: 1 });
+  assert.deepEqual(narrow.stacks(), ['wse', 'session', 'dbg']);
+  assert.equal(narrow.D.prf.gettingStarted(), 1, 'it opens at a later start in a wider window');
+  narrow.ide.showGettingStarted();
+  assert.equal(narrow.ide.GSTwidth, 150, 'it opens at any width when it is asked for');
 });
 
 test('the other panels keep their widths and sides', () => {
@@ -601,6 +639,12 @@ test('the menu is rebuilt with the new state when the pane opens or closes', () 
   assert.deepEqual(s.menu, [true, false]);
   s.ide.showGettingStarted();
   assert.deepEqual(s.menu, [true, false, true]);
+});
+
+test('the pane counts as closed while there is no layout, so that the menu can be built', () => {
+  const s = docking();
+  s.gl.root = null;
+  assert.equal(s.ide.gettingStartedOpen(), false);
 });
 
 test('closing the pane leaves the preference on and restores it first if it is maximised', () => {

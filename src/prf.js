@@ -36,7 +36,7 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['floating', 0], // floating editor and tracer windows
   ['floatSingle', 1], // create single floating edit window
   ['fold', 1], // code folding
-  ['gettingStarted', 1], // open the Getting Started pane when a session starts
+  ['gettingStarted', 0], // open the Getting Started pane when a session starts; 1 in a new profile (below)
   ['ilf', 1], // when re-formating use ODE style (interpreter level formatting)
   ['ime', 0], // switch to dyalog IME when Ride starts (Windows-only)
   ['indent', 4], // -1 disables autoindent
@@ -250,11 +250,13 @@ D.db = !nodeRequire ? localStorage : (function DB() {
   // eslint-disable-next-line no-console
   return D.prfCore.createFileStore({ fs: rq('fs'), file, log: (e) => console.error(e) });
 }());
-// A new profile follows the system theme. A profile that existed before
-// follow-system keeps the scheme it shows, including Default, which is
-// stored as no colourScheme at all.
+// A new profile holds nothing. It follows the system theme and opens the
+// Getting Started pane. A profile that existed before follow-system keeps the
+// scheme it shows, including Default, which is stored as no colourScheme at all.
 if (D.db.getItem('colourSchemeFollowSystem') == null) {
-  D.prf.colourSchemeFollowSystem(D.db.length ? 0 : 1);
+  const isNew = !D.db.length;
+  D.prf.colourSchemeFollowSystem(isNew ? 1 : 0);
+  if (isNew) D.prf.gettingStarted(1);
 }
 // The integration level (tauri/integration.md): null (Off), 'observe'
 // (Read Only) or 'control' (Full Control). It is kept in two preferences:

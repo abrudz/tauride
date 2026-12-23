@@ -688,12 +688,18 @@ D.Se.prototype = {
     const { me } = this;
     const model = me.getModel();
     const l = model.getLineCount();
-    // Its own undo step, so that Undo brings back the whole line it replaces.
-    me.pushUndoStop();
     me.executeEdits('D', [{
       range: new monaco.Range(l, 1, l, model.getLineMaxColumn(l)),
       text: s,
     }], [new monaco.Selection(l, s.length + 1, l, s.length + 1)]);
+  },
+  // Replaces all that Enter would run: every changed line, not only the last one. It is one
+  // undo step, so that Undo brings all of it back.
+  replaceInput(s) {
+    const { me } = this;
+    me.pushUndoStop();
+    this.undoChanges();
+    this.loadLine(s);
     me.pushUndoStop();
   },
   undoChanges() {
