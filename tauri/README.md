@@ -222,7 +222,9 @@ emitter, sync-bridge errors). `src/cn_core.js` is required by `src/cn.js` and
 listed in `tauri/stage.js` with it; the others are `<script>` tags ahead of their
 users in `index.html`. The Workspace Explorer and Debug panel are tested in
 `tests-node/workspace-explorer.js` and `tests-node/debug-panel.js` against the real
-`bonsai.js`, `wse.js`, `listview.js` and `dbg.js` with hand-made elements.
+`bonsai.js`, `wse.js`, `listview.js` and `dbg.js` with hand-made elements. The Getting
+Started pane is tested in `tests-node/getting-started.js`: the real `gst.js` over the
+pane's own markup from `index.html`.
 
 ### Platform coverage without a display
 

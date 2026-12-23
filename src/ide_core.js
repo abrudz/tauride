@@ -89,6 +89,7 @@
         });
       }
       D.InitHelp(x.version);
+      ide.gst && ide.gst.identify();
       ide.updTitle();
       ide.connected = 1;
       ide.updateInputState();

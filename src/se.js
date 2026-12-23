@@ -693,6 +693,15 @@ D.Se.prototype = {
       text: s,
     }], [new monaco.Selection(l, s.length + 1, l, s.length + 1)]);
   },
+  // Replaces all that Enter would run: every changed line, not only the last one. It is one
+  // undo step, so that Undo brings all of it back.
+  replaceInput(s) {
+    const { me } = this;
+    me.pushUndoStop();
+    this.undoChanges();
+    this.loadLine(s);
+    me.pushUndoStop();
+  },
   undoChanges() {
     const se = this;
     const model = se.me.getModel();

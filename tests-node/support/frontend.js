@@ -7,16 +7,18 @@ const { pathToFileURL } = require('node:url');
 const root = process.env.TAURIDE_TEST_ROOT || path.resolve(__dirname, '../..');
 
 // platform: 'mac' | 'win' | 'linux'. electron: true when the page runs in a native shell
-// (D.el is set, as it is in Tauride), false for browser-only Ride.
+// (D.el is set, as it is in Tauride), false for browser-only Ride. stored: the profile's
+// preferences as saved; an empty one is a new profile.
 function loadFrontend({
   platform = 'linux', electron = true, tauri = true, local = true, language = 'en-US',
-  files = [], extra = {},
+  files = [], extra = {}, stored = {},
 } = {}) {
-  const store = {};
+  const store = { ...stored };
   const localStorage = {
     getItem: (key) => (key in store ? store[key] : null),
     setItem: (key, value) => { store[key] = String(value); },
     removeItem: (key) => { delete store[key]; },
+    get length() { return Object.keys(store).length; },
   };
   const externalUrls = [];
   const D = {

@@ -382,6 +382,10 @@
     DO(me) { me.trigger('editor', 'editor.action.removeCommentLine'); },
     DBG() { D.prf.dbg.toggle(); },
     WSE() { D.prf.wse.toggle(); },
+    GST: inSession('GST', () => {
+      if (D.ide.gettingStartedOpen()) D.ide.hideGettingStarted();
+      else D.ide.showGettingStarted();
+    }),
     POE() { D.prf.pauseOnError.toggle(); },
     AGO() { D.prf.agent.toggle(); },
     AGC() { D.prf.agentControl.toggle(); },
