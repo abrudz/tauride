@@ -84,6 +84,7 @@ const readIde = (ids) => {
   const idOf = (token) => (+token === 0 ? 'session' : (ids[token] || `?${token}`));
   out.wins = Object.keys(ide.wins).filter((k) => +k !== 0).map(idOf);
   const active = document.activeElement;
+  const stacks = ide.gl.root.getItemsByType('stack');
   for (const item of ide.gl.root.getItemsByType('component')) {
     const name = item.componentName;
     const stack = item.parent;
@@ -104,6 +105,7 @@ const readIde = (ids) => {
         pane = {
           id,
           kind,
+          stack: stacks.indexOf(stack),
           active: isActive,
           display,
           rect: isActive ? rectOf(parent) : {
@@ -134,6 +136,7 @@ const readIde = (ids) => {
       pane = {
         id: name,
         kind: name,
+        stack: stacks.indexOf(stack),
         active: isActive,
         display,
         rect: isActive ? rectOf(el) : {
@@ -394,7 +397,10 @@ const run = async (app, model, action, io) => {
       if (model.maximised && model.maximised !== action.id) await perform(app, model, { type: 'restore' }, io);
       const token = tokenOf(state, action.id);
       const found = await inHolder(app, token, (t) => {
-        D.ide.wins[t].container.parent.parent.toggleMaximise();
+        const w = D.ide.wins[t];
+        // An editor or tracer has a button, which acts on its stack. The session has only ZM.
+        if (w.id) w.container.parent.parent.toggleMaximise();
+        else D.commands.ZM(w.me);
       });
       if (!found) throw new Error(`pane ${action.id} has no window`);
       await c.switchToWindow(found.handle);
