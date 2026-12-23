@@ -90,8 +90,17 @@ Observed:
 - After an error the notebook sends `→` once, cutting back only the suspension
   the cell created. A user's own suspension is kept; verified with a tracer on
   a user tradfn while `errors.ipynb` ran. Run all continues after errors.
-- Dropping `]dinput` breaks notebooks that rely on it for a tradfn without `∇`
-  (see the SharpPlot row).
+- Multi-line cells need the interpreter's multi-line input (`DYALOG_LINEEDITOR_MODE`). It is
+  on when Tauride starts the interpreter; one started another way may have it off,
+  and then multi-line dfns and control structures give SYNTAX ERROR.
+- A terminated `:Class`, `:Namespace` or `:Interface` block is defined with `⎕FIX`,
+  because the `∇` functions in it cannot be sent as `⎕FX` lines (#338).
+- A `]dinput` cell that starts with a tradfn header is defined with `⎕FX` (#338),
+  as Dyalog's kernel did until December 2024. The current kernel sends such a
+  cell line by line.
+- The interpreter answers a session line of over about 600 characters with an
+  INPUT LIMIT dialog and no prompt, so a longer definition is built up in
+  `⎕SE.nbDefn` first (#338).
 
 ### 3. Which interpreter
 
@@ -262,8 +271,11 @@ the oldest verified and the oldest on hand. Older versions were not tested.
   tool. Tauride sends a strong interrupt as the RIDE `StrongInterrupt` message
   (`src/km.js`) and sends no signal; the interpreter terminated with SIGQUIT 13 s
   later (a macOS crash report, with the main thread idle in its event loop).
-  From a cleared workspace the notebook ran in 22 s without error. The cause
-  is not established.
+  From a cleared workspace the notebook ran in 22 s without error. The cause of
+  the hang is a `⎕IO←0` left by an earlier notebook, such as `PlottingwithSharpPlot`:
+  the lines that fill in the puzzle then fail with INDEX ERROR, and the solver
+  searches an almost empty grid (#338). Weak and strong interrupts have no effect
+  on that search. Why the interpreter terminated is not established.
 - **Interrupt.** In a loop (a tradfn with an endless `:While`), Interrupt gave
   HadError 1002, a tracer opened, the notebook sent one `→`, the tracer closed,
   `⎕SI` was 0 and the run stopped with a later cell not run. Interrupt during

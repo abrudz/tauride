@@ -52,7 +52,51 @@ test('∇ blocks become one ⎕FX line', () => {
     nb.adaptCell("1+1\n∇r←f x\nr←'it''s',x\n∇\nf 2"),
     ['1+1', "{0≠10|⎕DR ⍵:'DEFN ERROR'}⎕FX 'r←f x' 'r←''it''''s'',x'", 'f 2'],
   );
-  assert.deepEqual(nb.adaptCell('∇f\n∇'), ["{0≠10|⎕DR ⍵:'DEFN ERROR'}⎕FX ,⊂'f'"]);
+  assert.deepEqual(nb.adaptCell('∇f\n∇'), ["{0≠10|⎕DR ⍵:'DEFN ERROR'}⎕FX ⊂,'f'"]);
+});
+test('a ]dinput cell that starts with a function header becomes one ⎕FX line', () => {
+  const fx = (...lines) => [`{0≠10|⎕DR ⍵:'DEFN ERROR'}⎕FX ${lines.map((l) => `'${l}'`).join(' ')}`];
+  for (const header of ['f', 'r←f x', '{r}←foo nums   ⍝ example', 'r←a f x;p;q', 'r←Day23p2 ;b;c',
+    '(a b)←f(x y)', 'svg←{colors}(xlabel Plot ylabel) data;sp;fc', '(f Op)x']) {
+    assert.deepEqual(nb.adaptCell(`]dinput\n${header}\nr←1`), fx(header, 'r←1'), header);
+  }
+  assert.deepEqual(nb.adaptCell(']DInput\n⍝ about f\n\nr←f x\nr←x'), fx('r←f x', 'r←x'));
+});
+test('other ]dinput cells and cells without ]dinput are sent line by line', () => {
+  for (const lines of [['r←f x'], ['f←{⍵}', 'f 2'], ['f←{', '⍵', '}'], ['x←1 2', 'x'], [':If 1', '2', ':EndIf']]) {
+    assert.deepEqual(nb.adaptCell(`]dinput\n${lines.join('\n')}`), lines);
+  }
+  assert.deepEqual(nb.adaptCell('r←f x\nr'), ['r←f x', 'r']);
+});
+test('scripted classes, namespaces and interfaces become one ⎕FIX line', () => {
+  assert.deepEqual(
+    nb.adaptCell("1+1\n:Class c : b ⍝ x\n ∇ r←f\n  r←'a'\n ∇\n:EndClass ⍝ c\nc.f"),
+    ['1+1', "⎕FIX ':Class c : b ⍝ x' ' ∇ r←f' '  r←''a''' ' ∇' ':EndClass ⍝ c'", 'c.f'],
+  );
+  assert.deepEqual(
+    nb.adaptCell(']dinput\n:Namespace a\n:namespace b\n:endnamespace\n:EndNamespace\n:Interface i\n:EndInterface'),
+    ["⎕FIX ':Namespace a' ':namespace b' ':endnamespace' ':EndNamespace'", "⎕FIX ':Interface i' ':EndInterface'"],
+  );
+  assert.deepEqual(nb.adaptCell(':Class c\n1'), [':Class c', '1']);
+});
+test('a definition too long for one session line is built up in pieces', () => {
+  const body = Array.from({ length: 40 }, (_, i) => `r←'line ${i}' ⍝ ${'x'.repeat(20)}`);
+  for (const [source, define] of [
+    [`∇r←f\n${body.join('\n')}\n∇`, "{0≠10|⎕DR ⍵:'DEFN ERROR'}⎕FX ⎕SE.nbDefn"],
+    [`]dinput\nr←f\n${body.join('\n')}`, "{0≠10|⎕DR ⍵:'DEFN ERROR'}⎕FX ⎕SE.nbDefn"],
+    [`:Class c\n${body.join('\n')}\n:EndClass`, '⎕FIX ⎕SE.nbDefn'],
+  ]) {
+    const lines = nb.adaptCell(source);
+    assert.ok(lines.every((l) => l.length <= 400));
+    assert.equal(lines[0], '⎕SE.nbDefn←⍬');
+    assert.deepEqual(lines.slice(-2), [define, "{}⎕EX '⎕SE.nbDefn'"]);
+    const pieces = lines.slice(1, -2);
+    assert.ok(pieces.length > 1 && pieces.every((l) => l.startsWith('⎕SE.nbDefn,←')));
+    assert.equal(pieces.join('').match(/'line \d+''/g).length, 40);
+  }
+  // One line in a piece of its own is enclosed.
+  const long = 'x'.repeat(384);
+  assert.deepEqual(nb.adaptCell(`∇f\n${long}\n∇`).slice(1, 3), ["⎕SE.nbDefn,←⊂,'f'", `⎕SE.nbDefn,←⊂,'${long}'`]);
 });
 test('an unterminated ∇ block is sent as typed', () => {
   assert.deepEqual(nb.adaptCell('∇f\n1'), ['∇f', '1']);
