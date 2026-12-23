@@ -37,7 +37,7 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['floatSingle', 1], // create single floating edit window
   ['fold', 1], // code folding
   ['gettingStarted', 0], // open the Getting Started pane when a session starts; 1 in a new profile (below)
-  ['htmlOutput', 'window'], // where 3500⌶ pages are shown: window, pane or session (D.htmlPlace)
+  ['htmlOutput', 'window'], // where 3500⌶ pages are shown: window, windows, pane or session (D.htmlPlace)
   ['ilf', 1], // when re-formating use ODE style (interpreter level formatting)
   ['ime', 0], // switch to dyalog IME when Ride starts (Windows-only)
   ['indent', 4], // -1 disables autoindent
@@ -165,7 +165,8 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n    Current Settings         =RWQ'
     + '\n    Help                     =RWH'
     + '\n  HTML Output'
-    + '\n    Window                   =HTW'
+    + '\n    Single Window            =HTW'
+    + '\n    Multiple Windows         =HTM'
     + '\n    Pane                     =HTP'
     + '\n    Session                  =HTS'
     + '\n  Clear Visible History    =CVH'
@@ -265,10 +266,10 @@ if (D.db.getItem('colourSchemeFollowSystem') == null) {
   D.prf.colourSchemeFollowSystem(isNew ? 1 : 0);
   if (isNew) D.prf.gettingStarted(1);
 }
-// Where 3500⌶ pages are shown. A saved value that names no place means a window.
+// Where 3500⌶ pages are shown. A saved value that names no place means one window.
 D.htmlPlace = () => {
   const place = D.prf.htmlOutput();
-  return ['pane', 'session'].includes(place) ? place : 'window';
+  return ['windows', 'pane', 'session'].includes(place) ? place : 'window';
 };
 // The integration level (tauri/integration.md): null (Off), 'observe'
 // (Read Only) or 'control' (Full Control). It is kept in two preferences:

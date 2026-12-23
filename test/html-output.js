@@ -241,6 +241,36 @@ zfTest('Multiple Windows keeps the latest 50 windows, not counting those the use
   await showsInWindows(t, c, windows, ['new', ...from(3, 51)]);
 });
 
+// A website has nothing that could answer a request to close its window.
+['window', 'windows'].forEach((place) => {
+  tauriTest(`a window whose page has gone to a website closes (${place})`, async (t) => {
+    const c = t.context.app.client;
+    let visits = 0;
+    const server = http.createServer((req, res) => {
+      visits += req.url === '/' ? 1 : 0;
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<title>Site</title>site');
+    });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    t.teardown(() => { server.closeAllConnections(); server.close(); });
+    const labels = () => c.execute(async () => {
+      const all = await window.__TAURI__.webviewWindow.getAllWebviewWindows();
+      return all.map((w) => w.label).filter((x) => x !== 'main');
+    });
+    await choose(c, place);
+    await show(c, `<meta http-equiv="refresh" content="0;url='http://127.0.0.1:${server.address().port}/'">`);
+    await c.waitUntil(() => visits > 0, { timeout: 10000, timeoutMsg: 'The site was not visited' });
+    await delay(500);
+    const [label] = await labels();
+    // close() takes the same path as the title bar's close button.
+    await c.execute(async (x) => {
+      await (await window.__TAURI__.webviewWindow.WebviewWindow.getByLabel(x)).close();
+    }, label);
+    await c.waitUntil(async () => !(await labels()).length, { timeout: 5000, timeoutMsg: 'The window did not close' });
+    t.pass();
+  });
+});
+
 ['window', 'windows'].forEach((place) => {
   zfTest(`a window that the browser blocks is reported, and the Session goes on (${place})`, async (t) => {
     const c = t.context.app.client;
@@ -371,6 +401,7 @@ test('a box that appears while a line is being typed goes above that line', asyn
   await measured(c);
   t.deepEqual(await items(t, c, line), [line, 'BOX', 'abc']);
   await keys(c, 'def');
+  await wait(c, () => D.ide.wins[0].dom.querySelector('.view-lines').textContent.includes('abcdef'), 'The text is not shown');
   t.deepEqual(await items(t, c, line), [line, 'BOX', 'abcdef']);
 });
 

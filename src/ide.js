@@ -1132,42 +1132,7 @@ D.IDE = function IDE(opts = {}) {
       const title = x.title || '3500⌶';
       if (place === 'pane') { showHtmlPane({ html: x.html, title }); return; }
       if (place === 'session') { ide.wins[0].showHTML(x.html, title); return; }
-      if (D.el) {
-        const fs = nodeRequire('fs');
-        const path = nodeRequire('path');
-        // In the config directory: the temp directory is shared between users on Linux.
-        const file = path.join(D.el.app.getPath('userData'), 'ib3500.html');
-        fs.existsSync(file) && fs.rmSync(file, { force: true });
-        const html = `<?xml version="1.0" encoding="UTF-8"?>${x.html}`;
-        fs.writeFileSync(file, html, { encoding: 'utf8', mode: 0o600 });
-        let w = ide.w3500;
-        if (w) {
-          w.navigate(`file://${file}`);
-        } else {
-          w = D.wm.create({
-            width: 800,
-            height: 500,
-            webPreferences: {
-              contextIsolation: true,
-              nodeIntegration: false,
-            },
-          }, `file://${file}`);
-          ide.w3500 = w;
-          w.onClosed(() => { if (ide.w3500 === w) delete ide.w3500; });
-        }
-        w.setTitle(x.title || '3500 I-beam');
-      } else {
-        const init = () => {
-          ide.w3500.document.body.innerHTML = x.html;
-          ide.w3500.document.getElementsByTagName('title')[0].innerHTML = D.util.esc(x.title || '3500⌶');
-        };
-        if (ide.w3500 && !ide.w3500.closed) {
-          ide.w3500.focus(); init();
-        } else {
-          ide.w3500 = window.open('empty.html', '3500 I-beam', 'width=800,height=500');
-          ide.w3500.onload = init;
-        }
-      }
+      D.showHtmlWindow(x.html, x.title, place === 'windows');
     },
     TaskDialog(x) {
       D.util.taskDialog(x, (r) => {

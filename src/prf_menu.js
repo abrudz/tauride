@@ -44,6 +44,7 @@
       AGR: { group: 'integration', checked: level === 'observe' },
       AGF: { group: 'integration', checked: level === 'control' },
       HTW: { group: 'htmlOutput', checked: place === 'window' },
+      HTM: { group: 'htmlOutput', checked: place === 'windows' },
       HTP: { group: 'htmlOutput', checked: place === 'pane' },
       HTS: { group: 'htmlOutput', checked: place === 'session' },
       AGK: { checkBoxPref: D.prf.agentConfirm, isEnabled: () => D.integrationLevel() === 'control' },

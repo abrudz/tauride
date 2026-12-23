@@ -31,21 +31,23 @@ The View menu includes options that enable the appearance of the Dyalog Session 
 
 `View > HTML Output` chooses where the HTML that `3500⌶` sends is shown, from the next call on:
 
-- **Window** (the default): a window of its own, which each call reuses.
+- **Single Window** (the default): a window of its own, which each call reuses.
+- **Multiple Windows**: a new window for each call. The latest 50 are kept: one more closes the oldest. When Ride itself runs in a browser, allow pop-ups for its page, or the browser can block all but the first window.
 - **Pane**: a pane to the right of the Session, which each call reuses. If you close it, the next call opens it again.
 - **Session**: a box in the Session, below the output so far. Each call adds one, and the latest 50 are kept. A box is as tall as its page, up to what fits in the Session together with the prompt. Click a box to scroll or use its page; until then the mouse wheel scrolls the Session. `View > Clear Visible History` removes the boxes.
 
-Scripts and redirects work in all three, except that scripts do not run in a window when Ride itself runs in a browser. In a pane or the Session a page has no access to Ride or to your files, and also:
+Scripts and redirects work in all of them, except that scripts do not run in a window when Ride itself runs in a browser. In a pane or the Session a page has no access to Ride or to your files, and also:
 
 - it has no cookies or local storage
 - a site that does not allow itself to be framed shows nothing; use a window for such a site
 - a script that never ends can make the Session stop responding
 
-The command codes are `HTW`, `HTP` and `HTS`, with no default keyboard shortcuts. If you have customised the menu, add these lines under View in the Menu preferences:
+The command codes are `HTW`, `HTM`, `HTP` and `HTS`, with no default keyboard shortcuts. If you have customised the menu, add these lines under View in the Menu preferences:
 
 ```
   HTML Output
-    Window                   =HTW
+    Single Window            =HTW
+    Multiple Windows         =HTM
     Pane                     =HTP
     Session                  =HTS
 ```

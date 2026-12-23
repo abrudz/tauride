@@ -652,7 +652,8 @@ Two channels connect the webview to Rust:
 
 A second scheme, `ridefile://`, serves local files to windows Ride points at
 a `file://` URL outside the app (3500⌶ writes its HTML to `ib3500.html` in the
-config directory). All of such a URL after `file://` is the file's path. The
+config directory, or to an `ib3500-<random>.html` for each of several windows,
+which goes when its window closes). All of such a URL after `file://` is the file's path. The
 scheme serves only the files a window has been pointed at (`ridefile/allow`,
 which `src/wm.js` calls before creating or navigating the window); the two
 sides compare canonical paths, so the spelling of a path does not matter.

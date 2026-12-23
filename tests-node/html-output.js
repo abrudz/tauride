@@ -130,9 +130,11 @@ test('the commands are listed for the Shortcuts preference and have no default k
   ]);
 });
 
-test('the desktop app keeps the latest 50 of several windows and their files, not counting closed ones', () => {
+// src/html_output.js with stand-ins for the desktop app's windows and files.
+function severalWindows() {
   const kept = new Set();
   const open = [];
+  const api = { open, created: 0 };
   const context = vm.createContext({
     crypto: webcrypto,
     document: { addEventListener() {} },
@@ -153,32 +155,59 @@ test('the desktop app keeps the latest 50 of several windows and their files, no
           let closed;
           const w = {
             url,
-            setTitle() {},
+            ready: new Promise((resolve) => { setImmediate(resolve); }),
+            setTitle(title) { w.title = title; },
             onClosed(f) { closed = f; },
             close() { open.splice(open.indexOf(w), 1); closed(); },
           };
           open.push(w);
+          api.created += 1;
           return w;
         },
       },
     },
   });
   vm.runInContext(fs.readFileSync(path.join(root, 'src/html_output.js'), 'utf8'), context);
-  const show = (n) => {
-    for (let i = 0; i < n; i += 1) context.D.showHtmlWindow('page', '', true);
-  };
-  const shown = () => open.map((w) => w.url.replace('file://', ''));
-  show(50);
-  const [first, second, third] = shown();
-  show(1);
-  assert.equal(open.length, 50);
-  assert.ok(!shown().includes(first), 'the oldest window closed');
-  assert.deepEqual([...kept], shown());
-  open[0].close();
-  show(1);
-  assert.equal(open.length, 50);
-  assert.ok(!shown().includes(second) && shown().includes(third), 'the closed window made room');
-  assert.deepEqual([...kept], shown());
+  return Object.assign(api, {
+    D: context.D,
+    files: () => [...kept],
+    shown: () => open.map((w) => w.url.replace('file://', '')),
+    titles: () => open.map((w) => w.title),
+    async show(first, last) {
+      for (let i = first; i <= last; i += 1) api.D.showHtmlWindow('page', `${i}`, true);
+      for (let i = first; i <= last + 1; i += 1) {
+        await new Promise((resolve) => { setImmediate(resolve); });
+      }
+    },
+  });
+}
+const numbers = (first, last) => Array(last - first + 1).fill().map((_, i) => `${first + i}`);
+
+test('the desktop app keeps the latest 50 of several windows, not counting closed ones', async () => {
+  const api = severalWindows();
+  await api.show(1, 51);
+  assert.deepEqual(api.titles(), numbers(2, 51), 'the oldest window closed');
+  assert.deepEqual(api.files(), api.shown());
+  api.open[0].close();
+  await api.show(52, 52);
+  assert.deepEqual(api.titles(), numbers(3, 52), 'the closed window made room');
+  assert.deepEqual(api.files(), api.shown());
+});
+
+test('a loop does not open windows that it would close again', async () => {
+  const api = severalWindows();
+  await api.show(1, 1000);
+  assert.deepEqual(api.titles(), numbers(951, 1000));
+  assert.ok(api.created <= 51, `${api.created} windows were opened`);
+  assert.deepEqual(api.files(), api.shown());
+});
+
+test('no more windows open once the session closes', async () => {
+  const api = severalWindows();
+  const shown = api.show(1, 10);
+  api.D.closeHtmlWindows();
+  await shown;
+  assert.deepEqual([api.open.length, api.files()], [0, []]);
 });
 
 test('browser-only Ride connects once the frame page has loaded, as Dyalog serves no files after that', async () => {

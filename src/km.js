@@ -401,6 +401,7 @@
     AGF: inSession('AGF', () => chooseIntegration('control')),
     AGK: inSession('AGK', () => D.integrationLevel() === 'control' && D.prf.agentConfirm.toggle()),
     HTW: chooseHtmlPlace('window'),
+    HTM: chooseHtmlPlace('windows'),
     HTP: chooseHtmlPlace('pane'),
     HTS: chooseHtmlPlace('session'),
     PAT() { D.send('PauseAllThreads', { pause: 1 }); },

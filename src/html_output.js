@@ -1,8 +1,12 @@
-// 3500⌶ pages shown within the session window: in a pane, or as boxes in the
-// Session's log. The pages are the interpreter's, which is not trusted, so
-// each is in a sandboxed frame (html_frame.html) that has no access to Ride.
+// 3500⌶ pages: in windows, in a pane beside the Session, or as boxes in its log.
+// The pages are the interpreter's, which is not trusted. In the session window
+// each is therefore in a sandboxed frame (html_frame.html) that has no access to Ride.
 {
   const pages = new Set();
+  const KEPT = 50; // the greatest number of boxes, and of windows with one page each
+  const SHARED_FILE = 'ib3500.html';
+  const randomName = () => [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((x) => x.toString(16).padStart(2, '0')).join('');
 
   // Browser-only Ride can fetch nothing once the session is connected, so it
   // loads the frame page before that, and that page then opens the frames.
@@ -41,8 +45,7 @@
   // events. onHeight gets the height in pixels that the page needs, Infinity if
   // that cannot be known.
   D.htmlPage = (html, title, events, onHeight = () => {}) => {
-    const token = [...crypto.getRandomValues(new Uint8Array(16))]
-      .map((x) => x.toString(16).padStart(2, '0')).join('');
+    const token = randomName();
     const dom = document.createElement('div');
     const frame = document.createElement('iframe');
     // Never allow-same-origin: the page would be one of Ride's own.
@@ -67,6 +70,105 @@
     pages.add(page);
     return page;
   };
+
+  // The windows that show one page each, oldest first.
+  const windows = new Set();
+  const keepWindow = (w) => {
+    // A browser does not tell when the user closes a window.
+    windows.forEach((x) => x.closed && windows.delete(x));
+    windows.add(w);
+    if (windows.size <= KEPT) return;
+    const [oldest] = windows;
+    windows.delete(oldest);
+    oldest.close();
+  };
+
+  // A window of the desktop app that shows html from the file name.
+  const openNative = (name, html, title) => {
+    const fs = nodeRequire('fs');
+    const path = nodeRequire('path');
+    // In the config directory: the temp directory is shared between users on Linux.
+    const file = path.join(D.el.app.getPath('userData'), name);
+    const remove = () => fs.existsSync(file) && fs.rmSync(file, { force: true });
+    remove();
+    fs.writeFileSync(file, `<?xml version="1.0" encoding="UTF-8"?>${html}`, { encoding: 'utf8', mode: 0o600 });
+    const url = `file://${file}`;
+    let w = name === SHARED_FILE ? D.ide.w3500 : null;
+    if (w) {
+      w.navigate(url);
+    } else {
+      w = D.wm.create({
+        width: 800,
+        height: 500,
+        webPreferences: {
+          contextIsolation: true,
+          nodeIntegration: false,
+        },
+      }, url);
+    }
+    w.setTitle(title || '3500 I-beam');
+    return { w, remove };
+  };
+
+  // Pages that wait for a window of their own, oldest first. The windows open one at a
+  // time, as those that a loop asks for together would all open before any could close.
+  const waiting = [];
+  let opening;
+  const openWaiting = () => {
+    if (opening || !waiting.length) return;
+    const [html, title] = waiting.shift();
+    const { w, remove } = openNative(`ib3500-${randomName()}.html`, html, title);
+    // The file goes at once, as the session can end before the window has closed.
+    const kept = { close() { w.close(); remove(); } };
+    keepWindow(kept);
+    w.onClosed(() => { windows.delete(kept); remove(); });
+    opening = true;
+    w.ready.then(() => { opening = false; openWaiting(); });
+  };
+
+  const showNativeWindow = (html, title, alone) => {
+    if (alone) {
+      waiting.push([html, title]);
+      waiting.splice(0, waiting.length - KEPT);
+      openWaiting();
+      return;
+    }
+    const { ide } = D;
+    const { w } = openNative(SHARED_FILE, html, title);
+    if (ide.w3500 === w) return;
+    ide.w3500 = w;
+    w.onClosed(() => { if (ide.w3500 === w) delete ide.w3500; });
+  };
+
+  const showBrowserWindow = (html, title, alone) => {
+    const { ide } = D;
+    let w = alone ? null : ide.w3500;
+    if (w && !w.closed) {
+      w.focus();
+    } else {
+      w = window.open('empty.html', alone ? '_blank' : '3500 I-beam', 'width=800,height=500');
+      if (!w) {
+        toastr.warning('The browser blocked the window. Allow pop-ups for this page to see it.', 'HTML output');
+        return;
+      }
+      if (alone) keepWindow(w); else ide.w3500 = w;
+    }
+    const show = () => {
+      w.document.body.innerHTML = html;
+      w.document.title = title || '3500⌶';
+    };
+    // The window has a title element once empty.html has loaded.
+    if (w.document.querySelector('title')) show(); else w.onload = show;
+  };
+
+  D.closeHtmlWindows = () => {
+    waiting.length = 0;
+    D.ide.w3500 && D.ide.w3500.close();
+    windows.forEach((w) => w.close());
+  };
+
+  // Shows html in a window of its own if alone, else in the one window for all other pages.
+  D.showHtmlWindow = (...args) => (D.el ? showNativeWindow : showBrowserWindow)(...args);
 
   // A page asks for its HTML each time its frame is loaded.
   window.addEventListener('message', (e) => {
@@ -150,7 +252,7 @@
       this.size(box);
       this.change((zones) => { box.id = zones.addZone(box.zone); });
       this.boxes.push(box);
-      this.remove(this.boxes.slice(0, -50));
+      this.remove(this.boxes.slice(0, -KEPT));
     }
 
     remove(boxes) {
