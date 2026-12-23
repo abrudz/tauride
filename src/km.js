@@ -397,7 +397,7 @@
     UAT() { D.send('PauseAllThreads', { pause: 0 }); },
     ZM(me) {
       const w = me.dyalogCmds;
-      w.container.parent.toggleMaximise();
+      D.ide.toggleMaximise(w.container.parent);
       setTimeout(() => { me && me.focus(); }, 100);
     },
     ZMI() { D.prf.zoom(Math.min(12, D.prf.zoom() + 1)); },
