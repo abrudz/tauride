@@ -33,3 +33,26 @@ for (const name of ['wse', 'dbg']) {
     t.is(await input(), 'abcdef');
   });
 }
+
+// The main window holds the keyboard, but the editor used last is in a floating window.
+test('the session gets the focus back when a panel closes and the last used editor is floating', async (t) => {
+  const c = t.context.app.client;
+  const inSession = () => c.execute(
+    () => document.hasFocus() && D.ide.wins[0].dom.contains(document.activeElement),
+  );
+  await c.execute(() => { D.prf.wse(1); });
+  await c.waitUntil(() => c.execute(shown, 'wse'));
+  await c.execute(() => {
+    D.ide.wins[0].focus();
+    D.ide.getMRUWin = () => ({ bwId: 1, me: {}, focus() {} });
+  });
+  await c.waitUntil(inSession, { timeout: 10000, timeoutMsg: 'The session did not take the focus' });
+  await c.execute(() => { D.prf.wse(0); });
+  await c.waitUntil(async () => !(await c.execute(shown, 'wse')));
+  t.true(await inSession());
+  await keys(c, 'abc');
+  t.is(await c.execute(() => {
+    const model = D.ide.wins[0].me.getModel();
+    return model.getLineContent(model.getLineCount()).trim();
+  }), 'abc');
+});
