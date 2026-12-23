@@ -531,6 +531,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     wse: { refresh() {} },
     focusMRUWin: () => log.push(['focusMRUWin']),
     getMRUWin() {},
+    toggleMaximise: (item) => item.toggleMaximise(),
   };
   const menu = []; // whether the pane was open at each rebuild of the menu
   D.ide = ide;
