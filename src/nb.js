@@ -89,11 +89,13 @@
     return e;
   };
 
-  const makeEditor = (host, value) => {
+  // Only a notebook that can run holds APL and can be edited.
+  const makeEditor = (host, value, runnable) => {
     const fs = D.zoom2fs[D.prf.zoom() + 10];
     const me = monaco.editor.create(host, {
       value,
-      language: 'apl-nb',
+      language: runnable ? 'apl-nb' : 'plaintext',
+      readOnly: !runnable,
       fontFamily: 'apl',
       fontSize: fs,
       lineHeight: fs + 2,
@@ -337,7 +339,7 @@
     attach() {
       this.hosts.forEach((host, i) => {
         if (host && !this.editors[i]) {
-          const ed = makeEditor(host, this.cells[i].source);
+          const ed = makeEditor(host, this.cells[i].source, this.runnable);
           this.editors[i] = ed;
           if (this.runnable) {
             // Monaco's keybinding service is shared by all editors, so the

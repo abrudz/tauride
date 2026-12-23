@@ -51,28 +51,83 @@
   // The Dyalog kernel handles these itself; a session has no use for them.
   const kernelOnly = /^\s*(%suspend\b|\]dinput\b)/i;
   const quote = (t) => `'${t.replace(/'/g, "''")}'`;
+  // The interpreter answers a session line of over about 600 characters with an
+  // INPUT LIMIT dialog and no prompt.
+  const MAX_LINE = 400;
+  // The session lines that apply `fn` to the vector of these lines: one if it
+  // fits, otherwise the vector is built up in a variable first.
+  const define = (fn, lines) => {
+    const strand = (l) => (l.length > 1 ? l.join(' ') : `⊂,${l[0]}`);
+    const quoted = lines.map(quote);
+    const one = `${fn} ${strand(quoted)}`;
+    if (one.length <= MAX_LINE) return [one];
+    const v = '⎕SE.nbDefn';
+    const add = (piece) => `${v},←${strand(piece)}`;
+    const out = [`${v}←⍬`];
+    let piece = [];
+    quoted.forEach((q) => {
+      if (piece.length && add([...piece, q]).length > MAX_LINE) {
+        out.push(add(piece));
+        piece = [];
+      }
+      piece.push(q);
+    });
+    return [...out, add(piece), `${fn} ${v}`, `{}⎕EX '${v}'`];
+  };
   // A ∇ block typed into the session would open the editor, so a terminated
-  // block is defined in one line with ⎕FX. ⎕FX reports a rejected definition
-  // as a number rather than a name; the wrapper turns that into text.
-  const fx = (header, body) => {
-    const defn = body.length ? [header, ...body].map(quote).join(' ') : `,⊂${quote(header)}`;
-    return `{0≠10|⎕DR ⍵:'DEFN ERROR'}⎕FX ${defn}`;
+  // block is defined with ⎕FX. ⎕FX reports a rejected definition as a number
+  // rather than a name; the wrapper turns that into text.
+  const fx = (lines) => define("{0≠10|⎕DR ⍵:'DEFN ERROR'}⎕FX", lines);
+
+  // A tradfn header, such as {r}←{a}(f op g)w;x;y. It also matches an
+  // expression like r←f x.
+  const ident = '[A-Za-z_À-ÖØ-Ýß-öø-üþ∆⍙Ⓐ-Ⓩ][\\wÀ-ÖØ-Ýß-öø-üþ∆⍙Ⓐ-Ⓩ]*';
+  const names = `\\(\\s*${ident}(?:\\s+${ident})*\\s*\\)`;
+  const header = new RegExp(`^\\s*(?:(?:${ident}|\\{\\s*${ident}\\s*\\}|${names})\\s*←\\s*)?` // result
+    + `(?:(?:\\{\\s*${ident}\\s*\\}|${ident}(?=[\\s(]))\\s*)?` // left argument
+    + `(?:${ident}|\\(\\s*${ident}\\s+${ident}(?:\\s+${ident})?\\s*\\))` // the function, or an operator and its operands
+    + `(?:\\s*${names}|\\s*${ident})?\\s*(?:;[^⍝]*)?(?:⍝.*)?$`); // right argument, locals
+
+  // The index after the script block that starts at line i, or 0 if no
+  // terminated :Class, :Namespace or :Interface starts there.
+  const scriptEnd = (lines, i) => {
+    const m = /^\s*:(class|namespace|interface)\b/i.exec(lines[i]);
+    if (!m) return 0;
+    const edge = new RegExp(`^\\s*:(end)?${m[1]}\\b`, 'i');
+    let depth = 0;
+    for (let j = i; j < lines.length; j += 1) {
+      const e = edge.exec(lines[j]);
+      if (e) depth += e[1] ? -1 : 1;
+      if (!depth) return j + 1;
+    }
+    return 0;
   };
 
   // The lines to send to the session for one code cell. Never runs anything.
   const adaptCell = (source) => {
-    const lines = String(source).split(/\r?\n/)
-      .filter((l) => l.trim() !== '' && !kernelOnly.test(l));
+    const all = String(source).split(/\r?\n/).filter((l) => l.trim() !== '');
+    const lines = all.filter((l) => !kernelOnly.test(l));
+    // ]dinput announces one definition, so what looks like a header is one.
+    if (all.length && /^\s*\]dinput\s*$/i.test(all[0])) {
+      const h = lines.findIndex((l) => !/^\s*⍝/.test(l));
+      if (h >= 0 && h + 1 < lines.length && header.test(lines[h])) {
+        return fx(lines.slice(h));
+      }
+    }
     const out = [];
     let i = 0;
     while (i < lines.length) {
       const t = lines[i].trim();
+      const end = scriptEnd(lines, i);
       let j = i + 1;
       if (t.length > 1 && t[0] === '∇') {
         while (j < lines.length && lines[j].trim() !== '∇') j += 1;
       }
-      if (t.length > 1 && t[0] === '∇' && j < lines.length) {
-        out.push(fx(t.slice(1).trim(), lines.slice(i + 1, j)));
+      if (end) {
+        out.push(...define('⎕FIX', lines.slice(i, end)));
+        i = end;
+      } else if (t.length > 1 && t[0] === '∇' && j < lines.length) {
+        out.push(...fx([t.slice(1).trim(), ...lines.slice(i + 1, j)]));
         i = j + 1;
       } else {
         out.push(lines[i]);
