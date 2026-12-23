@@ -9,6 +9,7 @@
  * @typedef {{
  *   id: string,
  *   kind: 'session'|'editor'|'tracer'|'wse'|'dbg',
+ *   stack: number,
  *   active: boolean,
  *   display: string,
  *   rect: Rect,
@@ -19,7 +20,8 @@
  *   above: number,
  * }} PaneSnapshot
  *   `id` is 'session', 'wse' or 'dbg' for those panes and the model pane id for editors
- *   and tracers. `active` is the active tab of its stack and `display` the computed
+ *   and tracers. `stack` tells the stacks of a window apart; a pane without it counts as alone in
+ *   its stack. `active` is the active tab of its stack and `display` the computed
  *   display of the pane's element; an inactive tab must have 'none'. `rect` is the
  *   pane's content element, the parent that `monaco` (Monaco's layout size) is
  *   compared with; it is not measured for an inactive tab. `selection` is compared
@@ -161,6 +163,7 @@ const initialModel = (prefs) => {
     step: 0,
     focus: null,
     bugLatch: {},
+    recent: [],
   };
 };
 
@@ -176,6 +179,8 @@ const clamp = (model) => {
   };
 };
 
+const PANELS = new Set(['wse', 'dbg']);
+
 // Stacks that share a maximise in the main window: the session, the docked editors and the docked
 // tracers. A floating pane has a window of its own, with its own maximise.
 const stackOf = (panes, id) => {
@@ -188,11 +193,27 @@ const stackOf = (panes, id) => {
 
 // Focusing a docked pane or the session outside the maximised main stack restores the main layout
 // first (the focus() of ed.js and se.js). A floating pane is in another window's layout.
+// ZM maximises the session inside its stack, so focusing the session restores it too.
 const reveal = (m, id) => {
   const target = stackOf(m.panes, id);
   const current = m.maximised && stackOf(m.panes, m.maximised);
-  if (target && current && target !== current) m.maximised = null;
+  if (target && current && (target !== current || current === 'session')) m.maximised = null;
 };
+
+// Whether two panes are tabs of one stack. Floating panes share a window, and so a stack, if they
+// opened in the single floating window.
+const sameStack = (p, q) => p.kind === q.kind && !!p.floating === !!q.floating
+  && (!p.floating || (!!p.single && !!q.single));
+
+// The pane that Ride focuses when another closes (ide.getMRUWin): the one opened or focused last.
+// The session comes last, even if it has the focus.
+const lastUsed = (m) => m.recent.find((id) => m.panes.some((p) => p.id === id)) || 'session';
+const use = (m, id) => { m.recent = [id, ...m.recent.filter((x) => x !== id)]; };
+
+// Where a new pane goes.
+const home = (m) => ({
+  floating: !!m.prefs.floating, single: !!m.prefs.floating && !!m.prefs.floatSingle,
+});
 
 const apply = (model, action) => {
   const m = {
@@ -201,6 +222,7 @@ const apply = (model, action) => {
     panes: model.panes.map((p) => ({ ...p })),
     size: { ...model.size },
     bugLatch: { ...model.bugLatch },
+    recent: [...(model.recent || [])],
   };
   const id = `${action.type === 'openTracer' ? 'tr' : 'ed'}${model.step}`;
   m.step = model.step + 1;
@@ -208,8 +230,9 @@ const apply = (model, action) => {
   switch (action.type) {
     case 'openEditor':
       m.panes.push({
-        id, kind: 'editor', name: action.name, floating: !!m.prefs.floating,
+        id, kind: 'editor', name: action.name, ...home(m),
       });
+      use(m, id);
       m.focus = id;
       reveal(m, id);
       break;
@@ -219,9 +242,10 @@ const apply = (model, action) => {
       let t = m.panes.find((p) => p.kind === 'tracer');
       if (!t) {
         t = {
-          id, kind: 'tracer', name: action.name || 'trc', floating: !!m.prefs.floating,
+          id, kind: 'tracer', name: action.name || 'trc', ...home(m),
         };
         m.panes.push(t);
+        use(m, id);
       }
       // A stop raises HadError, which returns focus to the session once the tracer has mounted.
       // Only the session is focused: a tracer window does not call focus() as it opens.
@@ -234,12 +258,20 @@ const apply = (model, action) => {
       const wasFloating = closing.some((p) => p.floating);
       const ids = new Set(closing.map((p) => p.id));
       m.panes = m.panes.filter((p) => !ids.has(p.id));
-      if (ids.has(m.maximised)) m.maximised = null;
-      if (wasFloating && !m.panes.some((p) => p.floating)) m.focus = 'session';
+      if (ids.has(m.maximised)) {
+        // A maximised stack is restored when its last tab closes.
+        const was = closing.find((p) => p.id === m.maximised);
+        const other = m.panes.find((p) => sameStack(p, was));
+        m.maximised = other ? other.id : null;
+      }
+      reveal(m, lastUsed(m));
+      if (wasFloating && !m.panes.some((p) => p.floating)) m.focus = lastUsed(m);
       break;
     }
     case 'togglePref':
       m.prefs[action.name] = !m.prefs[action.name];
+      // A panel that opens gives the focus back to the pane used last.
+      if (PANELS.has(action.name) && m.prefs[action.name]) reveal(m, lastUsed(m));
       break;
     case 'maximise':
       m.maximised = action.id;
@@ -258,6 +290,7 @@ const apply = (model, action) => {
     }
     case 'focus':
       m.focus = action.id;
+      if (action.id !== 'session') use(m, action.id);
       reveal(m, action.id);
       break;
     case 'gesture':
@@ -268,6 +301,7 @@ const apply = (model, action) => {
     case 'reconnect':
       m.bugLatch = {};
       m.panes = [];
+      m.recent = [];
       m.si = 0;
       m.maximised = null;
       break;
@@ -382,7 +416,6 @@ const SIZE_TOL = 2; // px, as test/window-layout.js
 const EDGE_TOL = 5;
 const MIN_PANE = 100;
 const GAP_TOL = 8; // splitters are narrower than this
-const PANELS = new Set(['wse', 'dbg']);
 const SIZED = new Set(['session', 'editor', 'tracer']);
 const SBAR_ALLOWANCE = 40;
 
@@ -403,9 +436,12 @@ const largestGap = (intervals) => {
 const checkWindow = (w, model, platform, isMain, out) => {
   const at = `window ${w.label}`;
   const { ide } = w;
-  const maximisedHere = model.maximised && ide.panes.some((p) => p.id === model.maximised);
+  const maximisedHere = model.maximised && ide.panes.find((p) => p.id === model.maximised);
   // Only the maximised stack is visible; otherwise the active tab of each stack.
-  const visible = ide.panes.filter((p) => p.active && (!maximisedHere || p.id === model.maximised));
+  const stackOfPane = (p) => (p.stack === undefined ? p.id : p.stack);
+  const visible = ide.panes.filter(
+    (p) => p.active && (!maximisedHere || stackOfPane(p) === stackOfPane(maximisedHere)),
+  );
   for (const p of ide.panes) {
     if (!p.active && p.display !== 'none') out.push(`${at}: inactive tab visible: ${p.id} (display ${p.display})`);
     if (p.active && !maximisedHere && p.display === 'none') out.push(`${at}: active pane hidden: ${p.id}`);
