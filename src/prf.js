@@ -36,6 +36,7 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['floating', 0], // floating editor and tracer windows
   ['floatSingle', 1], // create single floating edit window
   ['fold', 1], // code folding
+  ['gettingStarted', 0], // open the Getting Started pane when a session starts; 1 in a new profile (below)
   ['ilf', 1], // when re-formating use ODE style (interpreter level formatting)
   ['ime', 0], // switch to dyalog IME when Ride starts (Windows-only)
   ['indent', 4], // -1 disables autoindent
@@ -103,6 +104,7 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n  &Quit                    =QIT'
     + '\n&File                           {!browser}'
     + '\n  &Open...                 =OWS {local}'
+    + '\n  &Open Notebook...        =ONB'
     + '\n  &New Session...          =CNC'
     + '\n  New &Item...             =NWI'
     + '\n  &Link Folder...          =LNK {local}'
@@ -180,6 +182,7 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n&Window'
     + '\n  Close All Windows        =CAW'
     + '\n&Action'
+    + '\n  Open Notebook...         =ONB {browser}'
     + '\n  Edit                     =ED'
     + '\n  Trace                    =TC'
     + '\n  Inline Tracing'
@@ -213,7 +216,7 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n  -'
     + '\n  Confirm Each Action      =AGK'
     + '\n&Help'
-    + '\n  Getting &Started         =https://dyalog.com/getting-started.htm'
+    + '\n  Getting &Started         =GST'
     + '\n  -'
     + '\n  &Ride User Guide         =RHP'
     + '\n  Dyalog &Help             =DHI'
@@ -231,7 +234,7 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n# Syntax:'
     + '\n#   &x   access key, alt+x'
     + '\n#   =CMD command code; some are special:'
-    + '\n#          LBR RBN TTB WRP WSE AGK AGO AGC render as checkboxes'
+    + '\n#          LBR RBN TTB WRP WSE GST AGK AGO AGC render as checkboxes'
     + '\n#          AGN AGR AGF render as one radio group'
     + '\n#   =http://example.com/  open a URL'
     + '\n#   {}   conditional display, a boolean expression'
@@ -251,11 +254,13 @@ D.db = !nodeRequire ? localStorage : (function DB() {
   // eslint-disable-next-line no-console
   return D.prfCore.createFileStore({ fs: rq('fs'), file, log: (e) => console.error(e) });
 }());
-// A new profile follows the system theme. A profile that existed before
-// follow-system keeps the scheme it shows, including Default, which is
-// stored as no colourScheme at all.
+// A new profile holds nothing. It follows the system theme and opens the
+// Getting Started pane. A profile that existed before follow-system keeps the
+// scheme it shows, including Default, which is stored as no colourScheme at all.
 if (D.db.getItem('colourSchemeFollowSystem') == null) {
-  D.prf.colourSchemeFollowSystem(D.db.length ? 0 : 1);
+  const isNew = !D.db.length;
+  D.prf.colourSchemeFollowSystem(isNew ? 1 : 0);
+  if (isNew) D.prf.gettingStarted(1);
 }
 // The integration level (tauri/integration.md): null (Off), 'observe'
 // (Read Only) or 'control' (Full Control). It is kept in two preferences:

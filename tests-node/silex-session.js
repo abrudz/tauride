@@ -19,7 +19,8 @@ function session() {
     floating: false,
     promptType: 1,
     wins: { 0: { add: (x) => added.push(Array.from(x, (v) => ({ ...v }))) } },
-    rawSend: (...x) => own.push(x),
+    // As the desktop's send (src/cn.js): an Execute is dropped while the interpreter is busy.
+    rawSend: (...x) => { ide.promptType && own.push(x); },
     updateInputState() {},
     refreshOutputCommandState() {},
     refreshInlineInspectionState() {},
@@ -145,4 +146,19 @@ test('a user Execute while no query runs is sent at once', () => {
   const s = session();
   s.D.send('Execute', { trace: 0, text: '      1\n' });
   assert.deepEqual(s.sent, [['Execute', { trace: 0, text: '      1\n' }]]);
+});
+
+test('a query made while a line runs is sent once the IDE knows of its ready prompt (#334)', async () => {
+  const s = session();
+  s.D.send('Execute', { trace: 0, text: '      ⎕DL 1\n' });
+  s.recv('SetPromptType', { type: 0 });
+  const p = s.D.silex('1');
+  assert.equal(s.own.length, 0);
+  s.recv('SetPromptType', { type: 1 });
+  assert.equal(s.own.length, 1, 'the query is sent');
+  s.recv('SetPromptType', { type: 0 });
+  s.recv('AppendSessionOutput', { result: `${tagOf(s)}[0,1]\n` });
+  s.recv('SetPromptType', { type: 1 });
+  assert.equal(await p, 1);
+  assert.equal(s.ide.silex.busy(), false);
 });

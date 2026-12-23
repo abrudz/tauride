@@ -207,7 +207,7 @@ D.IDE = function IDE(opts = {}) {
     changed: () => { ide.updateInputState(); ide.refreshOutputCommandState(); },
     supported: () => D.silexCore.supports(D.remoteIdentification),
   }) : {
-    run: null, filter: () => false, busy: () => false, cancel() {},
+    run: null, filter: () => false, handled() {}, busy: () => false, cancel() {},
   };
   ide.silex = silex;
   if (!ide.floating && silex.run) D.silexClaims = silex.claims;
@@ -281,12 +281,15 @@ D.IDE = function IDE(opts = {}) {
               const r = mq[i][1];
               s.push({ text: r.result, group: r.group || 0, type: r.type || 0 });
             }
-            i && mq.splice(0, i);
+            const batched = i ? mq.splice(0, i) : [];
             ide.wins[0].add(s);
+            if (D.nb) { D.nb.recv(a[0], a[1]); batched.forEach((m) => D.nb.recv(m[0], m[1])); }
           } else {
             const f = ide.handlers[a[0]];
             f ? f.apply(ide, a.slice(1)) : D.send('UnknownCommand', { name: a[0] });
+            D.nb && D.nb.recv(a[0], a[1]);
           }
+          silex.handled();
           if (pfqtid) {
             clearTimeout(pfqtid);
             pfqtid = setTimeout(pfKeyRun, 100);
@@ -313,7 +316,11 @@ D.IDE = function IDE(opts = {}) {
   // ide.promptType and ide.wins only once they have caught up.
   ide.quiescent = () => !mq.length && !blk;
   ide.tracer = () => ide.getMRUWin(1);
-  [{ comp_name: 'wse', prop_name: 'WSEwidth' }, { comp_name: 'dbg', prop_name: 'DBGwidth' }].forEach((obj) => {
+  [
+    { comp_name: 'wse', prop_name: 'WSEwidth' },
+    { comp_name: 'dbg', prop_name: 'DBGwidth' },
+    { comp_name: 'gst', prop_name: 'GSTwidth' },
+  ].forEach((obj) => {
     Object.defineProperty(ide, obj.prop_name, {
       get() {
         const comp = this.gl.root.getComponentsByName(obj.comp_name)[0];
@@ -522,7 +529,7 @@ D.IDE = function IDE(opts = {}) {
       });
     });
     c.getElement().append(u.dom);
-    ide.DBGwidth = ide.dbgw;
+    ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
     return u;
   }
   function DBG(c) {
@@ -530,7 +537,15 @@ D.IDE = function IDE(opts = {}) {
     ide.dbg = u;
     u.container = c;
     c.getElement().append(u.dom);
-    ide.WSEwidth = ide.wsew;
+    ide.WSEwidth = ide.wsew; ide.GSTwidth = ide.gstw;
+    return u;
+  }
+  function GST(c) {
+    const u = ide.gst || new D.GST();
+    ide.gst = u;
+    u.container = c;
+    c.getElement().append(u.dom);
+    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
     return u;
   }
   // A maximised item is detached from its parent's layout, but adding or removing a sibling makes
@@ -554,11 +569,20 @@ D.IDE = function IDE(opts = {}) {
   gl.registerComponent('win', Win);
   gl.registerComponent('wse', WSE);
   gl.registerComponent('dbg', DBG);
-  // A pane drop or a maximise/restore click re-parents DOM and drops the keyboard focus to
-  // body. Put it back on the element that held it, only if nothing else has taken it since.
+  function NB(c, state) { return D.nb.mount(c, state); }
+  gl.registerComponent('nb', NB);
+  gl.registerComponent('gst', GST);
+  // A pane drop, a panel toggle or a maximise/restore click re-parents DOM and drops the keyboard
+  // focus to body. Put it back on what held it, only if nothing else has taken it since.
   const focusLost = () => {
     const a = document.activeElement;
     return document.hasFocus() && (!a || a === document.body);
+  };
+  // Monaco's own focus() does nothing here: it still counts the re-parented editor as focused.
+  // An editor in a floating window (bwId) has no DOM in this one.
+  const restoreFocus = (w) => {
+    const input = w && !w.bwId && w.me && w.me.getDomNode().querySelector('textarea, .native-edit-context');
+    input && focusLost() && input.focus();
   };
   let maximiseFocus = null; // element focused when a maximise or restore button was pressed
   const watch = (type, f) => ide.dom.addEventListener(type, f, true);
@@ -580,15 +604,14 @@ D.IDE = function IDE(opts = {}) {
     clearTimeout(sctid);
     sctid = setTimeout(() => {
       eachWin((w) => { w.stateChanged(); });
+      ide.gst && ide.gst.locate();
     }, 50);
     ide.wsew = ide.WSEwidth;
     ide.dbgw = ide.DBGwidth;
+    ide.gstw = ide.GSTwidth;
   });
   gl.on('itemDropped', (x) => {
-    const w = ide.wins[x.config.componentState && x.config.componentState.id];
-    // Monaco's own focus() does nothing here: it still counts the re-parented editor as focused.
-    const input = w && w.me && w.me.getDomNode().querySelector('textarea');
-    input && focusLost() && input.focus();
+    restoreFocus(ide.wins[x.config.componentState && x.config.componentState.id]);
   });
   gl.on('itemDestroyed', () => { ide.wins[0] && ide.wins[0].saveScrollPos(); });
   gl.on('tabCreated', (x) => {
@@ -611,6 +634,10 @@ D.IDE = function IDE(opts = {}) {
       case 'wse':
         x.middleClick = D.prf.wse.toggle;
         cls.off('click').click(D.prf.wse.toggle);
+        break;
+      case 'gst':
+        x.middleClick = ide.hideGettingStarted;
+        cls.off('click').click(ide.hideGettingStarted);
         break;
       case 'win': {
         const { id } = x.contentItem.config.componentState;
@@ -748,9 +775,15 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   });
   D.prf.matchBrackets((x) => { eachWin((w) => { !w.bwId && w.matchBrackets(!!x); }); });
-  const togglePanel = (on, compName, compTitle, left) => {
+  const togglePanel = (on, compName, compTitle, left, w) => {
     if (!on) {
-      gl.root.getComponentsByName(compName).forEach((x) => { x.container.close(); });
+      gl.root.getComponentsByName(compName).forEach((x) => {
+        ide.restoreBeforeClose(x.container);
+        x.container.close();
+      });
+      // The main window can hold the keyboard while the editor used last is in another window.
+      const mru = ide.getMRUWin();
+      restoreFocus(mru && mru.bwId ? ide.wins[0] : mru);
       return;
     }
     // var si=D.ide.wins[0].cm.getScrollInfo() //remember session scroll position
@@ -768,19 +801,34 @@ D.IDE = function IDE(opts = {}) {
       fixedSize: true,
     }, left ? 0 : p.contentItems.length);
     // // D.ide.wins[0].me.scrollTo(si.left,si.top)
-    const w = left ? 200 : 300;
     D.ide[`${compName.toUpperCase()}width`] = w;
     D.ide[`${compName}w`] = w;
     D.ide.focusMRUWin();
+    restoreFocus(ide.getMRUWin());
   };
   const toggleWSE = (x) => {
-    togglePanel(x, 'wse', 'Workspace Explorer', 1);
+    togglePanel(x, 'wse', 'Workspace Explorer', 1, 200);
     ide.wse.refresh();
     updMenu();
   };
   const toggleDBG = (x) => {
     toggleStats();
-    togglePanel(x, 'dbg', 'Debug', 0);
+    togglePanel(x, 'dbg', 'Debug', 0, 300);
+    updMenu();
+  };
+  // The preference says whether the pane opens at startup, not whether it is open.
+  // The menu asks, and can be built before the page has loaded, when the layout has no root yet.
+  ide.gettingStartedOpen = () => !!gl.root && gl.root.getComponentsByName('gst').length > 0;
+  // The pane takes its width from the Session, which keeps at least half of what it has.
+  const gettingStartedWidth = () => Math.min(360, Math.floor(ide.wins[0].container.width / 2));
+  ide.showGettingStarted = () => {
+    if (ide.gettingStartedOpen()) return;
+    gl._maximisedItem && gl._maximisedItem.toggleMaximise(); // it would cover the pane
+    togglePanel(1, 'gst', 'Getting Started', 1, gettingStartedWidth());
+    updMenu();
+  };
+  ide.hideGettingStarted = () => {
+    togglePanel(0, 'gst');
     updMenu();
   };
   if (!ide.floating) {
@@ -788,6 +836,11 @@ D.IDE = function IDE(opts = {}) {
     D.prf.dbg(toggleDBG);
     D.prf.wse() && setTimeout(() => toggleWSE(D.prf.wse()), 500);
     D.prf.dbg() && setTimeout(() => toggleDBG(D.prf.dbg()), 500);
+    // Its expressions need 270px to stay on one line each. Where there is less, the pane opens
+    // only when it is asked for.
+    D.prf.gettingStarted() && setTimeout(() => {
+      gettingStartedWidth() >= 270 && ide.showGettingStarted();
+    }, 500);
   }
   // Restore editor focus only while this native window is still active.
   D.mac && !ide.floating && setTimeout(async () => {
@@ -949,7 +1002,7 @@ D.IDE = function IDE(opts = {}) {
       }
       delete ide.wins[x.win]; ide.focusMRUWin();
       ide.refreshInlineInspectionState();
-      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
+      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
       ide.fitMaximised();
       w.tc && ide.refreshStats();
     },
@@ -1058,7 +1111,7 @@ D.IDE = function IDE(opts = {}) {
         componentState: { id: w },
         title: ee.name,
       }, ind);
-      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
+      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
       ide.fitMaximised();
       if (tc) {
         ide.getStats();
@@ -1066,6 +1119,7 @@ D.IDE = function IDE(opts = {}) {
       }
     },
     ShowHTML(x) {
+      if (D.nb && D.nb.claimsHTML()) return;
       if (D.el) {
         const fs = nodeRequire('fs');
         const path = nodeRequire('path');
@@ -1242,15 +1296,21 @@ D.IDE.prototype = {
     const ide = this;
     I.sb_busy.hidden = !!ide.floating;
     if (ide.floating) return;
-    let text = 'Interpreter unavailable';
-    if (ide.dead) text = 'Disconnected';
+    let [text, icon] = ['Interpreter unavailable', 'circle-exclamation'];
+    if (ide.dead) [text, icon] = ['Disconnected', 'circle-xmark'];
     else if (ide.connected && ide.promptReceived) {
-      text = ide.silex && ide.silex.busy() ? 'Busy' : ['Busy', 'Ready', 'Enter expression (⎕)', 'Multiline input',
-        'Enter text (⍞)', 'Awaiting input'][ide.promptType] || 'Input status unknown';
+      [text, icon] = [
+        ['Busy', 'clock'],
+        ['Ready', 'circle-check'],
+        ['Enter expression', 'circle-quad'],
+        ['Multiline input', 'circle-ellipsis-vertical'],
+        ['Enter text', 'circle-quote-quad'],
+        ['Awaiting input', 'circle-question'],
+      ][ide.silex && ide.silex.busy() ? 0 : ide.promptType] || ['Input status unknown', 'circle'];
     }
     I.sb_input_state.textContent = text;
     I.sb_busy.title = text;
-    I.sb_busy_icon.hidden = text !== 'Busy';
+    [...I.sb_busy_icon.children].forEach((e) => { e.hidden = e.dataset.name !== icon; });
   },
   getValueTip(source, id, request) {
     const ide = this;
@@ -1288,6 +1348,7 @@ D.IDE.prototype = {
     ide.silex && ide.silex.cancel('disconnected');
     D.util && D.util.cancelDialogs && D.util.cancelDialogs(ide);
     ide.connected = 0;
+    D.nb && D.nb.disconnected();
     ide.threadId = undefined;
     if (!ide.floating) ide.updTitle();
     ide.updateInputState();

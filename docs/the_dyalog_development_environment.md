@@ -40,6 +40,16 @@ Below it, you will find the status bar which provides situational awareness. Ite
 | `⎕ML: <number>` | Current migration level.  |
 | `Pos <n>/<n>, <n>` | Cursor position in active window (line number/total lines, column number). |
 
+## Getting Started
+
+If you are new to Ride, the Getting Started pane opens to the left of the Session when a session starts. It introduces the Session, the language bar, writing a function and keeping your work in files, with expressions to try.
+
+Click an expression to put it on the input line, then press <kbd>Enter</kbd> to run it. It replaces everything that you have typed or changed but not run; Undo brings that back.
+
+To stop the pane opening when a session starts, tick **Don't show this again** in the pane. Closing the pane without ticking the box closes it for the current session only. Display of the pane can be toggled at any time with the `Help > Getting Started` menu option.
+
+The pane does not open by itself if you have used an earlier version, or if the window has too little room for it. To have it open when a session starts, open it from the menu and untick **Don't show this again**.
+
 ## Workspace Explorer
 
 The workspace explorer provides a tree view of the current workspace (`#`) and session namespace (`⎕SE`). It can also be used to edit or view any item by double-clicking on the item.

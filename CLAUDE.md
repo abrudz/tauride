@@ -66,6 +66,22 @@ running. After a crashed or killed run, check `ps -axo pid,ppid,command | grep '
 for survivors whose parent is 1 before killing anything: the Dyalog app's own sessions
 look the same.
 
+## Reports from the field
+
+The macOS session does both checks at least once a week, and at the start of a session if
+the last check is older than that. Keep the date of the last check in memory.
+
+- **Pull requests to Tauride** (`gh pr list`). Review each new or updated PR from someone
+  else: read the diff, merge it with the current `main` in a scratch worktree, run the
+  browser-only and unit suites, and ask the Linux and Windows sessions for what needs the
+  desktop app. Also look for replies on PRs already reviewed. Report the outcome to the user.
+  Posting a review, merging and pushing follow the user's instructions.
+- **Issues on Ride** (`gh issue list -R Dyalog/ride`). For each issue opened or updated since
+  the last check, find out whether Tauride has the problem: try it in the running app where
+  possible, and look for a Tauride issue that already covers it. Report which ones apply, and
+  propose a Tauride issue that links to the Ride one. `Dyalog/ride` is read-only: do not
+  comment, open issues or push there.
+
 ## Releases
 
 A `v*` tag push makes CI build every platform and publish a GitHub release with the
