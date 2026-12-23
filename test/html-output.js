@@ -346,6 +346,29 @@ test('pages stay shown when a panel opens beside the Session', async (t) => {
   t.true(frame.right <= (await rect(c, 'session')).right, 'the box follows the width of the Session');
 });
 
+test('a page from a notebook cell is shown in the notebook, whatever the choice', async (t) => {
+  const c = t.context.app.client;
+  const notebook = JSON.stringify({
+    nbformat: 4,
+    nbformat_minor: 5,
+    metadata: { kernelspec: { name: 'dyalog_apl', language: 'apl' } },
+    cells: [{
+      cell_type: 'code', execution_count: null, metadata: {}, source: [page('<b>cell</b>')], outputs: [],
+    }],
+  });
+  await c.execute((text) => {
+    $.confirm = () => {}; // leaves the offer to clear the workspace unanswered
+    window.notebook = D.nb.open(text, 'test.ipynb', null);
+  }, notebook);
+  for (const place of PLACES) {
+    await choose(c, place);
+    await c.execute(() => { document.querySelectorAll('.nb_html').forEach((e) => e.remove()); window.notebook.runCell(0); });
+    await wait(c, () => !!document.querySelector('.nb_html b'), `The notebook does not show the page (${place})`);
+    await ready(c);
+    t.is(await count(c, `${FRAME.pane}, ${FRAME.session}`), 0, place);
+  }
+});
+
 const zfTest = target === 'zf' ? test : test.skip;
 // Dyalog answers no new HTTP connection while a session is open.
 zfTest('browser-only Ride shows a page without a request to the interpreter', async (t) => {

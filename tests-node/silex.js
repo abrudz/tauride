@@ -55,6 +55,8 @@ test('waits for a ready prompt and runs one at a time', async () => {
   const b = s.run('2');
   assert.equal(sent.length, 0);
   assert.equal(s.filter('SetPromptType', { type: 1 }), false); // the user's prompt
+  assert.equal(sent.length, 0, 'not before the IDE has handled the prompt');
+  s.handled();
   assert.equal(sent.length, 1);
   s.filter('AppendSessionOutput', { result: 'T1-RIDE:[0,1]\n' });
   s.filter('SetPromptType', { type: 1 });
@@ -94,8 +96,11 @@ test('a silent execute waits for the prompt after the user\'s Execute', () => {
   s.run('1');
   assert.equal(sent.length, 1); // the interpreter is busy with the user's line
   assert.equal(s.filter('SetPromptType', { type: 0 }), false);
+  s.handled();
+  assert.equal(sent.length, 1, 'still busy');
   assert.equal(s.filter('AppendSessionOutput', { result: '1.0\n' }), false);
   assert.equal(s.filter('SetPromptType', { type: 1 }), false);
+  s.handled();
   assert.equal(sent.length, 2);
 });
 
@@ -264,4 +269,24 @@ test('a query that asks for input after an early ready prompt is interrupted', a
   assert.deepEqual(sent.at(-1), ['StrongInterrupt', {}]);
   s.filter('SetPromptType', { type: 1 });
   await assert.rejects(p, /asked for input/);
+});
+
+test('a raw line is sent as typed and resolves at the prompt', async () => {
+  const { s, sent } = fake();
+  const p = s.run(')clear', { raw: true });
+  assert.equal(sent[0][1].text, '      )clear\n');
+  assert.ok(s.filter('AppendSessionOutput', { result: '      )clear\n', type: 14 }));
+  assert.ok(s.filter('SetPromptType', { type: 0 }));
+  assert.ok(s.filter('AppendSessionOutput', { result: 'clear ws\n', type: 2 }));
+  assert.ok(s.filter('SetPromptType', { type: 1 }));
+  assert.equal(await p, undefined);
+});
+
+test('a raw line that reports an error rejects with it', async () => {
+  const { s } = fake();
+  const p = s.run(')load nosuch', { raw: true });
+  s.filter('SetPromptType', { type: 0 });
+  s.filter('AppendSessionOutput', { result: 'nosuch.dws: Unable to open file\n', type: 5 });
+  s.filter('SetPromptType', { type: 1 });
+  await assert.rejects(p, /Unable to open file/);
 });

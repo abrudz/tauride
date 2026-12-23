@@ -217,6 +217,13 @@
         });
       });
     },
+    ONB() {
+      if (D.el && D.ide.floating) {
+        D.ipc.of.ride_master.emit('ONB');
+        return;
+      }
+      D.nb.pick().catch((e) => $.err(e.message, 'Open Notebook'));
+    },
     async OWS() {
       if (D.el && D.ide.floating) {
         D.ipc.of.ride_master.emit('OWS');
@@ -382,6 +389,10 @@
     DO(me) { me.trigger('editor', 'editor.action.removeCommentLine'); },
     DBG() { D.prf.dbg.toggle(); },
     WSE() { D.prf.wse.toggle(); },
+    GST: inSession('GST', () => {
+      if (D.ide.gettingStartedOpen()) D.ide.hideGettingStarted();
+      else D.ide.showGettingStarted();
+    }),
     POE() { D.prf.pauseOnError.toggle(); },
     AGO() { D.prf.agent.toggle(); },
     AGC() { D.prf.agentControl.toggle(); },

@@ -222,7 +222,9 @@ emitter, sync-bridge errors). `src/cn_core.js` is required by `src/cn.js` and
 listed in `tauri/stage.js` with it; the others are `<script>` tags ahead of their
 users in `index.html`. The Workspace Explorer and Debug panel are tested in
 `tests-node/workspace-explorer.js` and `tests-node/debug-panel.js` against the real
-`bonsai.js`, `wse.js`, `listview.js` and `dbg.js` with hand-made elements.
+`bonsai.js`, `wse.js`, `listview.js` and `dbg.js` with hand-made elements. The Getting
+Started pane is tested in `tests-node/getting-started.js`: the real `gst.js` over the
+pane's own markup from `index.html`.
 
 ### Platform coverage without a display
 
@@ -742,7 +744,10 @@ it out of the Session (`D.silex(expr)` resolves its value as `⎕JSON` sees it;
 `D.runSilex(expr)` is what `=SILEX(...)` menu entries and `<SILEX(...)>` PF
 keys call). The expression is wrapped in an anonymous dfn that writes one line,
 a random tag followed by JSON, with `⍞←` so `]box` and `]rows` leave it alone;
-the session folds that line at its width and the core rejoins it.
+the session folds that line at its width and the core rejoins it. A system
+command cannot run inside the dfn, so `D.silex(line, { raw: true })` sends the
+line as typed and resolves at the next prompt, rejecting with its first error
+line; notebooks prepare the session this way.
 
 `ide.js` passes every received message through the core before dispatch. From
 the `Execute` to the next non-zero prompt it drops the echo, output, errors and
