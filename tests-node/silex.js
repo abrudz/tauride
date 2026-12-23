@@ -55,6 +55,8 @@ test('waits for a ready prompt and runs one at a time', async () => {
   const b = s.run('2');
   assert.equal(sent.length, 0);
   assert.equal(s.filter('SetPromptType', { type: 1 }), false); // the user's prompt
+  assert.equal(sent.length, 0, 'not before the IDE has handled the prompt');
+  s.handled();
   assert.equal(sent.length, 1);
   s.filter('AppendSessionOutput', { result: 'T1-RIDE:[0,1]\n' });
   s.filter('SetPromptType', { type: 1 });
@@ -94,8 +96,11 @@ test('a silent execute waits for the prompt after the user\'s Execute', () => {
   s.run('1');
   assert.equal(sent.length, 1); // the interpreter is busy with the user's line
   assert.equal(s.filter('SetPromptType', { type: 0 }), false);
+  s.handled();
+  assert.equal(sent.length, 1, 'still busy');
   assert.equal(s.filter('AppendSessionOutput', { result: '1.0\n' }), false);
   assert.equal(s.filter('SetPromptType', { type: 1 }), false);
+  s.handled();
   assert.equal(sent.length, 2);
 });
 

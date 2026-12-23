@@ -207,7 +207,7 @@ D.IDE = function IDE(opts = {}) {
     changed: () => { ide.updateInputState(); ide.refreshOutputCommandState(); },
     supported: () => D.silexCore.supports(D.remoteIdentification),
   }) : {
-    run: null, filter: () => false, busy: () => false, cancel() {},
+    run: null, filter: () => false, handled() {}, busy: () => false, cancel() {},
   };
   ide.silex = silex;
   if (!ide.floating && silex.run) D.silexClaims = silex.claims;
@@ -289,6 +289,7 @@ D.IDE = function IDE(opts = {}) {
             f ? f.apply(ide, a.slice(1)) : D.send('UnknownCommand', { name: a[0] });
             D.nb && D.nb.recv(a[0], a[1]);
           }
+          silex.handled();
           if (pfqtid) {
             clearTimeout(pfqtid);
             pfqtid = setTimeout(pfKeyRun, 100);
