@@ -1212,15 +1212,21 @@ D.IDE.prototype = {
     const ide = this;
     I.sb_busy.hidden = !!ide.floating;
     if (ide.floating) return;
-    let text = 'Interpreter unavailable';
-    if (ide.dead) text = 'Disconnected';
+    let [text, icon] = ['Interpreter unavailable', 'circle-exclamation'];
+    if (ide.dead) [text, icon] = ['Disconnected', 'circle-xmark'];
     else if (ide.connected && ide.promptReceived) {
-      text = ide.silex && ide.silex.busy() ? 'Busy' : ['Busy', 'Ready', 'Enter expression (⎕)', 'Multiline input',
-        'Enter text (⍞)', 'Awaiting input'][ide.promptType] || 'Input status unknown';
+      [text, icon] = [
+        ['Busy', 'clock'],
+        ['Ready', 'circle-check'],
+        ['Enter expression', 'circle-quad'],
+        ['Multiline input', 'circle-ellipsis-vertical'],
+        ['Enter text', 'circle-quote-quad'],
+        ['Awaiting input', 'circle-question'],
+      ][ide.silex && ide.silex.busy() ? 0 : ide.promptType] || ['Input status unknown', 'circle'];
     }
     I.sb_input_state.textContent = text;
     I.sb_busy.title = text;
-    I.sb_busy_icon.hidden = text !== 'Busy';
+    [...I.sb_busy_icon.children].forEach((e) => { e.hidden = e.dataset.name !== icon; });
   },
   getValueTip(source, id, request) {
     const ide = this;
