@@ -103,6 +103,8 @@ test('one click gives a maximised session the keyboard after an editor restored 
   await focused(c, 'session');
   await c.execute(() => D.commands.ZM(D.ide.wins[0].me));
   await c.waitUntil(() => isMaximised(c), WAIT);
+  // ZM gives the focus back after a delay, and would take it from an editor that opens sooner.
+  await focused(c, 'session');
   await edit(c, 'Bbb');
   t.false(await isMaximised(c), 'the layout is restored');
   await clickIn(c, 'session');
