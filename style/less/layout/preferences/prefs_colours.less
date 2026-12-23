@@ -1,7 +1,13 @@
-@TOP: 184px;
+#col {
+	grid-template-columns: minmax(0, 1fr) 240px;
+	grid-template-rows: auto minmax(0, 1fr);
+	column-gap: 8px;
+	&:not([hidden]) {
+		display: grid;
+	}
+}
 #col_top {
-	text-align: left;
-	padding: 0 8px;
+	grid-column: 1 / -1;
 	div { padding-bottom: 8px; }
 }
 #col_fnt {
@@ -26,30 +32,13 @@
 	margin-left: 12px;
 }
 #col_me {
-	left: 8px;
-	right: 256px;
 	overflow: hidden;
-	text-align: left;
-	position: absolute;
-	top: @TOP;
-	bottom: @PRF_CONTENT_BTM;
-}  
+}
 #col_settings {
-	width: 240px;
-	right: 8px;
 	overflow: auto;
 	line-height: 1.5;
-	text-align: left;
-	position: absolute;
-	top: @TOP;
-	bottom: @PRF_CONTENT_BTM;
 	p {
 		padding: 8px 2px;
-	}
-}
-.web {
-	#col_me, #col_settings {
-		top: 170px;
 	}
 }
 #col_fg {
@@ -89,7 +78,7 @@
 		display: none;
 	}
 	#col_me {
-		right: 8px;
+		grid-column: 1 / -1;
 	}
 }
 #col.renaming {
