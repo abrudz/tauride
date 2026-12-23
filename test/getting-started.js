@@ -28,9 +28,14 @@ const panes = (c) => c.execute(() => {
   return out;
 });
 
+// An expression can be clicked once the interpreter has sent its first prompt, which can come
+// after the pane has opened.
 const opened = (c) => c.waitUntil(
-  async () => { const p = await panes(c); return !!p.gst && p.gst.width > 0; },
-  { timeout: TIMEOUT, timeoutMsg: 'the Getting Started pane did not open' },
+  async () => {
+    const p = await panes(c);
+    return !!p.gst && p.gst.width > 0 && c.execute(() => D.ide.canRunOutputCommand());
+  },
+  { timeout: TIMEOUT, timeoutMsg: 'the Getting Started pane did not open at a prompt' },
 );
 
 const closed = (c) => c.waitUntil(
