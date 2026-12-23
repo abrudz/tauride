@@ -190,8 +190,17 @@ test('brackets enclose each of several selections, as one step for Undo', async 
   t.pass();
 });
 
+// On macOS the app gives the keyboard back to the last used window half a second after the
+// session page has started (src/ide.js). A timer as long that is set later fires later.
+const startupFocusDone = (c) => c.execute(async () => {
+  if (!D.mac) return;
+  await new Promise((resolve) => { setTimeout(resolve, 500); });
+  if (D.wm) await D.wm.main().isFocused(); // the app asks this before it moves the focus
+});
+
 test('a click types into the Find field when that has the focus', async (t) => {
   const c = t.context.app.client;
+  await startupFocusDone(c);
   await useRibbon(c);
   await c.execute(() => {
     const { me } = D.ide.wins[0];
