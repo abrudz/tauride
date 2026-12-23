@@ -47,7 +47,9 @@ test('silent queries answer while threads are suspended and print nothing (#323)
 test('a silent query made while a line runs is answered after it (#334)', async (t) => {
   const c = t.context.app.client;
   await run(c, '⎕DL 1');
-  await c.waitUntil(() => c.execute(() => D.ide.promptType === 0), { timeout: 10000, interval: 20 });
+  await c.waitUntil(() => c.execute(() => D.ide.promptType === 0), {
+    timeout: 10000, interval: 20,
+  });
   t.is(await c.execute(() => Promise.race([
     D.ide.silex.run('1+1').catch((e) => e.message),
     new Promise((f) => { setTimeout(f, 8000, 'no answer'); }),
