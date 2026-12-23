@@ -848,6 +848,49 @@ mod tests {
         assert!(!d.path().join("f").exists());
     }
 
+    /// An app whose window `main` shows one of Tauride's own pages.
+    fn app_with_own_window(d: &TempDir) -> tauri::App<MockRuntime> {
+        let app = app_with_state(d);
+        tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::App("index.html".into())).build().unwrap();
+        app
+    }
+
+    #[test]
+    fn ridesync_answers_an_own_page_only_with_the_key() {
+        let d = TempDir::new("ridesync");
+        let app = app_with_own_window(&d);
+        let write = |key: Option<&str>| {
+            let body = serde_json::to_vec(&json!({ "path": d.join("f"), "data": "x" })).unwrap();
+            let mut req = Request::builder().method("POST").uri("ridesync://localhost/fs/writeFile");
+            if let Some(key) = key {
+                req = req.header("Ride-Key", key);
+            }
+            ridesync(app.handle(), "main", &req.body(body).unwrap())
+        };
+        for key in [None, Some(""), Some("wrong")] {
+            let r = write(key);
+            assert_eq!(r.status(), 403, "{key:?}");
+            assert!(r.body().is_empty());
+            assert!(!d.path().join("f").exists());
+        }
+        assert_eq!(json_body(&write(Some(sync_key()))), json!({ "ok": null }));
+        assert!(d.path().join("f").exists());
+    }
+
+    #[test]
+    fn the_key_is_long_and_not_in_what_pages_can_read() {
+        assert!(sync_key().len() >= 32);
+        assert_eq!(sync_key(), sync_key());
+        assert!(!init_payload().to_string().contains(sync_key()));
+    }
+
+    #[test]
+    fn the_shim_is_for_the_top_frame_only() {
+        for windows in [false, true] {
+            assert!(own_page_js(windows, None).starts_with("window === window.top && "), "windows={windows}");
+        }
+    }
+
     #[test]
     fn ridesync_takes_post_bodies() {
         let d = TempDir::new("ridesync");
@@ -861,12 +904,13 @@ mod tests {
     #[test]
     fn ridesync_answers_cors_preflights_without_running_anything() {
         let d = TempDir::new("ridesync");
-        let app = app_with_state(&d);
+        // A preflight does not carry the key; it asks whether the request may.
+        let app = app_with_own_window(&d);
         let req = Request::builder().method("OPTIONS").uri("ridesync://localhost/fs/writeFile").body(Vec::new()).unwrap();
-        let r = ridesync_serve(app.handle(), &req);
+        let r = ridesync(app.handle(), "main", &req);
         assert_eq!(header(&r, "Access-Control-Allow-Origin"), "*");
         assert_eq!(header(&r, "Access-Control-Allow-Methods"), "GET, POST");
-        assert_eq!(header(&r, "Access-Control-Allow-Headers"), "Content-Type");
+        assert_eq!(header(&r, "Access-Control-Allow-Headers"), "Content-Type, Ride-Key");
         assert!(r.body().is_empty());
     }
 

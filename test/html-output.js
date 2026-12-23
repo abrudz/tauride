@@ -1,0 +1,470 @@
+// Where 3500⌶ pages are shown: a window, a pane beside the Session or a box in
+// the Session's log. The interpreter sends the pages; a script in a page posts
+// what it finds to the session page, as neither can read the other.
+const http = require('node:http');
+const test = require('ava');
+const {
+  tfw, keys, moveTo, clickAt, click,
+} = require('./_utils');
+const { target } = require('./_target');
+
+tfw.init({ src: 'se', interpreter: true });
+
+const FRAME = { pane: '.html_pane iframe', session: '.html_box iframe' };
+const PLACES = Object.keys(FRAME);
+const delay = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+// A string in one line of APL.
+const quote = (s) => `'${s.replace(/\s*\n\s*/g, ' ').replace(/'/g, "''")}'`;
+const block = (height) => `<div style="height:${height}">x</div>`;
+const post = (expression) => `<script>parent.postMessage({probe:${expression}},'*')</script>`;
+
+const wait = (c, predicate, timeoutMsg, ...args) => c.waitUntil(
+  () => c.execute(predicate, ...args),
+  { timeout: 10000, timeoutMsg },
+);
+const ready = (c) => wait(c, () => D.ide.promptReceived && D.ide.promptType === 1
+  && !D.ide.inputOperation && !D.ide.pending.length && D.ide.quiescent(), 'The Session is not ready');
+
+async function run(c, line) {
+  await ready(c);
+  await c.execute((text) => { D.ide.exec([text], 0); }, line);
+  await ready(c);
+}
+
+// An APL expression that shows html without printing a result.
+const page = (html, title) => `{}${title === undefined ? '' : quote(title)}(3500⌶)${quote(html)}`;
+const show = (c, html, title) => run(c, page(html, title));
+const choose = (c, place) => c.execute((x) => { D.prf.htmlOutput(x); }, place);
+const count = (c, selector) => c.execute((s) => document.querySelectorAll(s).length, selector);
+
+const collect = (c) => c.execute(() => {
+  window.probes = [];
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.probe !== undefined) window.probes.push(e.data.probe);
+  });
+});
+const probes = (c) => c.execute(() => window.probes);
+async function probed(c, n = 1) {
+  await wait(c, (x) => window.probes.length >= x, 'The page did not report', n);
+  return probes(c);
+}
+
+const rect = (c, selector) => c.execute((s) => {
+  const e = s === 'session' ? D.ide.wins[0].dom : document.querySelector(s);
+  const {
+    left, right, top, bottom, width, height,
+  } = e.getBoundingClientRect();
+  return {
+    left, right, top, bottom, width, height,
+  };
+}, selector);
+
+const tab = (c, title) => c.execute((text) => {
+  const found = [...document.querySelectorAll('.lm_tab')]
+    .find((e) => e.querySelector('.lm_title').textContent === text);
+  const close = found && found.querySelector('.lm_close_tab').getBoundingClientRect();
+  return found && { x: close.x + close.width / 2, y: close.y + close.height / 2 };
+}, title);
+
+// The Session's visible lines and boxes from the top down.
+const column = (c) => c.execute(() => {
+  const { dom } = D.ide.wins[0];
+  const place = (e, item) => {
+    const { top, bottom, height } = e.getBoundingClientRect();
+    return {
+      item, top, bottom, height,
+    };
+  };
+  return [
+    ...[...dom.querySelectorAll('.view-line')].map((e) => place(e, e.textContent.replace(/\u00a0/g, ' ').trim())),
+    ...[...dom.querySelectorAll('.html_box')].map((e) => place(e, 'BOX')),
+  ].sort((x, y) => x.top - y.top);
+});
+// Those from the last line with this text on, which none may overlap.
+async function columnFrom(t, c, text) {
+  const all = await column(c);
+  const from = all.slice(all.map((x) => x.item).lastIndexOf(text));
+  from.slice(1).forEach((x, i) => {
+    t.true(x.top >= from[i].bottom - 1, `${x.item} at ${x.top} overlaps ${from[i].item}, which ends at ${from[i].bottom}`);
+  });
+  return from;
+}
+const items = async (t, c, text) => (await columnFrom(t, c, text)).map((x) => x.item);
+
+// Waits until the boxes in view have the height of their pages.
+const measured = (c) => wait(c, () => {
+  const boxes = [...document.querySelectorAll('.html_box')];
+  const shown = boxes.filter((e) => e.checkVisibility({ visibilityProperty: true }));
+  return boxes.length && shown.every((e) => e.clientHeight > 0);
+}, 'The boxes have no height');
+
+async function boxHeight(c, from, to) {
+  await wait(c, (least, most) => {
+    const e = document.querySelector('.html_box');
+    const h = e ? e.getBoundingClientRect().height : 0;
+    return h >= least && h <= most;
+  }, `The box did not become between ${from} and ${to} high`, from, to);
+}
+
+test('a page opens in a window of its own by default and for a value that names no place', async (t) => {
+  const c = t.context.app.client;
+  await show(c, 'one');
+  await wait(c, () => !!D.ide.w3500, 'No window opened');
+  await c.execute(() => { D.ide.w3500.close(); delete D.ide.w3500; });
+  await choose(c, 'elsewhere');
+  await show(c, 'two');
+  await wait(c, () => !!D.ide.w3500, 'No window opened');
+  t.is(await count(c, `${FRAME.pane}, ${FRAME.session}`), 0);
+});
+
+test('the pane opens right of the Session, half as wide, and leaves the keyboard with the Session', async (t) => {
+  const c = t.context.app.client;
+  await c.execute(() => D.ide.wins[0].focus());
+  const before = await rect(c, 'session');
+  await choose(c, 'pane');
+  await show(c, 'text', 'Chart');
+  await wait(c, (s) => !!document.querySelector(s), 'No pane opened', FRAME.pane);
+  const session = await rect(c, 'session');
+  const pane = await rect(c, FRAME.pane);
+  t.true(pane.left >= session.right, 'the pane is right of the Session');
+  t.true(Math.abs(pane.width - before.width / 2) < 30, `the pane is ${pane.width} of ${before.width} wide`);
+  t.true(pane.top < session.top + 40 && pane.bottom > session.bottom - 5, 'the page fills the pane below its tab');
+  await keys(c, 'abc');
+  t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().at(-1).trim()), 'abc');
+});
+
+test('the pane opens left of the Debug panel', async (t) => {
+  const c = t.context.app.client;
+  await c.execute(() => D.prf.dbg(1));
+  await wait(c, () => !!D.ide.dbg && document.body.contains(D.ide.dbg.dom), 'The Debug panel did not open');
+  await choose(c, 'pane');
+  await show(c, 'text');
+  await wait(c, (s) => !!document.querySelector(s), 'No pane opened', FRAME.pane);
+  const session = await rect(c, 'session');
+  const pane = await rect(c, FRAME.pane);
+  const debug = await c.execute(() => D.ide.dbg.dom.getBoundingClientRect().left);
+  t.true(session.right <= pane.left && pane.right <= debug, JSON.stringify([session, pane, debug]));
+});
+
+test('each page replaces the last in the one pane, and its title is shown as text', async (t) => {
+  const c = t.context.app.client;
+  await collect(c);
+  await choose(c, 'pane');
+  await show(c, post(1), 'First');
+  await probed(c, 1);
+  t.truthy(await tab(c, 'First'));
+  await show(c, post(2), '<img src=x>');
+  t.deepEqual(await probed(c, 2), [1, 2]);
+  t.falsy(await tab(c, 'First'));
+  t.truthy(await tab(c, '<img src=x>'));
+  await show(c, post(3));
+  await probed(c, 3);
+  t.truthy(await tab(c, '3500⌶'), 'a page without a title is named after the I-beam');
+  t.is(await count(c, FRAME.pane), 1);
+});
+
+test('the pane is in view when the Session was maximised', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'pane');
+  await c.execute(() => { D.ide.wins[0].focus(); D.commands.ZM(D.ide.wins[0].me); });
+  await show(c, 'text');
+  await wait(c, (s) => {
+    const e = document.querySelector(s);
+    const at = e && e.getBoundingClientRect();
+    return at && document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2) === e;
+  }, 'The pane is not in view', FRAME.pane);
+  t.true((await rect(c, 'session')).right <= (await rect(c, FRAME.pane)).left);
+});
+
+test('a closed pane stays closed until the next page', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'pane');
+  await show(c, 'text', 'Chart');
+  await wait(c, (s) => !!document.querySelector(s), 'No pane opened', FRAME.pane);
+  await click(c, await tab(c, 'Chart'));
+  await wait(c, (s) => !document.querySelector(s), 'The pane did not close', FRAME.pane);
+  await run(c, '⎕←1');
+  t.is(await count(c, FRAME.pane), 0);
+  await show(c, 'text', 'Chart');
+  await wait(c, (s) => !!document.querySelector(s), 'The pane did not open again', FRAME.pane);
+  t.truthy(await tab(c, 'Chart'));
+});
+
+test('a box appears below the output so far and keeps its place when more follows', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'session');
+  await run(c, `⎕←'aa' ⋄ ${page(block('40px'))} ⋄ ⎕←'bb' ⋄ ${page(block('90px'))} ⋄ ⎕←'cc'`);
+  await wait(c, () => document.querySelectorAll('.html_box').length === 2, 'Two boxes did not appear');
+  await measured(c);
+  const shown = await columnFrom(t, c, 'aa');
+  t.deepEqual(shown.map((x) => x.item), ['aa', 'BOX', 'bb', 'BOX', 'cc', '']);
+  t.true(shown[1].height < shown[3].height, 'the boxes are in the order of the pages');
+  await run(c, "⎕←'dd'");
+  t.deepEqual(await items(t, c, 'aa'), ['aa', 'BOX', 'bb', 'BOX', 'cc', "⎕←'dd'", 'dd', '']);
+});
+
+test('a box that appears while a line is being typed goes above that line', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'session');
+  await c.execute(() => D.ide.wins[0].focus());
+  const line = `{_←⎕DL 1 ⋄ _←(3500⌶)⍵}&${quote(block('40px'))}`;
+  await run(c, line);
+  await keys(c, 'abc');
+  t.is(await count(c, FRAME.session), 0, 'the line is typed before the page arrives');
+  await measured(c);
+  t.deepEqual(await items(t, c, line), [line, 'BOX', 'abc']);
+  await keys(c, 'def');
+  t.deepEqual(await items(t, c, line), [line, 'BOX', 'abcdef']);
+});
+
+test('Clear Visible History removes the boxes, with or without text above them', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'session');
+  await show(c, 'text');
+  await wait(c, (s) => !!document.querySelector(s), 'No box appeared', FRAME.session);
+  await c.execute(() => { D.commands.CVH(); });
+  t.is(await count(c, FRAME.session), 0);
+  await run(c, "{_←⎕DL 1 ⋄ _←(3500⌶)⍵}&'text'");
+  await c.execute(() => { D.commands.CVH(); });
+  await wait(c, (s) => !!document.querySelector(s), 'No box appeared', FRAME.session);
+  t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLineCount()), 1);
+  await c.execute(() => { D.commands.CVH(); });
+  t.is(await count(c, FRAME.session), 0);
+});
+
+test('the log size limit removes a box together with the lines above it', async (t) => {
+  const c = t.context.app.client;
+  await c.execute(() => { D.prf.sessionLogSize(40); });
+  await choose(c, 'session');
+  await show(c, 'text');
+  await run(c, '⍪⍳5');
+  t.is(await count(c, FRAME.session), 1);
+  await run(c, '⍪⍳60');
+  t.is(await count(c, FRAME.session), 0);
+});
+
+test('the Session keeps the latest 50 boxes', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'session');
+  await run(c, "{}{⎕←'n',⍕⍵ ⋄ (3500⌶)'text'}¨⍳55");
+  const after = async (text) => {
+    await measured(c);
+    await c.execute((x) => {
+      const { me } = D.ide.wins[0];
+      me.revealLineInCenter(me.getModel().getLinesContent().indexOf(x) + 1);
+    }, text);
+    await delay(300);
+    await measured(c);
+    return (await items(t, c, text))[1];
+  };
+  t.is(await after('n5'), 'n6');
+  t.is(await after('n6'), 'BOX');
+  t.is(await after('n55'), 'BOX');
+});
+
+test('a box is as tall as its page, also when a script changes the page later', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'session');
+  await show(c, `<div id=d style="height:40px">x</div><script>
+    setTimeout(() => { document.getElementById('d').style.height = '160px'; }, 1500);
+  </script>`);
+  await boxHeight(c, 40, 80);
+  await boxHeight(c, 160, 200);
+  t.pass();
+});
+
+test('a box with a long page fits the Session together with the prompt', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'session');
+  await show(c, block('5000px'));
+  await boxHeight(c, 200, 5000);
+  await delay(300);
+  const session = await rect(c, 'session');
+  const [box, prompt] = (await column(c)).slice(-2);
+  t.deepEqual([box.item, prompt.item], ['BOX', '']);
+  t.true(box.top >= session.top - 1, `the box starts at ${box.top}, the Session at ${session.top}`);
+  t.true(prompt.bottom <= session.bottom + 1, `the prompt ends at ${prompt.bottom}, the Session at ${session.bottom}`);
+  t.true(box.height > session.height / 2, 'the box makes use of the height there is');
+});
+
+test('a page sized by its window does not make its box grow without end', async (t) => {
+  const c = t.context.app.client;
+  await choose(c, 'session');
+  await show(c, block('calc(100vh + 9px)'));
+  await boxHeight(c, 50, 5000);
+  await delay(500);
+  const { height } = await rect(c, '.html_box');
+  await delay(700);
+  t.is((await rect(c, '.html_box')).height, height);
+  const prompt = (await column(c)).at(-1);
+  t.true(prompt.item === '' && prompt.bottom <= (await rect(c, 'session')).bottom + 1, 'the prompt is in view');
+});
+
+test('pages stay shown when a panel opens beside the Session', async (t) => {
+  const c = t.context.app.client;
+  await collect(c);
+  await choose(c, 'session');
+  await show(c, block('40px') + post(1));
+  await boxHeight(c, 40, 80);
+  await probed(c, 1);
+  await c.execute(() => D.prf.dbg(1));
+  await wait(c, () => !!D.ide.dbg && document.body.contains(D.ide.dbg.dom), 'The Debug panel did not open');
+  await delay(1000);
+  await boxHeight(c, 40, 80);
+  // Moving the Session within the page reloads the frames in it.
+  t.deepEqual([...new Set(await probes(c))], [1]);
+  const frame = await rect(c, FRAME.session);
+  t.true(frame.right <= (await rect(c, 'session')).right, 'the box follows the width of the Session');
+});
+
+const zfTest = target === 'zf' ? test : test.skip;
+// Dyalog answers no new HTTP connection while a session is open.
+zfTest('browser-only Ride shows a page without a request to the interpreter', async (t) => {
+  const c = t.context.app.client;
+  const requests = [];
+  await c.page.route('**/*', (route) => { requests.push(route.request().url()); route.abort(); });
+  await collect(c);
+  for (const place of PLACES) {
+    await choose(c, place);
+    await show(c, post(`'${place}'`));
+  }
+  t.deepEqual(await probed(c, 2), PLACES);
+  t.deepEqual(requests.filter((x) => new URL(x).pathname.endsWith('.html')), []);
+});
+
+// The desktop driver has no wheel input.
+zfTest('the wheel scrolls the Session over a box, and the page once the box is clicked', async (t) => {
+  const c = t.context.app.client;
+  await collect(c);
+  await choose(c, 'session');
+  await run(c, '⍪⍳200');
+  await show(c, `${block('5000px')}<script>
+    addEventListener('scroll', () => parent.postMessage({ probe: scrollY }, '*'));
+  </script>`);
+  await boxHeight(c, 200, 5000);
+  await delay(300);
+  const top = () => c.execute(() => D.ide.wins[0].me.getScrollTop());
+  // Chrome sends the wheel to what it first turned over until it has been still for half a second.
+  const wheel = async (dy) => { await c.page.mouse.wheel(0, dy); await delay(700); };
+  const middle = async () => {
+    const r = await rect(c, '.html_box');
+    return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+  };
+  const start = await top();
+  await moveTo(c, await middle());
+  await wheel(-60);
+  t.true(await top() < start, 'the Session scrolls while the box is not active');
+  await wheel(60);
+  t.is(await top(), start);
+  t.deepEqual(await probes(c), []);
+
+  const at = await middle();
+  await clickAt(c, at.x, at.y);
+  await wheel(100);
+  t.is(await top(), start, 'the Session stays');
+  t.deepEqual((await probes(c)).slice(-1), [100], 'the page scrolls');
+
+  const session = await rect(c, 'session');
+  await moveTo(c, { x: at.x, y: session.bottom - 5 });
+  await moveTo(c, await middle());
+  await wheel(-60);
+  t.true(await top() < start, 'the box is inactive again once the pointer has left it');
+});
+
+PLACES.forEach((place) => {
+  test(`scripts and redirects work in the ${place}`, async (t) => {
+    const c = t.context.app.client;
+    const server = http.createServer((req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(post("'redirected'"));
+    });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    t.teardown(() => { server.closeAllConnections(); server.close(); });
+    await collect(c);
+    await choose(c, place);
+    await show(c, post("'script ran'"));
+    t.deepEqual(await probed(c, 1), ['script ran']);
+    await show(c, `<meta http-equiv="refresh" content="0;url='http://127.0.0.1:${server.address().port}/'">`);
+    t.deepEqual(await probed(c, 2), ['script ran', 'redirected']);
+  });
+
+  test(`a page in the ${place} cannot take the keyboard from the Session`, async (t) => {
+    const c = t.context.app.client;
+    await collect(c);
+    await choose(c, place);
+    await c.execute(() => D.ide.wins[0].focus());
+    await show(c, `<input id=i autofocus><script>
+      setInterval(() => { window.focus(); document.getElementById('i').focus(); }, 50);
+      setTimeout(() => parent.postMessage({ probe: 1 }, '*'), 300);
+    </script>`);
+    await probed(c, 1);
+    await keys(c, 'abc');
+    t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().at(-1).trim()), 'abc');
+  });
+
+  test(`a page in the ${place} reaches neither the session window nor Ride's port`, async (t) => {
+    const c = t.context.app.client;
+    let sockets = 0;
+    const server = http.createServer((req, res) => { res.end(); });
+    server.on('upgrade', (req, socket) => { sockets += 1; socket.destroy(); });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    t.teardown(() => { server.closeAllConnections(); server.close(); });
+    await collect(c);
+    await choose(c, place);
+    await show(c, `<script>
+      const r = {};
+      const attempt = (name, f) => { try { r[name] = f() ? 'worked' : 'nothing'; } catch (e) { r[name] = 'refused'; } };
+      attempt('session', () => parent.D);
+      attempt('storage', () => localStorage);
+      attempt('cookies', () => { document.cookie = 'a=1'; return true; });
+      attempt('popup', () => open('about:blank'));
+      attempt('window', () => { top.location = 'about:blank'; return true; });
+      attempt('socket', () => { new WebSocket('ws://127.0.0.1:${server.address().port}/'); return false; });
+      setTimeout(() => parent.postMessage({ probe: r }, '*'), 700);
+    </script>`);
+    const [found] = await probed(c, 1);
+    t.deepEqual(Object.entries(found).filter(([, x]) => x === 'worked'), []);
+    t.is(sockets, 0, 'no socket was opened');
+    t.true(await c.execute(() => !!D.ide.connected), 'the session window is still there');
+  });
+
+  test(`a site reached from a page in the ${place} is not given the page's HTML`, async (t) => {
+    const c = t.context.app.client;
+    // The site repeats what the frame page would say to get its HTML.
+    const said = JSON.stringify([
+      { ready: true }, { ready: 1 }, { ready: '' }, { ready: 'token' }, 'ready',
+    ]);
+    const server = http.createServer((req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(`<script>
+        addEventListener('message', (e) => parent.postMessage({ probe: ['given', e.data] }, '*'));
+        ${said}.forEach((x) => parent.postMessage(x, '*'));
+        setTimeout(() => parent.postMessage({ probe: 'asked' }, '*'), 700);
+      </script>`);
+    });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    t.teardown(() => { server.closeAllConnections(); server.close(); });
+    await collect(c);
+    await choose(c, place);
+    await show(c, `secret<meta http-equiv="refresh" content="0;url=http://127.0.0.1:${server.address().port}/">`);
+    t.deepEqual(await probed(c, 1), ['asked']);
+  });
+});
+
+test('the frame page does nothing outside a sandboxed frame', async (t) => {
+  const c = t.context.app.client;
+  const result = await c.execute(async () => {
+    const said = [];
+    const f = document.createElement('iframe');
+    window.addEventListener('message', (e) => { if (e.source === f.contentWindow) said.push(e.data); });
+    const { ok } = await fetch('html_frame.html');
+    f.src = 'html_frame.html#token';
+    document.body.append(f);
+    await new Promise((resolve) => { f.onload = resolve; });
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    const text = f.contentDocument.body.textContent.trim();
+    f.remove();
+    return { ok, said, text };
+  });
+  t.deepEqual(result, { ok: true, said: [], text: '' });
+});

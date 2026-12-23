@@ -275,6 +275,7 @@ function explorer() {
   context.updMenu = () => {};
   context.restoreFocus = () => {};
   ide.focusMRUWin = () => {};
+  ide.restoreBeforeClose = () => {};
   ide.getMRUWin = () => {};
   const toggle = vm.runInContext(`${text.slice(text.indexOf('  const togglePanel ='), text.indexOf('  const toggleDBG ='))}; toggleWSE`, context);
   mount();
