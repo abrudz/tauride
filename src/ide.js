@@ -594,13 +594,27 @@ D.IDE = function IDE(opts = {}) {
     m.element.height(gl.container.height());
     m.callDownwards('setSize');
   };
+  // Maximises or restores a pane or stack. Moving it in the document takes the keyboard focus from
+  // what it holds, and WebKit sends no blur event for that: Monaco would still count the editor as
+  // focused and ignore the next focus() or click. A window without the focus sends no blur event
+  // even for blur(), so its element gets one here.
+  ide.toggleMaximise = (item) => {
+    const el = item.element[0];
+    const doc = el.ownerDocument;
+    const a = doc.activeElement;
+    if (a && el.contains(a)) {
+      a.blur();
+      doc.hasFocus() || a.dispatchEvent(new FocusEvent('blur'));
+    }
+    item.toggleMaximise();
+  };
   // GoldenLayout keeps its maximised state when the maximised stack is destroyed: its placeholder
   // stays in the layout and offsets what is added next, and _maximisedItem points at the removed
   // stack. A stack is restored before its last pane closes, as it is then removed with it.
   // `c` is the pane's container; its item's parent is the stack.
   ide.restoreBeforeClose = (c) => {
     const s = c && c.parent && c.parent.parent;
-    if (s && s === gl._maximisedItem && s.contentItems.length === 1) s.toggleMaximise();
+    if (s && s === gl._maximisedItem && s.contentItems.length === 1) ide.toggleMaximise(s);
   };
   gl.registerComponent('win', Win);
   gl.registerComponent('wse', WSE);
@@ -854,7 +868,7 @@ D.IDE = function IDE(opts = {}) {
       return;
     }
     // A maximised stack covers the panel, and is out of the row that the panel goes into.
-    gl._maximisedItem && gl._maximisedItem.toggleMaximise();
+    gl._maximisedItem && ide.toggleMaximise(gl._maximisedItem);
     // The layout reports a width set with a splitter only later, and the new panel restores
     // the widths of the others.
     saveWidths();
@@ -908,7 +922,7 @@ D.IDE = function IDE(opts = {}) {
   const gettingStartedWidth = () => Math.min(360, Math.floor(ide.wins[0].container.width / 2));
   ide.showGettingStarted = () => {
     if (ide.gettingStartedOpen()) return;
-    gl._maximisedItem && gl._maximisedItem.toggleMaximise(); // the width is the unmaximised one
+    gl._maximisedItem && ide.toggleMaximise(gl._maximisedItem); // the width is the unmaximised one
     togglePanel(1, 'gst', 'Getting Started', 1, gettingStartedWidth());
     updMenu();
   };
@@ -931,7 +945,7 @@ D.IDE = function IDE(opts = {}) {
     const se = ide.wins[0];
     const pane = () => gl.root.getComponentsByName('htm')[0];
     if (!pane()) {
-      gl._maximisedItem && gl._maximisedItem.toggleMaximise();
+      gl._maximisedItem && ide.toggleMaximise(gl._maximisedItem);
       togglePanel(1, 'htm', title, 0, se.dom.clientWidth / 2);
       keepWidths();
     }
@@ -1191,7 +1205,7 @@ D.IDE = function IDE(opts = {}) {
       // Restore it before the editor is added: GoldenLayout inserts a new item's element after
       // its preceding sibling's, and a maximised sibling's element is outside the row.
       const mx = gl._maximisedItem;
-      !tc && mx && mx !== (bro && bro.container.parent.parent) && mx.toggleMaximise();
+      !tc && mx && mx !== (bro && bro.container.parent.parent) && ide.toggleMaximise(mx);
       // The row that holds the session stack, which also holds the fixed-width panels.
       const se = gl.root.getComponentsByName('win').find((x) => !x.id);
       const seRow = se && se.container.parent.parent.parent;
