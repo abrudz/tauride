@@ -41,6 +41,9 @@ const baseModel = (over) => ({
   ...over,
 });
 const messages = (s, m, p) => L.check(s, m || baseModel(), p);
+// A model with docked editors of these names, and the ids of its panes in the order they opened.
+const open = (...names) => names.reduce((m, name) => L.apply(m, { type: 'openEditor', name }), L.initialModel({}));
+const ids = (m) => m.panes.map((p) => p.id);
 
 test('rng is deterministic', () => {
   const run = (seed) => { const r = L.rng(seed); return [1, 2, 3, 4, 5].map(() => r()); };
@@ -504,21 +507,87 @@ test('check tells a lost OS focus from focus in another window', () => {
 });
 
 test('focusing a pane outside the maximised stack restores the layout', () => {
-  let m = L.initialModel({});
-  m = L.apply(m, { type: 'openEditor', name: 'a' });
-  const ed = m.panes[0].id;
-  m = L.apply(m, { type: 'maximise', id: 'session' });
-  assert.equal(L.apply(m, { type: 'openEditor', name: 'b' }).maximised, null);
-  assert.equal(L.apply(m, { type: 'focus', id: ed }).maximised, null);
-  assert.equal(L.apply(m, { type: 'focus', id: 'session' }).maximised, 'session');
-  // A stop focuses only the session, so a maximised session stays maximised.
-  assert.equal(L.apply(m, { type: 'openTracer' }).maximised, 'session');
-  const onEditor = L.apply(L.apply(L.initialModel({}), { type: 'openEditor', name: 'a' }), { type: 'maximise', id: 'ed0' });
+  const m = open('a');
+  const [ed] = ids(m);
+  const onEditor = L.apply(m, { type: 'maximise', id: ed });
   assert.equal(L.apply(onEditor, { type: 'openTracer' }).maximised, null);
+  assert.equal(L.apply(onEditor, { type: 'focus', id: 'session' }).maximised, null);
   // A new docked editor joins the maximised editor stack.
-  const inStack = L.apply(L.apply(m, { type: 'restore' }), { type: 'maximise', id: ed });
-  assert.equal(L.apply(inStack, { type: 'openEditor', name: 'c' }).maximised, ed);
-  assert.equal(L.apply(inStack, { type: 'focus', id: 'session' }).maximised, null);
+  assert.equal(L.apply(onEditor, { type: 'openEditor', name: 'c' }).maximised, ed);
+});
+
+test('a session maximised with ZM is restored by whatever focuses a docked pane or the session', () => {
+  const m = L.apply(open('a'), { type: 'maximise', id: 'session' });
+  assert.equal(m.maximised, 'session');
+  assert.equal(L.apply(m, { type: 'openEditor', name: 'b' }).maximised, null);
+  assert.equal(L.apply(m, { type: 'focus', id: ids(m)[0] }).maximised, null);
+  // ZM maximises the pane inside its stack, so the session's own focus() restores it too.
+  assert.equal(L.apply(m, { type: 'focus', id: 'session' }).maximised, null);
+  assert.equal(L.apply(m, { type: 'openTracer' }).maximised, null, 'a stop focuses the session');
+  assert.equal(L.apply(m, { type: 'togglePref', name: 'wse' }).maximised, null, 'a panel that opens gives the focus back');
+  assert.equal(L.apply(m, { type: 'close', id: ids(m)[0], via: 'EP' }).maximised, null, 'the session is focused after the last pane closes');
+  assert.equal(L.apply(m, {
+    type: 'resize', target: 'main', width: 900, height: 700,
+  }).maximised, 'session');
+  assert.equal(L.apply(m, { type: 'togglePref', name: 'sbar' }).maximised, 'session');
+});
+
+test('a maximised stack stays maximised until its last tab closes', () => {
+  let m = open('a', 'b', 'c');
+  const [a, b, c] = ids(m);
+  m = L.apply(m, { type: 'maximise', id: b });
+  m = L.apply(m, { type: 'close', id: b, via: 'button' });
+  assert.ok([a, c].includes(m.maximised), 'the other editors are still maximised');
+  assert.equal(L.apply(m, { type: 'focus', id: 'session' }).maximised, null, 'and are restored as before');
+  m = L.apply(m, { type: 'close', id: a, via: 'EP' });
+  assert.equal(m.maximised, c);
+  assert.equal(L.apply(m, { type: 'close', id: c, via: 'EP' }).maximised, null);
+  assert.equal(L.apply(m, { type: 'close', id: c, via: 'CAW' }).maximised, null);
+});
+
+test('floating editors share a maximised stack in the single floating window only', () => {
+  const closeFirst = (prefs) => {
+    let m = ['a', 'b'].reduce((x, name) => L.apply(x, { type: 'openEditor', name }), L.initialModel(prefs));
+    const [a, b] = ids(m);
+    m = L.apply(L.apply(m, { type: 'maximise', id: a }), { type: 'close', id: a, via: 'EP' });
+    return m.maximised === b;
+  };
+  assert.equal(closeFirst({ floating: true, floatSingle: true }), true);
+  assert.equal(closeFirst({ floating: true, floatSingle: false }), false);
+});
+
+test('closing a pane focuses the one used last, which restores a stack without it', () => {
+  // The tracer opened last. Its stop gave the session the focus, but a pane is preferred.
+  let m = L.apply(open('a'), { type: 'openTracer' });
+  const [ed, tracer] = ids(m);
+  m = L.apply(m, { type: 'openEditor', name: 'b' });
+  const b = ids(m)[2];
+  const onEditors = L.apply(m, { type: 'maximise', id: ed });
+  assert.equal(L.apply(onEditors, { type: 'close', id: tracer, via: 'EP' }).maximised, ed, 'an editor was used last');
+  const tracerLast = L.apply(L.apply(m, { type: 'focus', id: tracer }), { type: 'maximise', id: ed });
+  assert.equal(L.apply(tracerLast, { type: 'close', id: b, via: 'EP' }).maximised, null, 'the tracer was used last');
+
+  const float = L.apply(L.apply(open('a'), { type: 'togglePref', name: 'floating' }), { type: 'openEditor', name: 'c' });
+  const [docked, floating] = ids(float);
+  assert.equal(L.apply(float, { type: 'close', id: floating, via: 'EP' }).focus, docked, 'a docked editor is preferred to the session');
+});
+
+test('check looks at the tab that a maximised stack shows', () => {
+  let m = open('a', 'b');
+  const [a, b] = ids(m);
+  m = L.apply(m, { type: 'maximise', id: a });
+  const editors = (width) => snapshot([win({}, {
+    panes: [
+      pane('session', 'session', rect(0, 0, 497, 700)),
+      pane(a, 'editor', rect(0, 0, 0, 0), { stack: 1, active: false, display: 'none' }),
+      pane(b, 'editor', rect(0, 0, width, 700), { stack: 1 }),
+    ],
+    gl: ['session', a, b],
+    wins: [a, b],
+    chrome: tb,
+  })]);
+  assert.deepEqual(messages(editors(1000), { ...m, focus: null }), []);
+  assert.ok(messages(editors(600), { ...m, focus: null }).some((x) => x.includes('does not fill the viewport')));
 });
 
 test('a gesture sets the expected focus', () => {
