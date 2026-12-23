@@ -320,6 +320,7 @@ D.IDE = function IDE(opts = {}) {
     { comp_name: 'wse', prop_name: 'WSEwidth' },
     { comp_name: 'dbg', prop_name: 'DBGwidth' },
     { comp_name: 'gst', prop_name: 'GSTwidth' },
+    { comp_name: 'htm', prop_name: 'HTMwidth' },
   ].forEach((obj) => {
     Object.defineProperty(ide, obj.prop_name, {
       get() {
@@ -529,7 +530,7 @@ D.IDE = function IDE(opts = {}) {
       });
     });
     c.getElement().append(u.dom);
-    ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
+    ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw; ide.HTMwidth = ide.htmw;
     return u;
   }
   function DBG(c) {
@@ -537,7 +538,7 @@ D.IDE = function IDE(opts = {}) {
     ide.dbg = u;
     u.container = c;
     c.getElement().append(u.dom);
-    ide.WSEwidth = ide.wsew; ide.GSTwidth = ide.gstw;
+    ide.WSEwidth = ide.wsew; ide.GSTwidth = ide.gstw; ide.HTMwidth = ide.htmw;
     return u;
   }
   function GST(c) {
@@ -545,8 +546,15 @@ D.IDE = function IDE(opts = {}) {
     ide.gst = u;
     u.container = c;
     c.getElement().append(u.dom);
-    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
+    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.HTMwidth = ide.htmw;
     return u;
+  }
+  function HTM(c) {
+    const dom = document.createElement('div');
+    dom.className = 'html_pane';
+    c.getElement().append(dom);
+    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
+    return { container: c, dom };
   }
   // A maximised item is detached from its parent's layout, but adding or removing a sibling makes
   // the parent resize it to its unmaximised slot. Refit it to the viewport, as GoldenLayout does
@@ -572,6 +580,7 @@ D.IDE = function IDE(opts = {}) {
   function NB(c, state) { return D.nb.mount(c, state); }
   gl.registerComponent('nb', NB);
   gl.registerComponent('gst', GST);
+  gl.registerComponent('htm', HTM);
   // A pane drop, a panel toggle or a maximise/restore click re-parents DOM and drops the keyboard
   // focus to body. Put it back on what held it, only if nothing else has taken it since.
   const focusLost = () => {
@@ -609,6 +618,7 @@ D.IDE = function IDE(opts = {}) {
     ide.wsew = ide.WSEwidth;
     ide.dbgw = ide.DBGwidth;
     ide.gstw = ide.GSTwidth;
+    ide.htmw = ide.HTMwidth;
   });
   gl.on('itemDropped', (x) => {
     restoreFocus(ide.wins[x.config.componentState && x.config.componentState.id]);
@@ -634,6 +644,10 @@ D.IDE = function IDE(opts = {}) {
       case 'wse':
         x.middleClick = D.prf.wse.toggle;
         cls.off('click').click(D.prf.wse.toggle);
+        break;
+      case 'htm':
+        x.middleClick = ide.closeHtmlPane;
+        cls.off('click').click(ide.closeHtmlPane);
         break;
       case 'gst':
         x.middleClick = ide.hideGettingStarted;
@@ -753,6 +767,7 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   });
   D.prf.menu(updMenu);
+  D.prf.htmlOutput(updMenu);
   D.prf.keys(updMenu);
   if (window.__RIDE__) {
     D.prf.agent(updMenu);
@@ -775,6 +790,11 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   });
   D.prf.matchBrackets((x) => { eachWin((w) => { !w.bwId && w.matchBrackets(!!x); }); });
+  // Whether the Debug panel is the last item of the row p; others go before it.
+  const endsInDebug = (p) => {
+    const end = p.contentItems[p.contentItems.length - 1];
+    return !!end && end.getComponentsByName('dbg').length > 0;
+  };
   const togglePanel = (on, compName, compTitle, left, w) => {
     if (!on) {
       gl.root.getComponentsByName(compName).forEach((x) => {
@@ -799,7 +819,7 @@ D.IDE = function IDE(opts = {}) {
       componentName: compName,
       title: compTitle,
       fixedSize: true,
-    }, left ? 0 : p.contentItems.length);
+    }, left ? 0 : p.contentItems.length - (compName !== 'dbg' && endsInDebug(p)));
     // // D.ide.wins[0].me.scrollTo(si.left,si.top)
     D.ide[`${compName.toUpperCase()}width`] = w;
     D.ide[`${compName}w`] = w;
@@ -830,6 +850,32 @@ D.IDE = function IDE(opts = {}) {
   ide.hideGettingStarted = () => {
     togglePanel(0, 'gst');
     updMenu();
+  };
+  const keepWidths = () => {
+    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
+    ide.GSTwidth = ide.gstw; ide.HTMwidth = ide.htmw;
+    ide.fitMaximised();
+  };
+  let htmlPage; // the page in the HTML pane
+  ide.closeHtmlPane = () => {
+    togglePanel(0, 'htm');
+    keepWidths();
+    htmlPage && htmlPage.close();
+    htmlPage = null;
+  };
+  const showHtmlPane = ({ html, title }) => {
+    const se = ide.wins[0];
+    const pane = () => gl.root.getComponentsByName('htm')[0];
+    if (!pane()) {
+      gl._maximisedItem && gl._maximisedItem.toggleMaximise();
+      togglePanel(1, 'htm', title, 0, se.dom.clientWidth / 2);
+      keepWidths();
+    }
+    const { container, dom } = pane();
+    container.setTitle(title);
+    htmlPage && htmlPage.close();
+    htmlPage = D.htmlPage(html, title, ['mousemove', 'mousedown', 'wheel']);
+    dom.append(htmlPage.dom);
   };
   if (!ide.floating) {
     D.prf.wse(toggleWSE);
@@ -1002,8 +1048,7 @@ D.IDE = function IDE(opts = {}) {
       }
       delete ide.wins[x.win]; ide.focusMRUWin();
       ide.refreshInlineInspectionState();
-      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
-      ide.fitMaximised();
+      keepWidths();
       w.tc && ide.refreshStats();
     },
     OpenWindow(ee) {
@@ -1102,8 +1147,7 @@ D.IDE = function IDE(opts = {}) {
         }
       }
       // The first editor goes before the Debug panel when that panel ends the row.
-      const end = p.contentItems[p.contentItems.length - 1];
-      const beforeDbg = !tc && !bro && !!end && end.getComponentsByName('dbg').length > 0;
+      const beforeDbg = !tc && !bro && endsInDebug(p);
       const ind = p.contentItems.length - beforeDbg;
       p.addChild({
         type: 'component',
@@ -1111,8 +1155,7 @@ D.IDE = function IDE(opts = {}) {
         componentState: { id: w },
         title: ee.name,
       }, ind);
-      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
-      ide.fitMaximised();
+      keepWidths();
       if (tc) {
         ide.getStats();
         ide.wins[0].scrollCursorIntoView();
@@ -1120,42 +1163,11 @@ D.IDE = function IDE(opts = {}) {
     },
     ShowHTML(x) {
       if (D.nb && D.nb.claimsHTML()) return;
-      if (D.el) {
-        const fs = nodeRequire('fs');
-        const path = nodeRequire('path');
-        // In the config directory: the temp directory is shared between users on Linux.
-        const file = path.join(D.el.app.getPath('userData'), 'ib3500.html');
-        fs.existsSync(file) && fs.rmSync(file, { force: true });
-        const html = `<?xml version="1.0" encoding="UTF-8"?>${x.html}`;
-        fs.writeFileSync(file, html, { encoding: 'utf8', mode: 0o600 });
-        let w = ide.w3500;
-        if (w) {
-          w.navigate(`file://${file}`);
-        } else {
-          w = D.wm.create({
-            width: 800,
-            height: 500,
-            webPreferences: {
-              contextIsolation: true,
-              nodeIntegration: false,
-            },
-          }, `file://${file}`);
-          ide.w3500 = w;
-          w.onClosed(() => { if (ide.w3500 === w) delete ide.w3500; });
-        }
-        w.setTitle(x.title || '3500 I-beam');
-      } else {
-        const init = () => {
-          ide.w3500.document.body.innerHTML = x.html;
-          ide.w3500.document.getElementsByTagName('title')[0].innerHTML = D.util.esc(x.title || '3500⌶');
-        };
-        if (ide.w3500 && !ide.w3500.closed) {
-          ide.w3500.focus(); init();
-        } else {
-          ide.w3500 = window.open('empty.html', '3500 I-beam', 'width=800,height=500');
-          ide.w3500.onload = init;
-        }
-      }
+      const place = D.htmlPlace();
+      const title = x.title || '3500⌶';
+      if (place === 'pane') { showHtmlPane({ html: x.html, title }); return; }
+      if (place === 'session') { ide.wins[0].showHTML(x.html, title); return; }
+      D.showHtmlWindow(x.html, x.title, place === 'windows');
     },
     TaskDialog(x) {
       D.util.taskDialog(x, (r) => {

@@ -203,6 +203,7 @@ const Console = console;
       // fonts and images the stylesheets would otherwise load on first use.
       D.preloaded = [];
       const loads = [...document.fonts].map((f) => f.load());
+      loads.push(D.loadHtmlFrame());
       [...document.styleSheets].forEach((ss) => {
         let rules;
         try { rules = ss.cssRules; } catch (e) { return; }
@@ -250,7 +251,7 @@ const Console = console;
             delete ide.closePromptPending;
             if (!answer || D.ide !== ide || !ide.connected || ide.dead) return;
             ide.closing = true;
-            ide.w3500 && ide.w3500.close();
+            D.closeHtmlWindows();
             if (D.spawned) {
               D.send('Exit', { code: 0 });
             } else {
@@ -275,6 +276,7 @@ const Console = console;
       }
       try {
         D.ipc && D.ipc.server.stop();
+        D.el && D.ide && D.closeHtmlWindows();
         D.ide && D.prf.connectOnQuit() && D.commands.CNC();
         if (D.ide && !D.ide.connected && D.el) D.wins[0].histWrite();
       } finally {

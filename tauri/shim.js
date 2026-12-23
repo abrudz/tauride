@@ -8,6 +8,9 @@
 //   - sync(): synchronous XHR to the ridesync:// scheme, for APIs RIDE calls
 //     synchronously (fs.*Sync, window getters, dialogs);
 //   - Tauri invoke/events, for asynchronous work (sockets, processes).
+// RIDE_SYNC_KEY, which ridesync:// requests must carry, is in scope for this
+// script alone. It must not reach window or anything a page can read.
+/* global RIDE_SYNC_KEY */
 /* eslint-disable max-classes-per-file -- one injected script re-implements several Node classes */
 (function rideShim() {
   if (window.__RIDE_SHIM__) return;
@@ -51,10 +54,12 @@
     const json = JSON.stringify(args || {});
     if (useQuery) {
       x.open('GET', `${schemeUrl('ridesync')}/${op}?a=${encodeURIComponent(json)}`, false);
+      x.setRequestHeader('Ride-Key', RIDE_SYNC_KEY);
       x.send();
     } else {
       x.open('POST', `${schemeUrl('ridesync')}/${op}`, false);
       x.setRequestHeader('Content-Type', 'application/json');
+      x.setRequestHeader('Ride-Key', RIDE_SYNC_KEY);
       x.send(json);
     }
     return JSON.parse(x.responseText);

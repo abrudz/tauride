@@ -1,0 +1,12 @@
+/* 3500⌶ pages in a pane and in the Session */
+.html_pane {
+	width: 100%;
+	height: 100%;
+	div, iframe { width: 100%; height: 100%; }
+}
+.html_pane iframe, .html_box iframe { display: block; border: 0; }
+/* above Monaco's lines, which would take the mouse */
+.html_box { z-index: 1; overflow: hidden; }
+/* Monaco does not display a zone out of view, and a page has no height then */
+.html_box:not([monaco-visible-view-zone]) { display: block !important; visibility: hidden; }
+.html_box:not(.active) iframe { pointer-events: none; }

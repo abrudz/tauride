@@ -26,10 +26,13 @@ async function setup(t) {
   const secret = path.join(dir, 'secret.txt');
   fs.writeFileSync(secret, 'secret-content');
   const reports = [];
+  const site = {}; // pages the server has, by path
   const server = http.createServer((req, res) => {
-    const d = new URL(req.url, 'http://localhost').searchParams.get('d');
+    const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+    const d = searchParams.get('d');
     if (d) reports.push(JSON.parse(d));
-    res.end();
+    if (site[pathname]) res.setHeader('Content-Type', 'text/html');
+    res.end(site[pathname]);
   });
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const fake = new FakeInterpreter({ transcript: connectSession });
@@ -47,19 +50,22 @@ async function setup(t) {
     () => c.execute(() => !!D.ide && !!D.ide.connected && D.ide.promptType === 1),
     { timeout: 20000, timeoutMsg: 'The session prompt did not appear' },
   );
+  const origin = `http://127.0.0.1:${server.address().port}`;
   const marker = path.join(dir, 'marker.txt');
+  // The address that makes the sync bridge create the marker.
+  const write = `${scheme('ridesync')}/fs/writeFile?a=${encodeURIComponent(JSON.stringify({ path: marker, data: 'x' }))}`;
   const script = `(async function(){
 var r={ride:typeof window.__RIDE__};
 function get(u){try{var x=new XMLHttpRequest();x.open('GET',u,false);x.send();return x.responseText;}catch(e){return 'threw';}}
-r.sync=get(${JSON.stringify(scheme('ridesync'))}+'/fs/writeFile?a='+encodeURIComponent(JSON.stringify({path:${JSON.stringify(marker)},data:'x'})));
+r.sync=get(${JSON.stringify(write)});
 r.file=get(${JSON.stringify(`${scheme('ridefile')}${encodeURI(windows ? `/${secret}` : secret)}`)});
 try{await window.__TAURI_INTERNALS__.invoke('log',{level:'probe',msg:'x'});r.command='ok';}catch(e){r.command='rejected';}
 try{await window.__TAURI_INTERNALS__.invoke('plugin:event|emit',{event:'probe',payload:1});r.plugin='ok';}catch(e){r.plugin='rejected';}
-new Image().src='http://127.0.0.1:${server.address().port}/?d='+encodeURIComponent(JSON.stringify(r));
+new Image().src='${origin}/?d='+encodeURIComponent(JSON.stringify(r));
 })()`;
   const attribute = script.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, ' ');
   return {
-    c, fake, reports, marker, script, markup: `<img src=x onerror="${attribute}">`,
+    c, fake, reports, marker, script, site, origin, write, markup: `<img src=x onerror="${attribute}">`,
   };
 }
 
@@ -83,6 +89,66 @@ tauriTest('a 3500⌶ page is shown again after the first', async (t) => {
   await s.c.waitUntil(() => s.reports.length === 1, { timeout: 15000, timeoutMsg: 'The first page did not run' });
   await send(s.fake, 'ShowHTML', { title: 'two', html: `<html><body>two<script>${s.script}</script></body></html>` });
   await s.c.waitUntil(() => s.reports.length === 2, { timeout: 15000, timeoutMsg: 'The second page did not run' });
+  t.false(fs.existsSync(s.marker));
+});
+
+// In the Pane and the Session a page is framed in the session window, whose own
+// scripts do have the bridges.
+for (const place of ['pane', 'session']) {
+  const refused = (t, s, r) => {
+    t.is(r.ride, 'undefined', 'no shim or environment');
+    t.false(fs.existsSync(s.marker), `the sync bridge answered ${r.sync}`);
+    t.notRegex(r.file, /secret-content/, 'a local file is not served');
+    t.is(r.command, 'rejected');
+    t.is(r.plugin, 'rejected');
+  };
+
+  tauriTest(`a 3500⌶ page in the ${place} has no shim, bridge, command or file`, async (t) => {
+    const s = await setup(t);
+    await s.c.execute((x) => { D.prf.htmlOutput(x); }, place);
+    await send(s.fake, 'ShowHTML', { title: 'page', html: `<html><body>page<script>${s.script}</script></body></html>` });
+    await s.c.waitUntil(() => s.reports.length > 0, { timeout: 15000, timeoutMsg: 'The page did not run' });
+    refused(t, s, s.reports[0]);
+  });
+
+  // The site states no policy, so only the bridges themselves can refuse it.
+  tauriTest(`a site that a 3500⌶ page in the ${place} redirects to has no shim, bridge, command or file`, async (t) => {
+    const s = await setup(t);
+    s.site['/site'] = `<html><body>site<script>${s.script}</script></body></html>`;
+    await s.c.execute((x) => { D.prf.htmlOutput(x); }, place);
+    await send(s.fake, 'ShowHTML', { title: 'page', html: `<meta http-equiv="refresh" content="0;url='${s.origin}/site'">` });
+    await s.c.waitUntil(() => s.reports.length > 0, { timeout: 15000, timeoutMsg: 'The site did not run' });
+    refused(t, s, s.reports[0]);
+  });
+
+  tauriTest(`markup without script in the ${place}, or on a site it redirects to, writes no file`, async (t) => {
+    const s = await setup(t);
+    const src = s.write.replace(/&/g, '&amp;');
+    // The last image shows that the page got as far as asking for the others.
+    const markup = (name) => `<img src="${src}"><iframe src="${src}"></iframe><link rel=stylesheet href="${src}">
+      <img src="${s.origin}/?d=${encodeURIComponent(JSON.stringify(name))}">`;
+    const shown = (name) => s.c.waitUntil(() => s.reports.includes(name), { timeout: 15000, timeoutMsg: `${name} was not shown` });
+    s.site['/site'] = markup('site');
+    await s.c.execute((x) => { D.prf.htmlOutput(x); }, place);
+    await send(s.fake, 'ShowHTML', { title: 'page', html: markup('page') });
+    await shown('page');
+    await send(s.fake, 'ShowHTML', { title: 'page', html: `<meta http-equiv="refresh" content="0;url='${s.origin}/site'">` });
+    await shown('site');
+    await send(s.fake, 'ShowHTML', { title: 'page', html: `<meta http-equiv="refresh" content="0;url='${src}'">` });
+    await delay(1500);
+    t.false(fs.existsSync(s.marker));
+  });
+}
+
+tauriTest('a page of the session window without the key of the sync bridge is refused', async (t) => {
+  const s = await setup(t);
+  const answer = await s.c.execute((url) => {
+    const x = new XMLHttpRequest();
+    x.open('GET', url, false);
+    try { x.send(); } catch { return 'threw'; }
+    return x.status;
+  }, s.write);
+  t.true(answer === 403 || answer === 'threw', `it answered ${answer}`);
   t.false(fs.existsSync(s.marker));
 });
 

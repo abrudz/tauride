@@ -114,6 +114,7 @@ function closing(spawned) {
     ipc: { server: { stop() {} } },
     wins: { 0: { histWrite() {} } },
     send: (...args) => sent.push(args),
+    closeHtmlWindows() {},
   };
   const window = { __RIDE__: true, close() {} };
   const $ = { confirm: (_, __, answer) => { questions.push(answer); } };

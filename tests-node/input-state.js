@@ -157,6 +157,7 @@ test('browser socket closure calls die on its captured IDE', async () => {
       this.die = () => { this.deaths += 1; };
       D.ide = this;
     },
+    loadHtmlFrame: () => Promise.resolve(),
   };
   class WebSocket {
     constructor() { sockets.push(this); this.readyState = 0; }
