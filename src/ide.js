@@ -281,11 +281,13 @@ D.IDE = function IDE(opts = {}) {
               const r = mq[i][1];
               s.push({ text: r.result, group: r.group || 0, type: r.type || 0 });
             }
-            i && mq.splice(0, i);
+            const batched = i ? mq.splice(0, i) : [];
             ide.wins[0].add(s);
+            if (D.nb) { D.nb.recv(a[0], a[1]); batched.forEach((m) => D.nb.recv(m[0], m[1])); }
           } else {
             const f = ide.handlers[a[0]];
             f ? f.apply(ide, a.slice(1)) : D.send('UnknownCommand', { name: a[0] });
+            D.nb && D.nb.recv(a[0], a[1]);
           }
           if (pfqtid) {
             clearTimeout(pfqtid);
@@ -526,6 +528,8 @@ D.IDE = function IDE(opts = {}) {
   gl.registerComponent('win', Win);
   gl.registerComponent('wse', WSE);
   gl.registerComponent('dbg', DBG);
+  function NB(c, state) { return D.nb.mount(c, state); }
+  gl.registerComponent('nb', NB);
   // A pane drop, a panel toggle or a maximise/restore click re-parents DOM and drops the keyboard
   // focus to body. Put it back on what held it, only if nothing else has taken it since.
   const focusLost = () => {
@@ -1036,6 +1040,7 @@ D.IDE = function IDE(opts = {}) {
       }
     },
     ShowHTML(x) {
+      if (D.nb && D.nb.claimsHTML()) return;
       if (D.el) {
         const fs = nodeRequire('fs');
         const path = nodeRequire('path');
@@ -1258,6 +1263,7 @@ D.IDE.prototype = {
     ide.silex && ide.silex.cancel('disconnected');
     D.util && D.util.cancelDialogs && D.util.cancelDialogs(ide);
     ide.connected = 0;
+    D.nb && D.nb.disconnected();
     ide.threadId = undefined;
     if (!ide.floating) ide.updTitle();
     ide.updateInputState();
