@@ -724,7 +724,9 @@ D.IDE = function IDE(opts = {}) {
   const togglePanel = (on, compName, compTitle, left) => {
     if (!on) {
       gl.root.getComponentsByName(compName).forEach((x) => { x.container.close(); });
-      restoreFocus(ide.getMRUWin());
+      // The main window can hold the keyboard while the editor used last is in another window.
+      const mru = ide.getMRUWin();
+      restoreFocus(mru && mru.bwId ? ide.wins[0] : mru);
       return;
     }
     // var si=D.ide.wins[0].cm.getScrollInfo() //remember session scroll position
