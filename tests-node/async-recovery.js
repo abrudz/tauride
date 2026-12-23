@@ -274,8 +274,9 @@ function explorer() {
   };
   context.updMenu = () => {};
   context.restoreFocus = () => {};
-  context.restoreWidths = () => {};
-  context.saveWidths = () => {};
+  context.notePanels = () => {};
+  context.endsInDebug = () => false;
+  ide.fitPanels = () => {};
   ide.focusMRUWin = () => {};
   ide.restoreBeforeClose = () => {};
   ide.getMRUWin = () => {};

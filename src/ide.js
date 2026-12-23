@@ -316,43 +316,72 @@ D.IDE = function IDE(opts = {}) {
   // ide.promptType and ide.wins only once they have caught up.
   ide.quiescent = () => !mq.length && !blk;
   ide.tracer = () => ide.getMRUWin(1);
-  // The panels at the sides of the main window. Each has a property for its width, WSEwidth for
-  // 'wse' and so on, and keeps its last width in ide.wsew and so on.
+  // The panels at the sides of the Session keep their widths in pixels: the width wanted for 'wse'
+  // is ide.wsew, and so on. GoldenLayout keeps percentages of the row, which stay the same when the
+  // window is resized, so fitPanels sets them again after each change of the layout.
   const PANELS = ['wse', 'threads', 'sistack', 'gst', 'htm'];
-  const panel = (name) => ide.gl.root.getComponentsByName(name)[0];
-  // The row that gives a panel its width, and the item of that row that holds the panel: its
-  // stack, or the column that the stack is in.
+  const LEAST_WIDTH = 100; // of the Session, and of the editors beside it
+  const fitted = {}; // the widths that fitPanels gave, which can be less than those wanted
+  // The row that a panel is at a side of, and the item of that row that holds the panel. A panel
+  // that shares its column with something else, such as the Session, has the width of that column.
   const panelSlot = (name) => {
-    const comp = panel(name);
-    let item = comp && comp.container && comp.container.parent.parent;
+    const { root } = ide.gl; // absent until the page has loaded
+    const comp = root && root.getComponentsByName(name)[0];
+    let item = comp && comp.container.parent.parent;
     while (item && item.parent && item.parent.type !== 'row') item = item.parent;
-    return item && item.parent && { item, row: item.parent };
+    if (!item || !item.parent) return null;
+    const alone = item.getItemsByType('component').every((x) => PANELS.includes(x.componentName));
+    return alone ? { item, row: item.parent } : null;
+  };
+  const rowWidth = (row) => row.element.width()
+    - (row.contentItems.length - 1) * ide.gl.config.dimensions.borderWidth;
+  const slotWidth = ({ item, row }) => (rowWidth(row) * item.config.width) / 100;
+  // A width other than the one given last was set with a splitter or by moving a pane.
+  const notePanels = () => PANELS.forEach((name) => {
+    const slot = panelSlot(name);
+    if (!slot) return;
+    const w = slotWidth(slot);
+    if (Math.abs(w - fitted[name]) < 1) return;
+    ide[`${name}w`] = w;
+    fitted[name] = w;
+  });
+  ide.fitPanels = () => {
+    const slots = PANELS.map((name) => ({ name, ...panelSlot(name) })).filter((x) => x.item);
+    new Set(slots.map((x) => x.row)).forEach((row) => {
+      const panels = row.contentItems.map((item) => ({
+        item, names: slots.filter((x) => x.item === item).map((x) => x.name),
+      })).filter((x) => x.names.length);
+      const rest = row.contentItems.filter((x) => !panels.some((y) => y.item === x));
+      const wanted = panels.map((x) => Math.max(...x.names.map((n) => ide[`${n}w`])));
+      const sum = (list) => list.reduce((x, y) => x + y, 0);
+      const total = rowWidth(row);
+      if (!rest.length || !(total > 0) || !(sum(wanted) > 0)) return;
+      const room = Math.max(0, total - rest.length * LEAST_WIDTH);
+      const scale = Math.min(1, room / sum(wanted));
+      const share = sum(rest.map((x) => x.config.width));
+      panels.forEach(({ item, names }, i) => {
+        // GoldenLayout rounds down: the excess keeps a whole number of pixels whole.
+        item.config.width = ((wanted[i] * scale + 0.01) / total) * 100;
+        names.forEach((n) => { fitted[n] = wanted[i] * scale; });
+      });
+      const left = 100 - sum(panels.map((x) => x.item.config.width));
+      rest.forEach((x) => { x.config.width *= left / share; });
+      row.callDownwards('setSize');
+    });
+    ide.fitMaximised();
   };
   PANELS.forEach((name) => {
     Object.defineProperty(ide, `${name.toUpperCase()}width`, {
       get() {
-        const comp = panel(name);
+        const comp = this.gl.root.getComponentsByName(name)[0];
         return comp && comp.container && comp.container.width;
       },
-      // GoldenLayout's own container.setSize takes the height of a panel in a column.
       set(w) {
-        const slot = panelSlot(name);
-        const now = ide[`${name.toUpperCase()}width`];
-        // A column that also holds the Session or an editor is as wide as those need.
-        if (!slot || !(w > 0) || !now) return;
-        if (slot.item.type === 'column' && slot.item.getComponentsByName('win').length) return;
-        const others = slot.row.contentItems.filter((x) => x !== slot.item && !x.config.fixedSize);
-        if (!others.length) return;
-        const { config } = slot.item;
-        const width = config.width * (w / now);
-        others.forEach((x) => { x.config.width += (config.width - width) / others.length; });
-        config.width = width;
-        slot.row.callDownwards('setSize');
+        ide[`${name}w`] = w;
+        ide.fitPanels();
       },
     });
   });
-  const saveWidths = () => PANELS.forEach((x) => { ide[`${x}w`] = ide[`${x.toUpperCase()}width`]; });
-  const restoreWidths = () => PANELS.forEach((x) => { ide[`${x.toUpperCase()}width`] = ide[`${x}w`]; });
 
   // language bar and ribbon
   let ttid; // tooltip timeout id
@@ -550,7 +579,6 @@ D.IDE = function IDE(opts = {}) {
       });
     });
     c.getElement().append(u.dom);
-    restoreWidths();
     return u;
   }
   function Threads(c) {
@@ -558,7 +586,6 @@ D.IDE = function IDE(opts = {}) {
     ide.threads = u;
     u.container = c;
     c.getElement().append(u.dom);
-    restoreWidths();
     return u;
   }
   function SIStack(c) {
@@ -566,7 +593,6 @@ D.IDE = function IDE(opts = {}) {
     ide.sistack = u;
     u.container = c;
     c.getElement().append(u.dom);
-    restoreWidths();
     return u;
   }
   function GST(c) {
@@ -574,14 +600,12 @@ D.IDE = function IDE(opts = {}) {
     ide.gst = u;
     u.container = c;
     c.getElement().append(u.dom);
-    restoreWidths();
     return u;
   }
   function HTM(c) {
     const dom = document.createElement('div');
     dom.className = 'html_pane';
     c.getElement().append(dom);
-    restoreWidths();
     return { container: c, dom };
   }
   // A maximised item is detached from its parent's layout, but adding or removing a sibling makes
@@ -658,7 +682,7 @@ D.IDE = function IDE(opts = {}) {
       eachWin((w) => { w.stateChanged(); });
       ide.gst && ide.gst.locate();
     }, 50);
-    saveWidths();
+    notePanels();
   });
   gl.on('itemDropped', (x) => {
     restoreFocus(ide.wins[x.config.componentState && x.config.componentState.id]);
@@ -764,7 +788,9 @@ D.IDE = function IDE(opts = {}) {
     // a hidden bar has no height
     ide.dom.style.top = `${I.lb.offsetHeight + I.rbn.offsetHeight + (htmlMenu ? 23 : 0)}px`;
     ide.dom.style.bottom = `${I.sb.offsetHeight}px`;
+    notePanels();
     gl.updateSize(ide.dom.clientWidth, ide.dom.clientHeight);
+    ide.fitPanels();
     ide.updPW();
   });
   // The preference lbar shows the bar in use, and ribbon chooses which one that is.
@@ -871,11 +897,13 @@ D.IDE = function IDE(opts = {}) {
     gl._maximisedItem && ide.toggleMaximise(gl._maximisedItem);
     // The layout reports a width set with a splitter only later, and the new panel restores
     // the widths of the others.
-    saveWidths();
+    notePanels();
     const config = {
       type: 'component', componentName: compName, title: compTitle, fixedSize: true,
     };
     if (mate && joinPanel(mate, config, above)) {
+      ide[`${compName}w`] = ide[`${mate}w`]; // they share a column
+      ide.fitPanels();
       D.ide.focusMRUWin();
       restoreFocus(ide.getMRUWin());
       return;
@@ -891,8 +919,8 @@ D.IDE = function IDE(opts = {}) {
     const beforeEnd = !['threads', 'sistack'].includes(compName) && endsInDebug(p);
     p.addChild(config, left ? 0 : p.contentItems.length - beforeEnd);
     // // D.ide.wins[0].me.scrollTo(si.left,si.top)
-    D.ide[`${compName.toUpperCase()}width`] = w;
-    D.ide[`${compName}w`] = w;
+    ide[`${compName}w`] = w;
+    ide.fitPanels();
     D.ide.focusMRUWin();
     restoreFocus(ide.getMRUWin());
   };
@@ -930,14 +958,10 @@ D.IDE = function IDE(opts = {}) {
     togglePanel(0, 'gst');
     updMenu();
   };
-  const keepWidths = () => {
-    restoreWidths();
-    ide.fitMaximised();
-  };
   let htmlPage; // the page in the HTML pane
   ide.closeHtmlPane = () => {
     togglePanel(0, 'htm');
-    keepWidths();
+    ide.fitPanels();
     htmlPage && htmlPage.close();
     htmlPage = null;
   };
@@ -947,7 +971,6 @@ D.IDE = function IDE(opts = {}) {
     if (!pane()) {
       gl._maximisedItem && ide.toggleMaximise(gl._maximisedItem);
       togglePanel(1, 'htm', title, 0, se.dom.clientWidth / 2);
-      keepWidths();
     }
     const { container, dom } = pane();
     container.setTitle(title);
@@ -1118,6 +1141,7 @@ D.IDE = function IDE(opts = {}) {
         w.close();
         w.id = -1;
       } else if (w) {
+        notePanels();
         // Blur while connected so Monaco clears focus before GoldenLayout removes its DOM.
         document.activeElement.blur();
         const model = w.me.getModel();
@@ -1128,7 +1152,7 @@ D.IDE = function IDE(opts = {}) {
       }
       delete ide.wins[x.win]; ide.focusMRUWin();
       ide.refreshInlineInspectionState();
-      keepWidths();
+      ide.fitPanels();
       w.tc && ide.refreshStats();
     },
     OpenWindow(ee) {
@@ -1199,6 +1223,7 @@ D.IDE = function IDE(opts = {}) {
         }
       });
       // add to golden layout:
+      notePanels();
       const tc = !!ee.debugger;
       const bro = gl.root.getComponentsByName('win').filter((x) => x.id && tc === !!x.tc)[0]; // existing editor
       // A new editor is revealed, which restores a maximised stack other than its own (Ed.focus).
@@ -1235,7 +1260,7 @@ D.IDE = function IDE(opts = {}) {
         componentState: { id: w },
         title: ee.name,
       }, ind);
-      keepWidths();
+      ide.fitPanels();
       if (tc) {
         ide.getStats();
         ide.wins[0].scrollCursorIntoView();
