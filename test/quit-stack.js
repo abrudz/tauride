@@ -20,7 +20,7 @@ const quit = (c) => c.execute(() => Object.values(D.ide.wins).find((w) => w.tc).
 // The interpreter reports no status after a quit, only the window's change (#317).
 test('quitting a function in the tracer updates the stack shown', async (t) => {
   const c = t.context.app.client;
-  await c.execute(() => { D.prf.sbar(1); D.prf.dbg(1); });
+  await c.execute(() => { D.prf.sbar(1); D.prf.sistack(1); });
   await run(c, "⎕FX 'Outer' '⍝' 'a←1'");
   await run(c, "⎕FX 'Inner' '⍝' 'a←''x''+1'");
   await run(c, "2 ⎕STOP 'Outer'");
@@ -39,13 +39,13 @@ test('Refresh threads asks for the stack and threads', async (t) => {
   const c = t.context.app.client;
   await ready(c);
   await c.execute(() => {
-    D.prf.dbg(1);
+    D.prf.threads(1);
     window.statsSent = [];
     const { send } = D;
     D.send = (name, args) => { window.statsSent.push(name); return send(name, args); };
   });
-  await c.waitUntil(() => c.execute(() => !!D.ide.dbg));
-  await c.execute(() => { window.statsSent = []; D.ide.dbg.TFR(); });
+  await c.waitUntil(() => c.execute(() => !!D.ide.threads));
+  await c.execute(() => { window.statsSent = []; D.ide.threads.TFR(); });
   await c.waitUntil(() => c.execute(() => ['GetSIStack', 'GetThreads']
     .every((x) => window.statsSent.includes(x))));
   t.pass();

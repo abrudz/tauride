@@ -128,18 +128,23 @@ test('caption templates render the current thread case-insensitively with other 
 test('legacy title-only mode does not poll threads', () => {
   const start = source.indexOf('  const toggleStats = () => {');
   const end = source.indexOf('\n  };', start) + '\n  };'.length;
+  const wants = source.slice(source.indexOf('  const wantStack ='), source.indexOf('  const requestStats ='));
   let statusBar = 0;
   let polls = 0;
   let timers = 0;
   const ide = { floating: false, hasSubscribe: false, getStats() { polls += 1; } };
-  const D = { prf: { sbar: () => statusBar, title: () => 'thread {TID}', dbg: () => 0 } };
+  const D = {
+    prf: {
+      sbar: () => statusBar, title: () => 'thread {TID}', threads: () => 0, sistack: () => 0,
+    },
+  };
   const context = vm.createContext({
     ide,
     D,
     setInterval() { timers += 1; return timers; },
     clearInterval() { timers -= 1; },
   });
-  const toggleStats = vm.runInContext(`(() => { let statsTid = 0; ${source.slice(start, end)}; return toggleStats; })()`, context);
+  const toggleStats = vm.runInContext(`(() => { let statsTid = 0; ${wants} ${source.slice(start, end)}; return toggleStats; })()`, context);
   toggleStats();
   assert.equal(polls, 0);
   assert.equal(timers, 0);
