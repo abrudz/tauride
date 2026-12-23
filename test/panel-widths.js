@@ -161,7 +161,7 @@ test('a panel below the session is as wide as the session', async (t) => {
   await show(c, 'wse', 'sistack');
   const [from, to] = await c.execute(() => {
     const tab = [...document.querySelectorAll('.lm_tab')]
-      .find((x) => /the SI Stack/.test(x.textContent)).getBoundingClientRect();
+      .find((x) => /SI Stack/.test(x.textContent)).getBoundingClientRect();
     const s = D.ide.wins[0].dom.getBoundingClientRect();
     return [
       { x: tab.left + 20, y: tab.top + tab.height / 2 },

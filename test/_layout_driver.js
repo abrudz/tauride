@@ -400,12 +400,18 @@ const run = async (app, model, action, io) => {
         const w = D.ide.wins[t];
         // An editor or tracer has a button, which acts on its stack. The session has only ZM.
         if (w.id) w.container.parent.parent.toggleMaximise();
-        else D.commands.ZM(w.me);
+        else {
+          // ZM focuses the session after this delay, and would take the focus from a pane that
+          // opens sooner.
+          window.zmFocused = false;
+          D.commands.ZM(w.me);
+          setTimeout(() => { window.zmFocused = true; }, 100);
+        }
       });
       if (!found) throw new Error(`pane ${action.id} has no window`);
       await c.switchToWindow(found.handle);
       try {
-        await wait(c, () => !!D.ide.gl._maximisedItem, `pane ${action.id} did not maximise`);
+        await wait(c, () => !!D.ide.gl._maximisedItem && window.zmFocused !== false, `pane ${action.id} did not maximise`);
       } finally { await c.switchToWindow(state.main); }
       break;
     }
