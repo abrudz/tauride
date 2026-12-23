@@ -531,6 +531,10 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     wse: { refresh() {} },
     focusMRUWin: () => log.push(['focusMRUWin']),
     getMRUWin() {},
+    // Stands in for the layout of the panels, which test/panel-widths.js covers.
+    fitPanels() {
+      ['wse', 'dbg', 'gst'].forEach((name) => { ide[`${name.toUpperCase()}width`] = ide[`${name}w`]; });
+    },
   };
   const menu = []; // whether the pane was open at each rebuild of the menu
   D.ide = ide;
@@ -543,6 +547,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     gl,
     updMenu: () => menu.push(ide.gettingStartedOpen()),
     toggleStats() {},
+    notePanels() {},
     restoreFocus() {},
     setTimeout: (f, ms) => timers.push([f, ms]),
   });
