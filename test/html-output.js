@@ -1,12 +1,13 @@
-// Where 3500⌶ pages are shown: a window, a pane beside the Session or a box in
+// Where 3500⌶ pages are shown: one or several windows, a pane beside the Session or a box in
 // the Session's log. The interpreter sends the pages; a script in a page posts
 // what it finds to the session page, as neither can read the other.
+const fs = require('node:fs');
 const http = require('node:http');
 const test = require('ava');
 const {
   tfw, keys, moveTo, clickAt, click,
 } = require('./_utils');
-const { target } = require('./_target');
+const { target, tauriOnly } = require('./_target');
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -123,6 +124,133 @@ test('a page opens in a window of its own by default and for a value that names 
   await show(c, 'two');
   await wait(c, () => !!D.ide.w3500, 'No window opened');
   t.is(await count(c, `${FRAME.pane}, ${FRAME.session}`), 0);
+});
+
+// The windows that show pages. The desktop driver cannot look into a window with
+// an outside page, so there each page keeps telling a server that it is shown.
+async function outputWindows(t, c) {
+  const others = () => c.page.context().pages().filter((x) => x !== c.page);
+  if (target === 'zf') {
+    return {
+      html: (text) => `<p>${text}</p>`,
+      texts: async () => (await Promise.all(others().map((x) => x.innerText('body')))).sort(),
+      titles: async () => (await Promise.all(others().map((x) => x.title()))).sort(),
+    };
+  }
+  let seen = [];
+  const server = http.createServer((req, res) => {
+    seen.push(new URL(req.url, 'http://localhost').searchParams.get('text'));
+    res.end();
+  });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  t.teardown(() => { server.closeAllConnections(); server.close(); });
+  return {
+    html: (text) => `<script>setInterval(() => {
+      new Image().src = 'http://127.0.0.1:${server.address().port}/?text=${text}&t=' + Date.now();
+    }, 100)</script>`,
+    texts: async () => { seen = []; await delay(1500); return [...new Set(seen)].sort(); },
+    titles: () => c.execute(async () => {
+      const all = await window.__TAURI__.webviewWindow.getAllWebviewWindows();
+      return (await Promise.all(all.filter((w) => w.label.startsWith('x')).map((w) => w.title()))).sort();
+    }),
+  };
+}
+
+const showsInWindows = async (t, c, windows, expected) => {
+  let texts;
+  await c.waitUntil(async () => {
+    texts = await windows.texts();
+    return JSON.stringify(texts) === JSON.stringify(expected);
+  }, { timeout: 10000 }).catch(() => {});
+  t.deepEqual(texts, expected);
+};
+
+// An APL expression for a page that shows p and the argument of the dfn it is in.
+const numbered = (windows) => quote(windows.html('p#')).replace('#', "',(⍕⍵),'");
+
+test('Single Window shows each page in the same window', async (t) => {
+  const c = t.context.app.client;
+  const windows = await outputWindows(t, c);
+  await show(c, windows.html('first'), 'First');
+  await showsInWindows(t, c, windows, ['first']);
+  await show(c, windows.html('second'), 'Second');
+  await showsInWindows(t, c, windows, ['second']);
+  t.deepEqual(await windows.titles(), ['Second']);
+});
+
+test('Single Window shows the last of the pages that come while it is opening', async (t) => {
+  const c = t.context.app.client;
+  const windows = await outputWindows(t, c);
+  await run(c, `{}{(⍕⍵)(3500⌶)${numbered(windows)}}¨⍳2`);
+  await showsInWindows(t, c, windows, ['p2']);
+  t.deepEqual(await windows.titles(), ['2']);
+});
+
+test('Multiple Windows opens a window for each page, and the earlier ones keep theirs', async (t) => {
+  const c = t.context.app.client;
+  const windows = await outputWindows(t, c);
+  await choose(c, 'windows');
+  await run(c, `{}{(⍕⍵)(3500⌶)${numbered(windows)}}¨⍳3`);
+  await showsInWindows(t, c, windows, ['p1', 'p2', 'p3']);
+  t.deepEqual(await windows.titles(), ['1', '2', '3']);
+  t.is(await count(c, `${FRAME.pane}, ${FRAME.session}`), 0);
+});
+
+test('a page for the single window does not replace one of the several', async (t) => {
+  const c = t.context.app.client;
+  const windows = await outputWindows(t, c);
+  await show(c, windows.html('a'));
+  await showsInWindows(t, c, windows, ['a']);
+  await choose(c, 'windows');
+  await show(c, windows.html('b'));
+  await choose(c, 'window');
+  await show(c, windows.html('c'));
+  await showsInWindows(t, c, windows, ['b', 'c']);
+});
+
+const tauriTest = tauriOnly(test, 'native windows');
+const pageFiles = (dir) => fs.readdirSync(dir).filter((x) => /^ib3500-/.test(x)).length;
+
+tauriTest('the file of one of several windows goes when the window or the session closes', async (t) => {
+  const c = t.context.app.client;
+  const dir = await c.execute(() => D.el.app.getPath('userData'));
+  const files = (n) => c.waitUntil(() => pageFiles(dir) === n, { timeout: 10000 })
+    .catch(() => {}).then(() => t.is(pageFiles(dir), n));
+  await choose(c, 'windows');
+  await run(c, "{}{(⍕⍵)(3500⌶)'page'}¨⍳3");
+  await files(3);
+  await c.execute(async () => {
+    const all = await window.__TAURI__.webviewWindow.getAllWebviewWindows();
+    await all.find((w) => w.label.startsWith('x')).destroy();
+  });
+  await files(2);
+  await c.execute(() => { D.prf.sqp(0); setTimeout(() => window.close(), 100); });
+  await files(0);
+});
+
+const zfTest = target === 'zf' ? test : test.skip;
+zfTest('Multiple Windows keeps the latest 50 windows, not counting those the user closed', async (t) => {
+  const c = t.context.app.client;
+  const windows = await outputWindows(t, c);
+  const from = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => `p${first + i}`).sort();
+  await choose(c, 'windows');
+  await run(c, `{}{(⍕⍵)(3500⌶)${numbered(windows)}}¨⍳52`);
+  await showsInWindows(t, c, windows, from(3, 52));
+  await c.page.context().pages().at(-1).close();
+  await show(c, windows.html('new'));
+  await showsInWindows(t, c, windows, ['new', ...from(3, 51)]);
+});
+
+['window', 'windows'].forEach((place) => {
+  zfTest(`a window that the browser blocks is reported, and the Session goes on (${place})`, async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => { window.open = () => null; });
+    await choose(c, place);
+    await show(c, 'text');
+    await wait(c, () => /pop-up/i.test(document.querySelector('#toast-container')?.textContent), 'Nothing is reported');
+    await run(c, '⎕←1+1');
+    t.true(await c.execute(() => D.ide.wins[0].me.getValue().includes('\n2\n')));
+  });
 });
 
 test('the pane opens right of the Session, half as wide, and leaves the keyboard with the Session', async (t) => {
@@ -369,7 +497,6 @@ test('a page from a notebook cell is shown in the notebook, whatever the choice'
   }
 });
 
-const zfTest = target === 'zf' ? test : test.skip;
 // Dyalog answers no new HTTP connection while a session is open.
 zfTest('browser-only Ride shows a page without a request to the interpreter', async (t) => {
   const c = t.context.app.client;

@@ -2,6 +2,7 @@
 // the preference htmlOutput. The real cmds.js, prf.js, prf_menu.js, km.js and
 // menu.js run against a stand-in DOM (tests-node/support/dom.js).
 const assert = require('node:assert/strict');
+const { webcrypto } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
@@ -14,8 +15,12 @@ const files = [
   'src/cmds.js', 'src/prf_core.js', 'src/menu_dsl.js', 'src/prf.js', 'src/prf_menu.js',
   'src/kbds.js', 'src/prf_shc_core.js', 'src/prf_shc.js', 'src/km.js',
 ];
-const PLACES = { HTW: 'window', HTP: 'pane', HTS: 'session' };
-const LABELS = { window: 'Window', pane: 'Pane', session: 'Session' };
+const PLACES = {
+  HTW: 'window', HTM: 'windows', HTP: 'pane', HTS: 'session',
+};
+const LABELS = {
+  window: 'Single Window', windows: 'Multiple Windows', pane: 'Pane', session: 'Session',
+};
 
 function setup({ saved = {}, tauri = true } = {}) {
   const dom = createJQuery();
@@ -58,14 +63,14 @@ function setup({ saved = {}, tauri = true } = {}) {
   return api;
 }
 
-test('View > HTML Output offers Window, Pane and Session as one radio group, also in a browser', () => {
+test('View > HTML Output offers one or several windows, the pane and the Session as one radio group, also in a browser', () => {
   [true, false].forEach((tauri) => {
     const { D } = setup({ tauri });
     const view = D.parseMenuDSL(D.prf.menu()).find((x) => x[''] === '&View');
     const output = view.items.find((x) => x[''].replace('&', '') === 'HTML Output');
     assert.ok(output, 'the View menu has the submenu');
     assert.deepEqual(plain(output.items.map((x) => [x[''].replace('&', ''), x.cmd])), [
-      ['Window', 'HTW'], ['Pane', 'HTP'], ['Session', 'HTS'],
+      ['Single Window', 'HTW'], ['Multiple Windows', 'HTM'], ['Pane', 'HTP'], ['Session', 'HTS'],
     ]);
     const groups = new Set(output.items.map((x) => x.group));
     assert.equal(groups.size, 1);
@@ -73,11 +78,11 @@ test('View > HTML Output offers Window, Pane and Session as one radio group, als
   });
 });
 
-test('Window is chosen by default', () => {
+test('Single Window is chosen by default', () => {
   const api = setup();
   api.install();
   assert.equal(api.D.prf.htmlOutput(), 'window');
-  assert.deepEqual(api.checked(), ['Window']);
+  assert.deepEqual(api.checked(), ['Single Window']);
 });
 
 test('exactly the chosen place is marked', () => {
@@ -88,16 +93,16 @@ test('exactly the chosen place is marked', () => {
   });
 });
 
-test('a saved value that names no place is marked as Window', () => {
+test('a saved value that names no place is marked as Single Window', () => {
   const api = setup({ saved: { htmlOutput: 'elsewhere' } });
   api.install();
-  assert.deepEqual(api.checked(), ['Window']);
+  assert.deepEqual(api.checked(), ['Single Window']);
 });
 
 test('choosing a place saves it and moves the mark', () => {
   const api = setup();
   api.install();
-  ['Session', 'Pane', 'Window'].forEach((label) => {
+  ['Session', 'Pane', 'Multiple Windows', 'Single Window'].forEach((label) => {
     api.choose(label);
     assert.equal(LABELS[api.D.prf.htmlOutput()], label);
     assert.deepEqual(api.checked(), [label]);
@@ -118,10 +123,62 @@ test('the commands are listed for the Shortcuts preference and have no default k
   const { D } = setup();
   const described = D.cmds.filter(([c]) => c in PLACES);
   assert.deepEqual(plain(described), [
+    ['HTM', 'HTML output: multiple windows', []],
     ['HTP', 'HTML output: pane', []],
     ['HTS', 'HTML output: Session', []],
-    ['HTW', 'HTML output: window', []],
+    ['HTW', 'HTML output: single window', []],
   ]);
+});
+
+test('the desktop app keeps the latest 50 of several windows and their files, not counting closed ones', () => {
+  const kept = new Set();
+  const open = [];
+  const context = vm.createContext({
+    crypto: webcrypto,
+    document: { addEventListener() {} },
+    window: { addEventListener() {} },
+    nodeRequire: (name) => ({
+      path,
+      fs: {
+        existsSync: (f) => kept.has(f),
+        rmSync: (f) => { kept.delete(f); },
+        writeFileSync: (f) => { kept.add(f); },
+      },
+    }[name]),
+    D: {
+      ide: {},
+      el: { app: { getPath: () => 'config' } },
+      wm: {
+        create: (options, url) => {
+          let closed;
+          const w = {
+            url,
+            setTitle() {},
+            onClosed(f) { closed = f; },
+            close() { open.splice(open.indexOf(w), 1); closed(); },
+          };
+          open.push(w);
+          return w;
+        },
+      },
+    },
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, 'src/html_output.js'), 'utf8'), context);
+  const show = (n) => {
+    for (let i = 0; i < n; i += 1) context.D.showHtmlWindow('page', '', true);
+  };
+  const shown = () => open.map((w) => w.url.replace('file://', ''));
+  show(50);
+  const [first, second, third] = shown();
+  show(1);
+  assert.equal(open.length, 50);
+  assert.ok(!shown().includes(first), 'the oldest window closed');
+  assert.deepEqual([...kept], shown());
+  open[0].close();
+  show(1);
+  assert.equal(open.length, 50);
+  assert.ok(!shown().includes(second) && shown().includes(third), 'the closed window made room');
+  assert.deepEqual([...kept], shown());
 });
 
 test('browser-only Ride connects once the frame page has loaded, as Dyalog serves no files after that', async () => {
