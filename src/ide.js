@@ -316,19 +316,69 @@ D.IDE = function IDE(opts = {}) {
   // ide.promptType and ide.wins only once they have caught up.
   ide.quiescent = () => !mq.length && !blk;
   ide.tracer = () => ide.getMRUWin(1);
-  [
-    { comp_name: 'wse', prop_name: 'WSEwidth' },
-    { comp_name: 'dbg', prop_name: 'DBGwidth' },
-    { comp_name: 'gst', prop_name: 'GSTwidth' },
-  ].forEach((obj) => {
-    Object.defineProperty(ide, obj.prop_name, {
+  // The panels at the sides of the Session keep their widths in pixels: the width wanted for 'wse'
+  // is ide.wsew, and so on. GoldenLayout keeps percentages of the row, which stay the same when the
+  // window is resized, so fitPanels sets them again after each change of the layout.
+  const PANELS = ['wse', 'dbg', 'gst'];
+  const LEAST_WIDTH = 100; // of the Session, and of the editors beside it
+  const fitted = {}; // the widths that fitPanels gave, which can be less than those wanted
+  // The row that a panel is at a side of, and the item of that row that holds the panel. A panel
+  // that shares its column with something else, such as the Session, has the width of that column.
+  const panelSlot = (name) => {
+    const { root } = ide.gl; // absent until the page has loaded
+    const comp = root && root.getComponentsByName(name)[0];
+    let item = comp && comp.container.parent.parent;
+    while (item && item.parent && item.parent.type !== 'row') item = item.parent;
+    if (!item || !item.parent) return null;
+    const alone = item.getItemsByType('component').every((x) => PANELS.includes(x.componentName));
+    return alone ? { item, row: item.parent } : null;
+  };
+  const rowWidth = (row) => row.element.width()
+    - (row.contentItems.length - 1) * ide.gl.config.dimensions.borderWidth;
+  const slotWidth = ({ item, row }) => (rowWidth(row) * item.config.width) / 100;
+  // A width other than the one given last was set with a splitter or by moving a pane.
+  const notePanels = () => PANELS.forEach((name) => {
+    const slot = panelSlot(name);
+    if (!slot) return;
+    const w = slotWidth(slot);
+    if (Math.abs(w - fitted[name]) < 1) return;
+    ide[`${name}w`] = w;
+    fitted[name] = w;
+  });
+  ide.fitPanels = () => {
+    const slots = PANELS.map((name) => ({ name, ...panelSlot(name) })).filter((x) => x.item);
+    new Set(slots.map((x) => x.row)).forEach((row) => {
+      const panels = row.contentItems.map((item) => ({
+        item, names: slots.filter((x) => x.item === item).map((x) => x.name),
+      })).filter((x) => x.names.length);
+      const rest = row.contentItems.filter((x) => !panels.some((y) => y.item === x));
+      const wanted = panels.map((x) => Math.max(...x.names.map((n) => ide[`${n}w`])));
+      const sum = (list) => list.reduce((x, y) => x + y, 0);
+      const total = rowWidth(row);
+      if (!rest.length || !(total > 0) || !(sum(wanted) > 0)) return;
+      const room = Math.max(0, total - rest.length * LEAST_WIDTH);
+      const scale = Math.min(1, room / sum(wanted));
+      const share = sum(rest.map((x) => x.config.width));
+      panels.forEach(({ item, names }, i) => {
+        // GoldenLayout rounds down: the excess keeps a whole number of pixels whole.
+        item.config.width = ((wanted[i] * scale + 0.01) / total) * 100;
+        names.forEach((n) => { fitted[n] = wanted[i] * scale; });
+      });
+      const left = 100 - sum(panels.map((x) => x.item.config.width));
+      rest.forEach((x) => { x.config.width *= left / share; });
+      row.callDownwards('setSize');
+    });
+    ide.fitMaximised();
+  };
+  PANELS.forEach((name) => {
+    Object.defineProperty(ide, `${name.toUpperCase()}width`, {
       get() {
-        const comp = this.gl.root.getComponentsByName(obj.comp_name)[0];
+        const comp = this.gl.root.getComponentsByName(name)[0];
         return comp && comp.container && comp.container.width;
       },
       set(w) {
-        const comp = this.gl.root.getComponentsByName(obj.comp_name)[0];
-        comp && comp.container && comp.container.setSize(w);
+        ide[`${name}w`] = w;
+        ide.fitPanels();
       },
     });
   });
@@ -501,7 +551,6 @@ D.IDE = function IDE(opts = {}) {
       });
     });
     c.getElement().append(u.dom);
-    ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
     return u;
   }
   function DBG(c) {
@@ -509,7 +558,6 @@ D.IDE = function IDE(opts = {}) {
     ide.dbg = u;
     u.container = c;
     c.getElement().append(u.dom);
-    ide.WSEwidth = ide.wsew; ide.GSTwidth = ide.gstw;
     return u;
   }
   function GST(c) {
@@ -517,7 +565,6 @@ D.IDE = function IDE(opts = {}) {
     ide.gst = u;
     u.container = c;
     c.getElement().append(u.dom);
-    ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw;
     return u;
   }
   // A maximised item is detached from its parent's layout, but adding or removing a sibling makes
@@ -578,9 +625,7 @@ D.IDE = function IDE(opts = {}) {
       eachWin((w) => { w.stateChanged(); });
       ide.gst && ide.gst.locate();
     }, 50);
-    ide.wsew = ide.WSEwidth;
-    ide.dbgw = ide.DBGwidth;
-    ide.gstw = ide.GSTwidth;
+    notePanels();
   });
   gl.on('itemDropped', (x) => {
     restoreFocus(ide.wins[x.config.componentState && x.config.componentState.id]);
@@ -676,7 +721,9 @@ D.IDE = function IDE(opts = {}) {
     const htmlMenu = !D.el || (window.__RIDE__ && !D.mac);
     ide.dom.style.top = `${(D.prf.lbar() ? I.lb.offsetHeight : 0) + (htmlMenu ? 23 : 0)}px`;
     ide.dom.style.bottom = `${I.sb.offsetHeight}px`;
+    notePanels();
     gl.updateSize(ide.dom.clientWidth, ide.dom.clientHeight);
+    ide.fitPanels();
     ide.updPW();
   });
   I.lb.hidden = !D.prf.lbar();
@@ -753,6 +800,7 @@ D.IDE = function IDE(opts = {}) {
       return;
     }
     // var si=D.ide.wins[0].cm.getScrollInfo() //remember session scroll position
+    notePanels();
     let p = gl.root.contentItems[0];
     if (p.type !== 'row') {
       const row = gl.createContentItem({ type: 'row' }, p);
@@ -767,8 +815,8 @@ D.IDE = function IDE(opts = {}) {
       fixedSize: true,
     }, left ? 0 : p.contentItems.length);
     // // D.ide.wins[0].me.scrollTo(si.left,si.top)
-    D.ide[`${compName.toUpperCase()}width`] = w;
-    D.ide[`${compName}w`] = w;
+    ide[`${compName}w`] = w;
+    ide.fitPanels();
     D.ide.focusMRUWin();
     restoreFocus(ide.getMRUWin());
   };
@@ -957,6 +1005,7 @@ D.IDE = function IDE(opts = {}) {
         w.close();
         w.id = -1;
       } else if (w) {
+        notePanels();
         // Blur while connected so Monaco clears focus before GoldenLayout removes its DOM.
         document.activeElement.blur();
         const model = w.me.getModel();
@@ -967,8 +1016,7 @@ D.IDE = function IDE(opts = {}) {
       }
       delete ide.wins[x.win]; ide.focusMRUWin();
       ide.refreshInlineInspectionState();
-      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
-      ide.fitMaximised();
+      ide.fitPanels();
       w.tc && ide.refreshStats();
     },
     OpenWindow(ee) {
@@ -1039,6 +1087,7 @@ D.IDE = function IDE(opts = {}) {
         }
       });
       // add to golden layout:
+      notePanels();
       const tc = !!ee.debugger;
       const bro = gl.root.getComponentsByName('win').filter((x) => x.id && tc === !!x.tc)[0]; // existing editor
       // A new editor is revealed, which restores a maximised stack other than its own (Ed.focus).
@@ -1076,8 +1125,7 @@ D.IDE = function IDE(opts = {}) {
         componentState: { id: w },
         title: ee.name,
       }, ind);
-      ide.WSEwidth = ide.wsew; ide.DBGwidth = ide.dbgw; ide.GSTwidth = ide.gstw;
-      ide.fitMaximised();
+      ide.fitPanels();
       if (tc) {
         ide.getStats();
         ide.wins[0].scrollCursorIntoView();
