@@ -14,20 +14,12 @@
 #threads>table,#sistack>table{
   width:100%;
 }
-#debug{
-  height:inherit;
+.debug_pane:not([hidden]){
+  height:100%;
+  display:flex;
+  flex-direction:column;
 }
-#debug>div{
-  height:50%;
-  display:block;
-}
-#debug .ctl_listview_header{
-  height:14px;
-  padding:5px;
-}
-#threads{
-  height: calc(100% - 60px)
-}
-#sistack{
-  height: calc(100% - 24px)
+#threads,#sistack{
+  flex:1;
+  min-height:0;
 }
