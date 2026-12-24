@@ -71,7 +71,7 @@ const readIde = (ids) => {
     wins: [],
     activeElementPane: null,
     chrome: {
-      lbar: false, sbar: false, menuBar: false, wse: false, dbg: false,
+      lbar: false, sbar: false, menuBar: false, wse: false, threads: false, sistack: false,
     },
   };
   const ide = window.D && D.ide;
@@ -129,7 +129,7 @@ const readIde = (ids) => {
         }
         if (w.dom && w.dom.contains(active)) out.activeElementPane = id;
       }
-    } else if (name === 'wse' || name === 'dbg') {
+    } else if (['wse', 'threads', 'sistack'].includes(name)) {
       out.gl.push(name);
       out.chrome[name] = true;
       const el = item.container.getElement()[0];
@@ -325,6 +325,14 @@ const run = async (app, model, action, io) => {
   if (action.type !== 'reconnect') await installDialogRecorders(app);
   const next = apply(model, action);
   const newId = `${action.type === 'openTracer' ? 'tr' : 'ed'}${model.step}`;
+  // The model never lets the window get smaller than its panes need, but the app does not
+  // grow it, so the driver does. It does so first: panels keep their share of the width when
+  // the window grows, so one that opened in a window without room for it would stay too wide.
+  if (action.type !== 'resize' && action.type !== 'reconnect'
+    && (next.size.width !== model.size.width || next.size.height !== model.size.height)) {
+    await inMain(app);
+    await c.setWindowRect(null, null, next.size.width, next.size.height);
+  }
   switch (action.type) {
     case 'openEditor': {
       await inMain(app);
@@ -451,13 +459,6 @@ const run = async (app, model, action, io) => {
     }
     default:
       throw new Error(`unknown action ${action.type}`);
-  }
-  // The model never lets the window get smaller than its panes need, but the app does not
-  // grow it, so the driver does.
-  if (action.type !== 'resize' && action.type !== 'reconnect'
-    && (next.size.width !== model.size.width || next.size.height !== model.size.height)) {
-    await inMain(app);
-    await c.setWindowRect(null, null, next.size.width, next.size.height);
   }
   if (next.focus && action.type !== 'restore') {
     // The check reports focus that does not arrive; only wait for it here.

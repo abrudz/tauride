@@ -25,7 +25,7 @@ const win = (over, ide) => ({
     wins: [],
     activeElementPane: null,
     chrome: {
-      lbar: true, sbar: true, menuBar: false, wse: false, dbg: false,
+      lbar: true, sbar: true, menuBar: false, wse: false, threads: false, sistack: false,
     },
     ...ide,
   },
@@ -34,7 +34,7 @@ const win = (over, ide) => ({
 const snapshot = (windows, platform) => ({ platform: platform || 'darwin', windows });
 const baseSession = () => pane('session', 'session', rect(0, 0, 1000, 700));
 const tb = {
-  lbar: true, sbar: true, menuBar: false, wse: false, dbg: false,
+  lbar: true, sbar: true, menuBar: false, wse: false, threads: false, sistack: false,
 };
 const baseModel = (over) => ({
   ...L.initialModel({ floating: false, floatSingle: false }),
@@ -54,7 +54,7 @@ test('rng is deterministic', () => {
 
 test('the preference matrix covers every pair of its factors', () => {
   const rows = L.matrixRows();
-  assert.ok(rows.length <= 14, `${rows.length} rows`);
+  assert.ok(rows.length <= 16, `${rows.length} rows`);
   const names = Object.keys(L.MATRIX_FACTORS);
   for (let i = 0; i < names.length; i++) {
     for (let j = i + 1; j < names.length; j++) {
@@ -94,7 +94,12 @@ test('each matrix row closes the first editor by its route and opens one more', 
 
 test('coveringArray covers every pair', () => {
   const factors = {
-    mode: L.MODES, wse: [0, 1], dbg: [0, 1], lbar: [0, 1], sbar: [0, 1], showEditorToolbar: [0, 1],
+    mode: L.MODES,
+    wse: [0, 1],
+    sistack: [0, 1],
+    lbar: [0, 1],
+    sbar: [0, 1],
+    showEditorToolbar: [0, 1],
   };
   const rows = L.coveringArray(factors);
   assert.ok(rows.length <= 10, `${rows.length} rows`);
@@ -141,12 +146,33 @@ test('walk never resizes below minSize', () => {
 });
 
 test('minSize counts panels and docked editor columns', () => {
-  let m = L.initialModel({ floating: false, wse: true, dbg: true });
+  let m = L.initialModel({ floating: false, wse: true, sistack: true });
   assert.deepEqual(L.minSize(m), { width: 200 + 300 + 220, height: 520 });
   m = L.apply(m, { type: 'openEditor', name: 'e' });
   assert.equal(L.minSize(m).width, 200 + 300 + 440);
   m = L.apply(m, { type: 'openTracer' });
   assert.equal(L.minSize(m).width, 200 + 300 + 440);
+});
+
+test('Threads and SI Stack share the width of one panel', () => {
+  const width = (prefs) => L.minSize(L.initialModel({ floating: false, ...prefs })).width;
+  assert.equal(width({ threads: true }), 300 + 220);
+  assert.equal(width({ sistack: true }), 300 + 220);
+  assert.equal(width({ threads: true, sistack: true }), 300 + 220);
+});
+
+test('a panel that opens restores a maximised main pane, but not one in a floating window', () => {
+  const toggle = (m, name) => L.apply(m, { type: 'togglePref', name });
+  const max = (m, id) => L.apply(m, { type: 'maximise', id });
+  for (const name of ['wse', 'threads', 'sistack']) {
+    const m = max(L.initialModel(), 'session');
+    assert.equal(toggle(m, name).maximised, null, name);
+    assert.equal(toggle(max(toggle(m, name), 'session'), name).maximised, 'session', `${name} closes`);
+  }
+  assert.equal(toggle(max(L.initialModel(), 'session'), 'sbar').maximised, 'session');
+  const floating = L.apply(L.initialModel({ floating: true }), { type: 'openEditor', name: 'e' });
+  const { id } = floating.panes[0];
+  assert.equal(toggle(max(floating, id), 'sistack').maximised, id);
 });
 
 test('floating toggle does not move open panes', () => {
@@ -195,7 +221,7 @@ test('apply does not mutate its input', () => {
 
 test('heavyStep marks layout changes and every fifth step', () => {
   assert.equal(L.heavyStep({ type: 'openEditor' }, 0), true);
-  assert.equal(L.heavyStep({ type: 'togglePref', name: 'dbg' }, 0), true);
+  assert.equal(L.heavyStep({ type: 'togglePref', name: 'sistack' }, 0), true);
   assert.equal(L.heavyStep({ type: 'togglePref', name: 'lbar' }, 0), false);
   assert.equal(L.heavyStep({ type: 'togglePref', name: 'lbar' }, 4), true);
   assert.equal(L.heavyStep({ type: 'focus', id: 'session' }, 3), false);
@@ -222,12 +248,12 @@ test('check ignores inactive tabs but requires them hidden', () => {
   assert.ok(out.some((m) => m.includes('inactive tab visible')));
 });
 
-test('check exempts wse/dbg from 100px minimum', () => {
+test('check exempts the panels from the 100px minimum', () => {
   const session = pane('session', 'session', rect(60, 0, 940, 700));
   const wse = pane('wse', 'wse', rect(0, 0, 60, 700));
   const m = baseModel({ prefs: { ...baseModel().prefs, wse: true } });
   const chrome = {
-    lbar: true, sbar: true, menuBar: false, wse: true, dbg: false,
+    lbar: true, sbar: true, menuBar: false, wse: true, threads: false, sistack: false,
   };
   assert.deepEqual(messages(snapshot([win({}, { panes: [wse, session], gl: ['wse', 'session'], chrome })]), m), []);
   const narrow = pane('a', 'editor', rect(0, 0, 60, 700));
@@ -267,7 +293,7 @@ test('check chrome per platform', () => {
 
 test('check finds status bar and panels that disagree with preferences', () => {
   const chrome = {
-    lbar: true, sbar: false, menuBar: false, wse: true, dbg: false,
+    lbar: true, sbar: false, menuBar: false, wse: true, threads: false, sistack: false,
   };
   const out = messages(snapshot([win({}, { panes: [baseSession()], gl: ['session'], chrome })]));
   assert.ok(out.some((m) => m.includes('status bar')));
@@ -281,7 +307,7 @@ test('check bookkeeping for open panes', () => {
   const ed = pane(id, 'editor', rect(500, 0, 500, 700));
   const session = pane('session', 'session', rect(0, 0, 500, 700));
   const chrome = {
-    lbar: true, sbar: true, menuBar: false, wse: false, dbg: false,
+    lbar: true, sbar: true, menuBar: false, wse: false, threads: false, sistack: false,
   };
   const ok = snapshot([win({}, {
     panes: [session, ed], gl: ['session', id], wins: [id], activeElementPane: id, chrome,
@@ -306,7 +332,7 @@ test('check floating panes need a visible floating window', () => {
   m = L.apply(m, { type: 'openEditor', name: 'e' });
   const { id } = m.panes[0];
   const chrome = {
-    lbar: true, sbar: true, menuBar: false, wse: false, dbg: false,
+    lbar: true, sbar: true, menuBar: false, wse: false, threads: false, sistack: false,
   };
   const main = win({}, {
     panes: [baseSession()], gl: ['session'], wins: [id], chrome,
@@ -330,7 +356,7 @@ test('check focus follows the model', () => {
   m = L.apply(m, { type: 'openEditor', name: 'e' });
   const { id } = m.panes[0];
   const chrome = {
-    lbar: true, sbar: true, menuBar: false, wse: false, dbg: false,
+    lbar: true, sbar: true, menuBar: false, wse: false, threads: false, sistack: false,
   };
   const mk = (active, focused) => snapshot([win({ focused }, {
     panes: [pane('session', 'session', rect(0, 0, 500, 700)), pane(id, 'editor', rect(500, 0, 500, 700))],
@@ -350,7 +376,7 @@ test('check flags editor text that changed without an action', () => {
   m = L.apply(m, { type: 'openEditor', name: 'e' });
   const { id } = m.panes[0];
   const chrome = {
-    lbar: true, sbar: true, menuBar: false, wse: false, dbg: false,
+    lbar: true, sbar: true, menuBar: false, wse: false, threads: false, sistack: false,
   };
   const mk = (text) => snapshot([win({}, {
     panes: [pane('session', 'session', rect(0, 0, 500, 700)),
@@ -392,7 +418,7 @@ test('check allows a tab header, splitter and toolbar between stacked panes, no 
   // Pane rects are content elements; `above` is the stack chrome over the lower pane
   // (tab header 25 px, plus the toolbar when it is on) and a splitter is 7 px.
   const sbarOff = {
-    lbar: true, sbar: false, menuBar: false, wse: false, dbg: false,
+    lbar: true, sbar: false, menuBar: false, wse: false, threads: false, sistack: false,
   };
   const m = baseModel({ prefs: { ...baseModel().prefs, sbar: false } });
   const stacked = (above, gap) => snapshot([win({}, {
@@ -487,7 +513,7 @@ test('check tells a lost OS focus from focus in another window', () => {
   m = L.apply(m, { type: 'openEditor', name: 'e' });
   const { id } = m.panes[0];
   const chrome = {
-    lbar: true, sbar: true, menuBar: false, wse: false, dbg: false,
+    lbar: true, sbar: true, menuBar: false, wse: false, threads: false, sistack: false,
   };
   const mk = (mainFocused, otherFocused) => snapshot([
     win({ focused: mainFocused }, {

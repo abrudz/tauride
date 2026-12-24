@@ -14,7 +14,8 @@ const { tauriOnly } = require('./_target');
 
 const DEFAULT_PREFS = {
   wse: 0,
-  dbg: 0,
+  threads: 0,
+  sistack: 0,
   lbar: 1,
   sbar: 1,
   showEditorToolbar: 1,
