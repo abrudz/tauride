@@ -575,6 +575,7 @@ test('the menu acts on the field that has the focus', async (t) => {
     return [e.selectionStart, e.selectionEnd, e.value.length];
   }), [0, 9, 9]);
   await keys(c, 'typed');
+  await becomes(c, () => document.getElementById('title_inp').value, 'typed');
   await c.execute(() => { D.commands.UND(D.ide.focusedWin.me); });
   await becomes(c, () => document.getElementById('title_inp').value !== 'typed', true);
   await c.execute(() => { D.commands.RDO(D.ide.focusedWin.me); });
