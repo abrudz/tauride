@@ -78,6 +78,13 @@
     else f();
   };
 
+  // A native radio item unchecks itself when it is chosen again, so the menu is
+  // rebuilt then too.
+  const chooseHtmlPlace = (place) => () => {
+    if (D.prf.htmlOutput() !== place) D.prf.htmlOutput(place);
+    else if (D.ide && D.ide.updMenu) D.ide.updMenu();
+  };
+
   $.extend(D.commands, {
     TB() { D.ide.switchWin(-1); },
     BT() { D.ide.switchWin(1); },
@@ -401,6 +408,10 @@
     AGR: inSession('AGR', () => chooseIntegration('observe')),
     AGF: inSession('AGF', () => chooseIntegration('control')),
     AGK: inSession('AGK', () => D.integrationLevel() === 'control' && D.prf.agentConfirm.toggle()),
+    HTW: chooseHtmlPlace('window'),
+    HTM: chooseHtmlPlace('windows'),
+    HTP: chooseHtmlPlace('pane'),
+    HTS: chooseHtmlPlace('session'),
     PAT() { D.send('PauseAllThreads', { pause: 1 }); },
     UAT() { D.send('PauseAllThreads', { pause: 0 }); },
     ZM(me) {

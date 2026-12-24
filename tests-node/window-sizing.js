@@ -325,6 +325,22 @@ test('a position set before a created window loads its page is not overwritten',
   assert.deepEqual(calls, [['position', [392.5, 270]]]);
 });
 
+// Tauri runs its window commands side by side, so a later one can finish first.
+test('a window keeps the title that was set last', async () => {
+  const { win } = load();
+  let title;
+  win.ww.setTitle = async (t) => {
+    if (t === 'first') await drain();
+    title = t;
+  };
+  win.setTitle('first');
+  win.setTitle('second');
+  await drain();
+  await drain();
+  await drain();
+  assert.equal(title, 'second');
+});
+
 test('a Tauride page is asked to close only once it has loaded', async () => {
   const { D, calls, pageLoaded } = load();
   const win = D.wm.create({}, 'about.html');

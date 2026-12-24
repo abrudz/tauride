@@ -37,6 +37,7 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['floatSingle', 1], // create single floating edit window
   ['fold', 1], // code folding
   ['gettingStarted', 0], // open the Getting Started pane when a session starts; 1 in a new profile (below)
+  ['htmlOutput', 'window'], // where 3500⌶ pages are shown: window, windows, pane or session (D.htmlPlace)
   ['ilf', 1], // when re-formating use ODE style (interpreter level formatting)
   ['ime', 0], // switch to dyalog IME when Ride starts (Windows-only)
   ['indent', 4], // -1 disables autoindent
@@ -168,6 +169,11 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n    -'
     + '\n    Current Settings         =RWQ'
     + '\n    Help                     =RWH'
+    + '\n  HTML Output'
+    + '\n    Single Window            =HTW'
+    + '\n    Multiple Windows         =HTM'
+    + '\n    Pane                     =HTP'
+    + '\n    Session                  =HTS'
     + '\n  Clear Visible History    =CVH'
     + '\n  -                             {!browser}'
     + '\n  Show Status Window       =SSW'
@@ -420,6 +426,11 @@ if (D.db.getItem('colourSchemeFollowSystem') == null) {
   D.prf.colourSchemeFollowSystem(isNew ? 1 : 0);
   if (isNew) D.prf.gettingStarted(1);
 }
+// Where 3500⌶ pages are shown. A saved value that names no place means one window.
+D.htmlPlace = () => {
+  const place = D.prf.htmlOutput();
+  return ['windows', 'pane', 'session'].includes(place) ? place : 'window';
+};
 // A profile with the panel that held both lists gets the two panels.
 if (D.prf.dbg()) {
   D.prf.threads(1);

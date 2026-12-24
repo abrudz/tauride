@@ -380,6 +380,7 @@ D.Se.prototype = {
         truncate = n;
       }
     }
+    se.boxes && se.boxes.truncate(truncate);
     if (truncate) {
       const top = me.getScrollTop();
       const lh = me.getOption(monaco.editor.EditorOption.lineHeight);
@@ -401,6 +402,13 @@ D.Se.prototype = {
     se.isReadOnly && me.updateOptions({ readOnly: true });
     model._commandManager.clear();
     se.setDecorations();
+  },
+  // A box goes above the line being typed and below output that has not ended its line.
+  showHTML(html, title) {
+    const { tail } = this.captureDraft();
+    const partial = this.lines.length && !this.lines.at(-1).text.endsWith('\n');
+    this.boxes = this.boxes || new D.HtmlBoxes(this);
+    this.boxes.add(html, title, partial ? tail : tail - 1);
   },
   edit(edits, sel) {
     const se = this;
@@ -615,6 +623,7 @@ D.Se.prototype = {
     const onbottom = (me.getPosition().lineNumber === ll)
       && ((llt + lh + lh - top) > se.dom.clientHeight);
     me.layout({ width: se.dom.clientWidth, height: se.dom.clientHeight });
+    se.boxes && se.boxes.fit();
     const newHeight = me.getContentHeight();
     this.updPW();
     if (se.ide.hadErr >= 0) { // an error's windows are still opening
@@ -924,6 +933,7 @@ D.Se.prototype = {
       }
       if (text) lines = [{ ...tail, text }];
     }
+    se.boxes && se.boxes.clear();
     if (first === 1 && model.getValue() === text && se.lines.length === lines.length
       && se.lines.every((line, index) => line.text === lines[index].text)) return;
 

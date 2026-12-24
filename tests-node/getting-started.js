@@ -551,6 +551,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     updMenu: () => menu.push(ide.gettingStartedOpen()),
     toggleStats() {},
     notePanels() {},
+    endsInDebug: () => false,
     restoreFocus() {},
     setTimeout: (f, ms) => timers.push([f, ms]),
   });
