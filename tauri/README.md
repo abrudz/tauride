@@ -295,6 +295,7 @@ editors and tracers, toggles the floating and panel preferences, maximises and
 restores, resizes, moves focus, reconnects) and checks
 every invariant after each step. Seeds 1, 2, 3, 5, 8 and 13 always run, each as the
 test `walk seed <s>`. `RIDE_LAYOUT_WALK=<n>` adds `n` more seeds, numbered from 100.
+The Session is maximised with `ZM`, as it has no button for that.
 A failure prints the seed, the step and the actions up to that step. To replay it:
 
     npm test -- test/layout-walk.js --match="walk seed 8"
