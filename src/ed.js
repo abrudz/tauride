@@ -508,7 +508,7 @@ D.Ed.prototype = {
     let p = q && q.parent;
     const l = q && q.layoutManager;
     const m = l && l._maximisedItem;
-    if (m && m !== (p && p.parent)) m.toggleMaximise();
+    if (m && m !== (p && p.parent)) D.ide.toggleMaximise(m);
     while (p) {
       p.setActiveContentItem && p.setActiveContentItem(q);
       q = p; p = p.parent;
@@ -524,6 +524,7 @@ D.Ed.prototype = {
   insert(ch) {
     this.isReadOnly || this.me.trigger('editor', 'type', { text: ch });
   },
+  enclose(item) { this.isReadOnly || D.util.enclose(this.me, item); },
   saved(err, explained = false) {
     const ed = this;
     if (err) {

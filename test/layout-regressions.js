@@ -60,7 +60,9 @@ tauriTest('#206 saving a remembered window position leaves editWins.getDefault()
   t.is(await ctx.c.execute(() => JSON.stringify(D.prf.editWins.getDefault())), before);
 });
 
-tauriTest('#204 a docked tracer opening while the session is maximised resizes the session pane', async (t) => {
+// The session has no tab header, so ZM is what maximises it. A stop focuses the session, which
+// restores the layout.
+tauriTest('#204 a docked tracer opening while the session is maximised restores a layout that fills the window', async (t) => {
   const ctx = await start(t, { wse: 1, threads: 1, sistack: 1 });
   for (const action of [
     { type: 'openTracer' }, { type: 'close', via: 'CAW' }, { type: 'maximise', id: 'session' },
@@ -69,25 +71,44 @@ tauriTest('#204 a docked tracer opening while the session is maximised resizes t
     },
   ]) await act(ctx, action);
   t.deepEqual(await maximised(ctx.c), { item: true, marked: 1 }, 'session is maximised before the stop');
-  const before = await sessionFills(ctx.app);
-  t.true(Math.abs(before.session.width - before.width) <= 5, 'session fills the viewport before the stop');
+  const { session, width } = await sessionFills(ctx.app);
+  t.true(Math.abs(session.width - width) <= 5, 'session fills the viewport before the stop');
   await act(ctx, { type: 'openTracer' });
   t.true(ctx.model.panes.some((p) => p.kind === 'tracer' && !p.floating), 'a docked tracer is open');
-  t.deepEqual(await maximised(ctx.c), { item: true, marked: 1 }, 'still maximised');
-  const { session, width } = await sessionFills(ctx.app);
-  t.true(Math.abs(session.width - width) <= 5, `session is ${session.width} wide in a ${width} px viewport`);
+  t.deepEqual(check(await settle(ctx.app), ctx.model), [], 'the layout passes the checks');
+  t.deepEqual(await maximised(ctx.c), { item: false, marked: 0 }, 'nothing is maximised');
 });
 
-tauriTest('#205 closing the docked tracer while the session is maximised leaves the session at its old size', async (t) => {
-  const ctx = await start(t, { wse: 1 });
+tauriTest('#205 closing the docked tracer while the session is maximised gives the session the whole window', async (t) => {
+  const ctx = await start(t);
   await act(ctx, { type: 'openTracer' });
   await act(ctx, { type: 'maximise', id: 'session' });
   t.deepEqual(await maximised(ctx.c), { item: true, marked: 1 }, 'session is maximised before the close');
   await act(ctx, { type: 'close', via: 'CAW' });
   t.is(ctx.model.panes.length, 0, 'the tracer is closed');
-  t.deepEqual(await maximised(ctx.c), { item: true, marked: 1 }, 'still maximised');
+  t.deepEqual(check(await settle(ctx.app), ctx.model), [], 'the layout passes the checks');
   const { session, width } = await sessionFills(ctx.app);
   t.true(Math.abs(session.width - width) <= 5, `session is ${session.width} wide in a ${width} px viewport`);
+});
+
+tauriTest('a docked tracer opening while the session is maximised alone puts both in the window', async (t) => {
+  const ctx = await start(t);
+  await act(ctx, { type: 'maximise', id: 'session' });
+  await act(ctx, { type: 'openTracer' });
+  t.deepEqual(check(await settle(ctx.app), ctx.model), [], 'the layout passes the checks');
+  t.deepEqual(await maximised(ctx.c), { item: false, marked: 0 }, 'nothing is maximised');
+});
+
+tauriTest('closing one tab of a maximised stack leaves the others maximised', async (t) => {
+  const ctx = await start(t);
+  for (const name of ['Tab1', 'Tab2', 'Tab3']) await act(ctx, { type: 'openEditor', name });
+  const [, second] = ctx.model.panes.map((p) => p.id);
+  await act(ctx, { type: 'maximise', id: second });
+  await act(ctx, { type: 'close', id: second, via: 'button' });
+  t.deepEqual(await maximised(ctx.c), { item: true, marked: 1 }, 'the stack is maximised');
+  t.deepEqual(check(await settle(ctx.app), ctx.model), [], 'the layout passes the checks');
+  await act(ctx, { type: 'restore' });
+  t.deepEqual(check(await settle(ctx.app), ctx.model), [], 'the restored layout passes the checks');
 });
 
 // The editor joins the row that holds the session and the fixed panels, so the session and the

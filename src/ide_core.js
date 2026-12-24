@@ -90,6 +90,7 @@
       }
       D.InitHelp(x.version);
       ide.gst && ide.gst.identify();
+      ide.setVersion(x.version);
       ide.updTitle();
       ide.connected = 1;
       ide.updateInputState();

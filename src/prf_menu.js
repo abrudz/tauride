@@ -25,6 +25,7 @@
       TVO: { checkBoxPref: D.prf.fold },
       TVB: { checkBoxPref: D.prf.breakPts },
       LBR: { checkBoxPref: D.prf.lbar },
+      RBN: { checkBoxPref: D.prf.ribbon },
       TTB: { checkBoxPref: D.prf.showEditorToolbar },
       SBR: { checkBoxPref: D.prf.sbar },
       SSW: { checkBoxPref: D.prf.statusWindow },

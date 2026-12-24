@@ -87,6 +87,7 @@ function setup({ silex = null, version, prefs = {} } = {}) {
         exec: (...args) => executed.push(args),
       },
     },
+    setVersion() {},
     updTitle() {},
     updateInputState() {},
     updPW() {},
@@ -532,6 +533,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     focusMRUWin: () => log.push(['focusMRUWin']),
     refreshStats() {},
     getMRUWin() {},
+    toggleMaximise: (item) => item.toggleMaximise(),
   };
   const menu = []; // whether the pane was open at each rebuild of the menu
   D.ide = ide;
