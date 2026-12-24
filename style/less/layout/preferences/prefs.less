@@ -1,3 +1,16 @@
+// The tab bar and the buttons take their own height; the selected tab gets the rest.
+#prf_dlg {
+	flex-direction: column;
+	&:not([hidden]) {
+		display: flex;
+	}
+	.dlg_title, #prf_nav, .dlg_btns {
+		flex: none;
+	}
+	.dlg_btns {
+		position: static;
+	}
+}
 #prf_dlg>hr{
 	margin-top:0;
 	margin-bottom: 15px;
@@ -15,7 +28,15 @@
 	}
 }
 #prf_content {
-	padding:5px 10px 0;	
+	flex: 1;
+	min-height: 0;
+	&>div {
+		box-sizing: border-box;
+		height: 100%;
+		overflow: auto;
+		padding: 8px 10px;
+		text-align: left;
+	}
 	button{
 		padding:8px;
 	}
@@ -43,7 +64,11 @@
       display: none;
     }
   }
+  #prf_dlg:not([hidden]) {
+    display: block;
+  }
+  #prf_content>div {
+    height: auto;
+    overflow: visible;
+  }
 }
-
-@PRF_CONTENT_TOP: 54px;
-@PRF_CONTENT_BTM: 70px;

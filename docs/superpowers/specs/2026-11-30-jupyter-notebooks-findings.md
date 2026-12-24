@@ -55,8 +55,9 @@ Browser-only Ride is not an open gap: it was checked live (question 7).
 Two minor defects found, to fix alongside: `<b>` in cell HTML output renders
 without bold, and the code cell of a read-only non-APL notebook is coloured as APL.
 
-Separately, the Sudoku hang followed by an interpreter termination (see Hazards)
-should be reproduced and, if it recurs, raised with Dyalog.
+Separately, the cause of the Sudoku hang is known, but the interpreter
+termination that followed it is not explained (see Hazards). That some builds
+ignore interrupts should be raised with Dyalog.
 
 ## Answers to the questions in #172
 
@@ -274,8 +275,13 @@ the oldest verified and the oldest on hand. Older versions were not tested.
   From a cleared workspace the notebook ran in 22 s without error. The cause of
   the hang is a `⎕IO←0` left by an earlier notebook, such as `PlottingwithSharpPlot`:
   the lines that fill in the puzzle then fail with INDEX ERROR, and the solver
-  searches an almost empty grid (#338). Weak and strong interrupts have no effect
-  on that search. Why the interpreter terminated is not established.
+  searches an almost empty grid (#338). The search itself can be interrupted: on
+  macOS 21.0.54424 a weak interrupt stops a search of an empty 9×9 grid with the
+  same solver within 0.1 s. Some macOS builds (20.0.52760 and 21.0.53247) ignore
+  weak and strong interrupts whatever is running, even an endless `:While`, and
+  21.0.54424 does so when it is started with SIGINT and SIGQUIT ignored. Whether
+  either explains the interrupt that got no response here, and why the
+  interpreter terminated, is not established.
 - **Interrupt.** In a loop (a tradfn with an endless `:While`), Interrupt gave
   HadError 1002, a tracer opened, the notebook sent one `→`, the tracer closed,
   `⎕SI` was 0 and the run stopped with a later cell not run. Interrupt during
