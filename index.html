@@ -604,6 +604,7 @@
     <a href=#col>Style</a>
     <a href=#title>Title</a>
     <a href=#pmenu>Menu</a>
+    <a href=#pribbon>Ribbon</a>
     <a href=#wins>Trace/Edit</a>
   </div>
   <div id=prf_content>
@@ -856,6 +857,16 @@
       </div>
       <div id=pmenu_ta_wr><textarea id=pmenu_ta wrap=off></textarea></div>
     </div>
+
+    <!--Ribbon-->
+    <div id=pribbon hidden>
+      <div><button id=pribbon_rst><u>R</u>eset</button>
+        <label>Ribbon configuration:</label>
+        <label id=pribbon_rows_lb for=pribbon_rows>Number of rows:</label>
+        <input id=pribbon_rows type=number min=0 step=1>
+      </div>
+      <div id=pribbon_ta_wr><textarea id=pribbon_ta wrap=off spellcheck=false></textarea></div>
+    </div>
    
     <!--Trace/Edit-->
     <div id=wins hidden>
@@ -998,6 +1009,7 @@
 <script src=src/prf_col.js    ></script>
 <script src=src/prf_title.js  ></script>
 <script src=src/prf_menu.js   ></script>
+<script src=src/prf_ribbon.js ></script>
 <script src=src/prf_wins.js   ></script>
 <script src=src/ed.js         ></script>
 <script src=src/se.js         ></script>

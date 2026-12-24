@@ -87,6 +87,8 @@ The ribbon shows as much as fits in the width of the window. In a narrower windo
 
 Items that the connected interpreter does not support are not shown.
 
+The groups, their items and the number of rows can be changed in the [Ribbon tab](customising_your_session.md/#ribbon-tab) of the Preferences dialog box.
+
 ## Keyboard Mappings for APL Glyphs
 
 A set of keyboard key mappings for APL glyphs is installed with Ride. When Ride is the active application, these key mappings are automatically enabled. Ride attempts to identify a user's locale and use the appropriate key mappings; if the locale cannot be identified or the locale-specific key mappings have not been configured, then the default configuration is used (key mappings for a US keyboard).

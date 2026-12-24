@@ -1,4 +1,8 @@
-// The ribbon (src/ribbon.js). Sizes are in em, so it follows the zoom level.
+// The ribbon (src/ribbon.js), which sets --rows. Sizes are in em, so it follows the zoom level.
+@ROW: 1.25em;
+// Only the labels can be narrower than their text.
+@COLUMNS: auto max-content auto;
+@ROWS: ~"var(--rows) * @{ROW}";
 #rbn {
 	position: relative;
 	display: flex;
@@ -28,21 +32,30 @@
 	padding: 2px 3px 0;
 	border-right: 1px solid;
 }
+// As high as all the rows, also when no group has that many items.
 .rbn_columns {
 	display: flex;
 	justify-content: center;
+	min-height: ~"calc(@{ROWS})";
 }
 // The labels and glyphs of a column line up through the subgrid. Without it each item has a
 // grid of its own.
 .rbn_column, #rbn_fold_items {
 	display: grid;
-	grid-template-columns: repeat(3, auto);
-	grid-auto-rows: 1.25em;
+	grid-template-columns: @COLUMNS;
+	grid-auto-rows: @ROW;
+}
+// A label that is too long for the window wraps.
+#rbn_fold_items {
+	grid-auto-rows: minmax(@ROW, auto);
+	.rbn_label {
+		white-space: normal;
+	}
 }
 .rbn_item {
 	display: grid;
 	grid-column: 1 / -1;
-	grid-template-columns: repeat(3, auto);
+	grid-template-columns: @COLUMNS;
 	grid-template-columns: subgrid;
 	align-items: center;
 	margin: 0;
@@ -72,6 +85,7 @@
 	font-family: @APL_FONT;
 	font-size: 1.2em;
 	text-align: center;
+	white-space: pre;
 }
 // The name of a group and the arrow of its fold-out. For a compact group this is all of it.
 .rbn_more {
@@ -87,18 +101,22 @@
 	transition: none;
 	cursor: default;
 }
-// As high as the four rows it replaces, so the ribbon keeps its height.
+// As high as the rows it replaces, so the ribbon keeps its height.
 .rbn_tile {
 	display: none;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
-	height: 5em;
+	height: ~"calc(@{ROWS})";
 }
+// As large as there is room for above the short name, or without it if that is in the bar.
 .rbn_icon {
 	font-family: @APL_FONT;
-	font-size: 2.8em;
+	font-size: ~"min(2.8em, calc((@{ROWS}) / 1.1))";
+	&:not(:last-child) {
+		font-size: ~"min(2.8em, calc((@{ROWS} - 1.05em) / 1.1))";
+	}
 	line-height: 1.1;
 	// The halves of a pair have empty space on both sides.
 	&.rbn_pair {
@@ -110,6 +128,13 @@
 .rbn_short {
 	font-size: 0.75em;
 	line-height: 1.4;
+	.rbn_bar & {
+		font-size: inherit;
+		line-height: inherit;
+	}
+	.rbn_group:not([data-level=compact]) & {
+		display: none;
+	}
 }
 .rbn_bar {
 	display: block;
@@ -177,11 +202,13 @@
 .rbn_group[data-level=compact] .rbn_tile {
 	display: flex;
 }
-.rbn_group[data-level=compact] .rbn_arrow {
+// In the middle below an icon, or after a short name.
+.rbn_group[data-level=compact] .rbn_arrow:nth-child(2) {
 	margin-left: 0;
 }
 #rbn_fold {
 	position: absolute;
+	max-width: 100%;
 	overflow: auto;
 	box-sizing: border-box;
 	padding: 0 4px 4px;

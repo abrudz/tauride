@@ -451,17 +451,17 @@ D.IDE = function IDE(opts = {}) {
     clearTimeout(tthide);
     tthide = setTimeout(hideTT, 200);
   };
-  const itemTip = (item, place) => {
-    const c = item.text;
+  const tipOf = (text) => D.ribbonCore.tip({ text }, D.lb.tips, ide.version);
+  // Requests the tooltip tip, as tipOf gives it, for the text c.
+  const itemTip = (c, tip, place) => {
     const k = D.getBQKeyFor(c);
     const s = k && c.charCodeAt(0) > 127 ? `Keyboard: ${D.prf.prefixKey()}${k}\n\n` : '';
-    const [desc, text] = D.ribbonCore.tip(item, D.lb.tips, ide.version);
-    reqTip(desc, s + text, place);
+    reqTip(tip[0], s + tip[1], place);
   };
   I.lb.onmouseover = (x) => {
     if (lbDragged || x.target.nodeName !== 'B') return;
     const c = x.target.textContent;
-    if (/\S/.test(c)) itemTip({ text: c }, below(x.target));
+    if (/\S/.test(c)) itemTip(c, tipOf(c) || [c, ''], below(x.target));
   };
   I.lb_prf.onmouseover = (x) => {
     const h = D.prf.keys();
@@ -492,7 +492,7 @@ D.IDE = function IDE(opts = {}) {
   ide.ribbon = new D.Ribbon({
     type: typeItem,
     // Clear of the items around the one it belongs to: below the ribbon, or outside a fold-out.
-    tip: (item, b, fold) => itemTip(item, (width) => {
+    tip: ({ text }, b, fold) => tipOf(text) && itemTip(text, tipOf(text), (width) => {
       if (fold) {
         const box = I.rbn_fold.getBoundingClientRect();
         return D.ribbonCore.beside(box, width, document.body.offsetWidth);
@@ -821,6 +821,8 @@ D.IDE = function IDE(opts = {}) {
   const updBar = () => { showBar(); updTopBtm(); updMenu(); };
   D.prf.lbar(updBar);
   D.prf.ribbon(updBar);
+  D.prf.ribbonItems(() => { ide.ribbon.build(); });
+  D.prf.ribbonRows(() => { ide.ribbon.build(); updTopBtm(); });
   D.prf.sbar((x) => {
     toggleStats();
     I.sb.hidden = !x; updTopBtm();

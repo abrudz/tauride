@@ -1,5 +1,6 @@
 // The ribbon: an alternative to the language bar that shows glyphs by meaning, in groups.
-// src/ribbon_core.js holds its content and decides how much of each group to show.
+// The preference ribbonItems describes it. src/ribbon_core.js reads that description and decides
+// how much of each group to show.
 // hooks:
 //   type(text)          types an item into the window or field that has the focus
 //   tip(item, b, fold)  shows the tooltip of the item with button b, in the fold-out or not
@@ -8,9 +9,9 @@
 //   version()           the version of the interpreter, if it is known
 D.Ribbon = function Ribbon(hooks) {
   const core = D.ribbonCore;
-  const ROWS = 4;
   const SCROLL_MS = 150;
   const items = new WeakMap(); // the item of each button
+  let rows; // how many the ribbon has
   let shown = []; // the groups on the ribbon: { group, dom, more, level, width }
   let unfolded = null; // the group whose fold-out is open
   let goal = null; // how far the ribbon will be scrolled once it stops, or null if it is still
@@ -48,9 +49,9 @@ D.Ribbon = function Ribbon(hooks) {
   };
   const columns = (list, className) => {
     const r = [];
-    for (let i = 0; i < list.length; i += ROWS) {
+    for (let i = 0; rows && i < list.length; i += rows) {
       const column = el('div', `rbn_column ${className}`);
-      column.append(...list.slice(i, i + ROWS).map(itemButton));
+      column.append(...list.slice(i, i + rows).map(itemButton));
       r.push(column);
     }
     return r;
@@ -93,11 +94,15 @@ D.Ribbon = function Ribbon(hooks) {
     const f = I.rbn_fold;
     f.hidden = false;
     f.scrollTop = 0;
+    f.scrollLeft = 0;
     const { bottom } = I.rbn.getBoundingClientRect();
     f.style.top = `${bottom}px`;
     f.style.maxHeight = `${window.innerHeight - bottom - 10}px`;
+    // Measured at the left edge, as the labels wrap where there is less room.
+    f.style.left = '0';
+    const width = Math.ceil(f.getBoundingClientRect().width);
     const { left } = g.dom.getBoundingClientRect();
-    f.style.left = `${Math.max(0, Math.min(left, window.innerWidth - f.offsetWidth))}px`;
+    f.style.left = `${Math.max(0, Math.min(left, window.innerWidth - width))}px`;
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('mousedown', onDown, true);
   };
@@ -137,8 +142,15 @@ D.Ribbon = function Ribbon(hooks) {
   this.build = () => {
     this.fold();
     const bundled = D.prf.lbarOrder.getDefault();
-    const groups = core.available(core.tabs[0].groups, bundled, D.lb.order, hooks.version());
-    shown = groups.map((group) => {
+    const { ribbonItems, ribbonRows } = D.prf;
+    rows = core.isRows(ribbonRows()) ? ribbonRows() : ribbonRows.getDefault();
+    I.rbn.style.setProperty('--rows', rows);
+    // eslint-disable-next-line no-console
+    const onError = (e) => { console.error(e); };
+    const all = D.menuDsl
+      .parseOrDefault(core.parse, ribbonItems(), ribbonItems.getDefault(), onError);
+    const groups = core.available(all, bundled, D.lb.order, hooks.version());
+    shown = groups.map((g) => core.arrange(g, rows)).map((group) => {
       const dom = el('div', 'rbn_group');
       dom.dataset.name = group.name;
       dom.setAttribute('role', 'group');
@@ -150,14 +162,17 @@ D.Ribbon = function Ribbon(hooks) {
       );
       const tile = el('span', 'rbn_tile');
       const icon = el('span', 'rbn_icon', group.icon);
-      icon.classList.toggle('rbn_pair', core.isPair(group.icon));
-      tile.append(icon, el('span', 'rbn_short', group.short));
+      icon.classList.toggle('rbn_pair', ["''", '()', '[]', '{}'].includes(group.icon));
       const bar = el('span', 'rbn_bar');
       bar.append(el('span', 'rbn_name', group.name), el('span', 'rbn_arrow'));
+      // A single row has room for the icon only.
+      const short = el('span', 'rbn_short', group.short);
+      if (rows > 1) tile.append(icon, short);
+      else { tile.append(icon); bar.prepend(short); }
       const more = button('rbn_more');
       more.setAttribute('aria-label', `More: ${group.name}`);
       more.setAttribute('aria-expanded', 'false');
-      more.append(tile, bar);
+      more.append(...(rows ? [tile, bar] : [bar]));
       dom.append(row, more);
       return { group, dom, more };
     });
