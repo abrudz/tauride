@@ -6,10 +6,10 @@ tfw.init({ src: 'se', interpreter: true });
 const HEIGHT = 700;
 const WAIT = { timeout: 10000, interval: 50 };
 
-// Widths of the panes in the main layout, by name, and of the space they share.
+// Widths of the panes in the main layout, by name, of the space they share, and of the layout.
 const widths = (c) => c.execute(() => {
   const width = (e) => Math.round(e.getBoundingClientRect().width);
-  const panes = { all: width(D.ide.dom), window: window.innerWidth };
+  const panes = { all: width(D.ide.dom), layout: width(D.ide.gl.root.element[0]) };
   D.ide.gl.root.getItemsByType('component').forEach((x) => {
     const w = x.componentName === 'win' && D.ide.wins[x.config.componentState.id];
     const name = w ? w.name || 'session' : x.componentName;
@@ -19,14 +19,16 @@ const widths = (c) => c.execute(() => {
 });
 const near = (a, b, by = 3) => Math.abs(a - b) <= by;
 
-// The layout follows the window after a delay. It has settled when two readings agree.
+// The layout follows the window after a delay, and only once the resize event has come, which can
+// be after the window has its new width. It has settled when it fills its space and two readings
+// agree. With display scaling, widths can differ by a pixel.
 const settled = async (c) => {
   let last = '';
   let now;
   await c.waitUntil(async () => {
     now = await widths(c);
     const text = JSON.stringify(now);
-    const same = text === last && now.all === now.window;
+    const same = text === last && near(now.layout, now.all, 1);
     last = text;
     return same;
   }, { ...WAIT, interval: 200, timeoutMsg: 'the layout did not settle' });
