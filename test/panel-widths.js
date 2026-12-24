@@ -6,10 +6,10 @@ tfw.init({ src: 'se', interpreter: true });
 const HEIGHT = 700;
 const WAIT = { timeout: 10000, interval: 50 };
 
-// Widths of the panes in the main layout, by name, and of the space they share.
+// Widths of the panes in the main layout, by name, of the space they share, and of the layout.
 const widths = (c) => c.execute(() => {
   const width = (e) => Math.round(e.getBoundingClientRect().width);
-  const panes = { all: width(D.ide.dom), window: window.innerWidth };
+  const panes = { all: width(D.ide.dom), layout: width(D.ide.gl.root.element[0]) };
   D.ide.gl.root.getItemsByType('component').forEach((x) => {
     const w = x.componentName === 'win' && D.ide.wins[x.config.componentState.id];
     const name = w ? w.name || 'session' : x.componentName;
@@ -19,14 +19,16 @@ const widths = (c) => c.execute(() => {
 });
 const near = (a, b, by = 3) => Math.abs(a - b) <= by;
 
-// The layout follows the window after a delay. It has settled when two readings agree.
+// The layout follows the window after a delay, and only once the resize event has come, which can
+// be after the window has its new width. It has settled when it fills its space and two readings
+// agree. With display scaling, widths can differ by a pixel.
 const settled = async (c) => {
   let last = '';
   let now;
   await c.waitUntil(async () => {
     now = await widths(c);
     const text = JSON.stringify(now);
-    const same = text === last && now.all === now.window;
+    const same = text === last && near(now.layout, now.all, 1);
     last = text;
     return same;
   }, { ...WAIT, interval: 200, timeoutMsg: 'the layout did not settle' });
@@ -43,6 +45,14 @@ const show = async (c, ...names) => {
   await c.waitUntil(() => c.execute(
     (ns) => ns.every((n) => D.ide.gl.root.getComponentsByName(n).length),
     names,
+  ), WAIT);
+  return settled(c);
+};
+const hide = async (c, name) => {
+  await c.execute((n) => { D.prf[n](0); }, name);
+  await c.waitUntil(() => c.execute(
+    (n) => !D.ide.gl.root.getComponentsByName(n).length,
+    name,
   ), WAIT);
   return settled(c);
 };
@@ -96,6 +106,16 @@ test('Getting Started keeps its width when the window is widened', async (t) => 
   keeps(t, await resize(c, 1500), { gst }, 'in the wider window');
 });
 
+test('the HTML pane keeps its width when the window is widened and narrowed', async (t) => {
+  const c = t.context.app.client;
+  await c.execute(() => { D.prf.htmlOutput('pane'); D.ide.exec(["      {}3500⌶'<b>x</b>'"], 0); });
+  await c.waitUntil(() => c.execute(() => D.ide.gl.root.getComponentsByName('htm').length > 0), WAIT);
+  const { htm, all } = await settled(c);
+  t.true(near(htm, all / 2, 30), `it opens ${htm} px wide in a layout of ${all}`);
+  keeps(t, await resize(c, 1500), { htm }, 'in the wider window');
+  keeps(t, await resize(c, 800), { htm }, 'in the narrower window');
+});
+
 test('a width set with the splitter is kept when the window is resized', async (t) => {
   const c = t.context.app.client;
   await show(c, 'wse', 'sistack');
@@ -106,6 +126,23 @@ test('a width set with the splitter is kept when the window is resized', async (
   await edit(c, 'Aaa');
   keeps(t, await widths(c), { wse: 200, sistack }, 'when an editor opens');
 });
+
+for (const [first, second] of [['sistack', 'threads'], ['threads', 'sistack']]) {
+  test(`the column of two panes keeps its width when ${second} opens and either one closes`, async (t) => {
+    const c = t.context.app.client;
+    await show(c, 'wse', first);
+    const width = (await split(c, first, 'left', -100))[first];
+    t.true(near(width, 400, 10), `${first} is ${width} px wide`);
+    const both = { wse: 200, [first]: width, [second]: width };
+    keeps(t, await show(c, second), both, `when ${second} opens`);
+    keeps(t, await resize(c, 1500), both, 'in the wider window');
+    keeps(t, await hide(c, second), { wse: 200, [first]: width }, `when ${second} closes`);
+    keeps(t, await resize(c, 1200), { wse: 200, [first]: width }, 'in the narrower window');
+    keeps(t, await show(c, second), both, `when ${second} opens again`);
+    keeps(t, await hide(c, first), { wse: 200, [second]: width }, `when ${first} closes`);
+    keeps(t, await resize(c, 1000), { wse: 200, [second]: width }, 'with one pane left');
+  });
+}
 
 test('panels that do not fit leave room for the session, and get their widths back', async (t) => {
   const c = t.context.app.client;

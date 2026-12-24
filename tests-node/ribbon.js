@@ -37,12 +37,12 @@ const CONTENT = {
     Binom · ! · Fact
     Deal · ? · Roll
     --
-    Root · *∘÷⍨ ·
     Decode · ⊥ ·
     Encode · ⊤ ·
-    Mat mult · +.× ·
+    · ⍉ · Transp
     Mat div · ⌹ · Mat inv
-    · ⍉ · Transp`,
+    Mat mult · +.× ·
+    Root · *∘÷⍨ ·`,
   Logic: `
     · ~ · NOT
     AND · ∧ ·
@@ -72,15 +72,15 @@ const CONTENT = {
     Take · ↑ · Mix
     Drop · ↓ · Split
     --
+    · ≢ · Tally
     Cat first · ⍪ · Table
+    · ∊ · Enlist
     Rotate · ⌽ · Reverse
     Rot first · ⊖ · Rev first
     Re-axis · ⍉ · Transp
-    Part encl · ⊂ · Enclose
-    Partition · ⊆ · Nest
     · ≡ · Depth
-    · ≢ · Tally
-    · ∊ · Enlist`,
+    Part encl · ⊂ · Enclose
+    Partition · ⊆ · Nest`,
   Selection: `
     Index · ⌷ ·
     Pick · ⊃ · First
@@ -90,7 +90,8 @@ const CONTENT = {
     Expand · \\ ·
     Exp first · ⍀ ·
     Left · ⊣ · Same
-    Right · ⊢ · Same`,
+    Right · ⊢ · Same
+    Index · [;] ·`,
   Sets: `
     Without · ~ ·
     Intersect · ∩ ·
@@ -129,40 +130,44 @@ const CONTENT = {
     · ⍣ · Power
     · . · Inner prod
     --
-    · ∘. · Outer prod
     · ⌸ · Key
-    · ⌺ · Stencil`,
+    · ⌺ · Stencil
+    · ∘. · Outer prod
+    · [] · Axis`,
   Execution: `
     · ⋄ · Statement sep
     · ⍝ · Comment
     · ⎕ · Eval input/stdout
     · ⍞ · stdin/stderr
     --
+    · ⍎ · Execute
+    · → · Branch
+    · : · Label
     · # · Root
     · ## · Parent
-    · → · Branch
-    · ⍎ · Execute`,
+    · () · Precede`,
   Values: `
     · ← · Assign
     · ¯ · Negative
     · ⍬ · Empty num vec
     · ⍕ · Format
     --
-    · ⌷ · Materialise`,
+    · ⌷ · Materialise
+    · '' · Char vec
+    · [⋄] · High-rank
+    · (⋄) · Vector
+    · (:) · Namespace`,
   'Dfns & Dops': `
     · {} · Dfn/dop
     · ⍺ · Left arg
     · ⍵ · Right arg
-    · ∇ · Recur fn
+    · : · Guard
     --
+    · ∇ · Recur fn
     · ⍺⍺ · Left op
     · ⍵⍵ · Right op
+    · :: · Err guard
     · ∇∇ · Recur op`,
-  Enclosures: `
-    · '' · Character vec
-    · () · Preced/vec/ns
-    · [] · Index/axis/array
-    · {} · Dfn/dop/shy/opt`,
 };
 
 // What stands for a group that has no room for its labels: an icon and a short name.
@@ -180,8 +185,7 @@ const TILES = `
   Iteration · ⍣ · Iter
   Execution · ⋄ · Exec
   Values · ← · Vals
-  Dfns & Dops · {} · Dfns
-  Enclosures · () · Encl`;
+  Dfns & Dops · {} · Dfns`;
 
 const glyphs = () => core().tabs[0].groups;
 const group = (name) => glyphs().find((g) => g.name === name);
@@ -232,12 +236,38 @@ test('every item has a tooltip, its own or that of its language bar glyph', () =
   });
 });
 
+test('brackets, parentheses and colons each have one tooltip for all their uses', () => {
+  const tip = (text) => core().tip({ text }, tips);
+  ['[;]', '[⋄]'].forEach((text) => assert.deepEqual(tip(text), tip('[]')));
+  ['(⋄)', '(:)'].forEach((text) => assert.deepEqual(tip(text), tip('()')));
+  ['Label', 'Guard'].forEach((use) => assert.ok(tip(':')[1].includes(use), use));
+});
+
+test('the tooltips of brackets and parentheses explain array notation from Dyalog 20.0', () => {
+  ['20.0.52753', '21.0.55109', undefined].forEach((version) => {
+    const [brackets, parentheses] = ['[]', '()'].map((text) => core().tip({ text }, tips, version));
+    assert.equal(brackets[0], 'Brackets ([;] [⋄] [])');
+    assert.match(brackets[1], /^Indexing:.*^Axis:.*^Matrix or other high-rank array:/ms);
+    assert.equal(parentheses[0], 'Parentheses ((⋄) (:) ())');
+    assert.match(parentheses[1], /^Precedence:.*^Vector:.*^Namespace:/ms);
+  });
+});
+
+test('the tooltips of brackets and parentheses leave out array notation before Dyalog 20.0', () => {
+  const [brackets, parentheses] = ['[]', '()'].map((text) => core().tip({ text }, tips, '19.0.50027'));
+  assert.equal(brackets[0], 'Brackets ([;] [])');
+  assert.match(brackets[1], /^Indexing:.*^Axis:/ms);
+  assert.equal(parentheses[0], 'Parentheses (())');
+  assert.match(parentheses[1], /^Precedence:/);
+  assert.doesNotMatch(brackets[1] + parentheses[1], /⋄|array|Vector|Namespace/);
+});
+
 test('a language bar glyph has the interpreter\'s own tooltip', () => {
   const live = { '⍴': ['Rho (⍴)', 'from the interpreter'] };
   assert.deepEqual(core().tip(group('Structure').primary[0], live), ['Rho (⍴)', 'from the interpreter']);
 });
 
-// available(groups, bundledOrder, interpreterOrder)
+// available(groups, bundledOrder, interpreterOrder, interpreterVersion)
 
 test('every item is available when the interpreter knows every glyph', () => {
   assert.deepEqual(core().available(glyphs(), order, order), glyphs());
@@ -254,12 +284,26 @@ test('items with a glyph that the interpreter lacks are left out', () => {
 
 test('text that no language bar lists is always available', () => {
   const none = core().available(glyphs(), order, '');
-  assert.deepEqual(none.flatMap(itemsOf).map((x) => x.text), ['#', '##', '{}', "''", '()', '[]', '{}']);
+  assert.deepEqual(none.flatMap(itemsOf).map((x) => x.text), [
+    '[;]', '[]', ':', '#', '##', '()', "''", '(:)', '{}', ':', '::',
+  ]);
+});
+
+test('array notation is available from Dyalog 20.0, and while the version is unknown', () => {
+  ['20.0.52753', '21.0.55109', undefined].forEach((version) => {
+    assert.deepEqual(core().available(glyphs(), order, order, version), glyphs());
+  });
+});
+
+test('array notation is left out before Dyalog 20.0', () => {
+  const before20 = core().available(glyphs(), order, order, '19.0.50027');
+  const gone = glyphs().flatMap(itemsOf).filter((x) => !before20.flatMap(itemsOf).includes(x));
+  assert.deepEqual(texts(gone), ['[⋄]', '(⋄)', '(:)']);
 });
 
 test('a group without available items is left out', () => {
   const names = core().available(glyphs(), order, '').map((g) => g.name);
-  assert.deepEqual(names, ['Execution', 'Dfns & Dops', 'Enclosures']);
+  assert.deepEqual(names, ['Selection', 'Iteration', 'Execution', 'Values', 'Dfns & Dops']);
 });
 
 test('finding the available items leaves the ribbon\'s content alone', () => {
@@ -378,20 +422,47 @@ test('a tooltip goes below the fold-out when neither side has room', () => {
   assert.deepEqual(core().beside(box, 201, 600), { left: 200, top: 300 });
 });
 
-// typed(text, selection): what a click types over the selection, and how far the caret then
-// moves back
+// typed(text, selection): what a click types over the selection, and the offsets in it between
+// which the text is selected afterwards. Here ‹› stand around what is selected, or | at the caret.
 
-test('an item other than a pair replaces the selection', () => {
-  assert.deepEqual(core().typed('⍴', ''), { text: '⍴', back: 0 });
-  assert.deepEqual(core().typed('⍴', 'abc'), { text: '⍴', back: 0 });
-  assert.deepEqual(core().typed('⍺⍺', 'abc'), { text: '⍺⍺', back: 0 });
-  assert.deepEqual(core().typed('##', 'abc'), { text: '##', back: 0 });
+const typing = (item, selection) => {
+  const { text, from, to } = core().typed(item, selection);
+  const selected = from === to ? '|' : `‹${text.slice(from, to)}›`;
+  return text.slice(0, from) + selected + text.slice(to);
+};
+
+test('an item that is not an enclosure replaces the selection', () => {
+  ['⍴', '⍺⍺', '##', ':', '::', '∘.'].forEach((item) => {
+    assert.equal(typing(item, ''), `${item}|`);
+    assert.equal(typing(item, 'abc'), `${item}|`);
+  });
 });
 
 ["''", '()', '[]', '{}'].forEach((pair) => {
-  test(`${pair} takes the caret inside, and encloses a selection`, () => {
-    assert.deepEqual(core().typed(pair, ''), { text: pair, back: 1 });
-    assert.deepEqual(core().typed(pair, 'a+b'), { text: `${pair[0]}a+b${pair[1]}`, back: 0 });
+  test(`${pair} takes the caret inside`, () => {
+    assert.equal(typing(pair, ''), `${pair[0]}|${pair[1]}`);
+  });
+});
+
+['()', '[]', '{}'].forEach((pair) => {
+  test(`${pair} encloses a selection, and leaves it selected`, () => {
+    assert.equal(typing(pair, "a+'b'"), `${pair[0]}‹a+'b'›${pair[1]}`);
+  });
+});
+
+test("'' encloses a selection, doubles the quotes in it, and leaves it selected", () => {
+  assert.equal(typing("''", 'abc'), "'‹abc›'");
+  assert.equal(typing("''", "can't"), "'‹can''t›'");
+  assert.equal(typing("''", "'a' 'b'"), "'‹''a'' ''b''›'");
+});
+
+['[;]', '[⋄]', '(⋄)', '(:)'].forEach((item) => {
+  const [open, middle, close] = item;
+  test(`${item} has its middle selected`, () => {
+    assert.equal(typing(item, ''), `${open}‹${middle}›${close}`);
+  });
+  test(`${item} takes a selection before its middle, and leaves both selected`, () => {
+    assert.equal(typing(item, "a+'b'"), `${open}‹a+'b'${middle}›${close}`);
   });
 });
 

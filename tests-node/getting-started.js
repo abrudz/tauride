@@ -87,6 +87,7 @@ function setup({ silex = null, version, prefs = {} } = {}) {
         exec: (...args) => executed.push(args),
       },
     },
+    setVersion() {},
     updTitle() {},
     updateInputState() {},
     updPW() {},
@@ -532,11 +533,11 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     focusMRUWin: () => log.push(['focusMRUWin']),
     refreshStats() {},
     getMRUWin() {},
-    toggleMaximise: (item) => item.toggleMaximise(),
     // Stands in for the layout of the panels, which test/panel-widths.js covers.
     fitPanels() {
-      ['wse', 'threads', 'sistack', 'gst', 'htm'].forEach((name) => { ide[`${name.toUpperCase()}width`] = ide[`${name}w`]; });
+      ['wse', 'threads', 'sistack', 'gst'].forEach((name) => { ide[`${name.toUpperCase()}width`] = ide[`${name}w`]; });
     },
+    toggleMaximise: (item) => item.toggleMaximise(),
   };
   const menu = []; // whether the pane was open at each rebuild of the menu
   D.ide = ide;
@@ -550,8 +551,8 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     updMenu: () => menu.push(ide.gettingStartedOpen()),
     toggleStats() {},
     notePanels() {},
-    restoreFocus() {},
     endsInDebug: () => false,
+    restoreFocus() {},
     setTimeout: (f, ms) => timers.push([f, ms]),
   });
   return {

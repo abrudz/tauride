@@ -7,8 +7,29 @@
   // An operator or a piece of syntax has one label, right of the glyph.
   const op = (text, right) => ({ text, left: '', right });
 
+  // An item that needs a version of Dyalog.
+  const since = (version, item) => ({ ...item, since: version });
+
+  // Whether the interpreter, of the version it gives, is at least of another. A version that is
+  // not known yet counts as current.
+  const isFrom = (first, version) => !(parseFloat(version) < first);
+  const ARRAY_NOTATION = 20;
+
+  // One tooltip for all the uses of a pair of brackets, and one for those of parentheses.
+  // arrays: whether the interpreter has array notation.
+  const brackets = (arrays) => [
+    `Brackets (${arrays ? '[;] [⋄] []' : '[;] []'})`,
+    `Indexing:\n\n      10 20 30[2]\n20\n\n      mat[2;]\n\nAxis:\n\n      +/[1] mat${
+      arrays ? '\n\nMatrix or other high-rank array:\n\n      [1 2 ⋄ 3 4]\n1 2\n3 4' : ''}`,
+  ];
+  const parentheses = (arrays) => [
+    `Parentheses (${arrays ? '(⋄) (:) ()' : '()'})`,
+    `Precedence:\n\n      (2+3)×4\n20${
+      arrays ? "\n\nVector:\n\n      ('Hi' ⋄ 42)\n\nNamespace:\n\n      n ← (x:1 ⋄ y:2)\n      n.y\n2" : ''}`,
+  ];
+
   // Tooltips of the items that are not a single glyph of the language bar: a title and a text,
-  // in the form of D.lb.tips.
+  // in the form of D.lb.tips, or a function that gives them.
   const TIPS = {
     '*∘÷⍨': ['Root (*∘÷⍨)', 'Dyadic function:   Root\n\n      2 *∘÷⍨ 16 49\n4 7\n\nThe same as 16 49*÷2'],
     '+.×': ['Matrix multiplication (+.×)', 'Dyadic function:   Matrix Product\n\n      1 2 3 +.× 4 5 6\n32\n\n      mat\n1 2\n3 4\n      mat +.× mat\n 7 10\n15 22\n\nAn inner product: see also the operator f.g'],
@@ -22,8 +43,14 @@
     '⍵⍵': ['Double Omega (⍵⍵)', 'Omega Omega Syntax:     Right operand of a dop\n\n      atop ← {⍺⍺ ⍵⍵ ⍵}\n      -atop÷ 4\n¯0.25'],
     '∇∇': ['Double Del (∇∇)', 'Del Del Syntax:         dop self-reference (recursion)\n\n      pow ← {⍵=0:⍺ ⋄ (⍺⍺ ⍺)(⍺⍺ ∇∇)⍵-1}\n      3 (2∘×pow) 4\n48'],
     "''": ["Quotes ('')", "Character vector, or scalar if there is one character:\n\n      ⍴ 'APL'\n3\n\nA quote inside is doubled:\n\n      'it''s'\nit's"],
-    '()': ['Parentheses (())', "Precedence:\n\n      (2+3)×4\n20\n\nVector (from Dyalog 20.0):\n\n      ('Hi' ⋄ 42)\n\nNamespace (from Dyalog 20.0):\n\n      n ← (x:1 ⋄ y:2)\n      n.y\n2"],
-    '[]': ['Brackets ([])', 'Indexing:\n\n      10 20 30[2]\n20\n\n      mat[2;]\n\nAxis:\n\n      +/[1] mat\n\nMatrix or other high-rank array (from Dyalog 20.0):\n\n      [1 2 ⋄ 3 4]\n1 2\n3 4'],
+    ':': ['Colon (:)', "Label in a tradfn or tradop:\n\n    next: n ← n-1\n    → (n>0)/next\n\nGuard in a dfn or dop:\n\n      sign ← {⍵<0:'negative' ⋄ 'positive'}\n      sign ¯3\nnegative"],
+    '::': ['Double Colon (::)', "Error guard in a dfn or dop:\n\n      recip ← {11::'none' ⋄ ÷⍵}\n      recip 4\n0.25\n      recip 0\nnone\n\nThe error numbers to catch are on the left.\n0 stands for any error."],
+    '[;]': brackets,
+    '[⋄]': brackets,
+    '[]': brackets,
+    '(⋄)': parentheses,
+    '(:)': parentheses,
+    '()': parentheses,
   };
 
   // Groups are in order of priority: a narrow ribbon shows less of the later ones. Primary items
@@ -60,12 +87,12 @@
         fn('Deal', '?', 'Roll'),
       ],
       secondary: [
-        fn('Root', '*∘÷⍨'),
         fn('Decode', '⊥'),
         fn('Encode', '⊤'),
-        fn('Mat mult', '+.×'),
-        fn('Mat div', '⌹', 'Mat inv'),
         fn('', '⍉', 'Transp'),
+        fn('Mat div', '⌹', 'Mat inv'),
+        fn('Mat mult', '+.×'),
+        fn('Root', '*∘÷⍨'),
       ],
     }, {
       name: 'Logic',
@@ -113,15 +140,15 @@
         fn('Drop', '↓', 'Split'),
       ],
       secondary: [
+        fn('', '≢', 'Tally'),
         fn('Cat first', '⍪', 'Table'),
+        fn('', '∊', 'Enlist'),
         fn('Rotate', '⌽', 'Reverse'),
         fn('Rot first', '⊖', 'Rev first'),
         fn('Re-axis', '⍉', 'Transp'),
+        fn('', '≡', 'Depth'),
         fn('Part encl', '⊂', 'Enclose'),
         fn('Partition', '⊆', 'Nest'),
-        fn('', '≡', 'Depth'),
-        fn('', '≢', 'Tally'),
-        fn('', '∊', 'Enlist'),
       ],
     }, {
       name: 'Selection',
@@ -138,6 +165,7 @@
         fn('Exp first', '⍀'),
         fn('Left', '⊣', 'Same'),
         fn('Right', '⊢', 'Same'),
+        fn('Index', '[;]'),
       ],
     }, {
       name: 'Sets',
@@ -206,9 +234,10 @@
         op('.', 'Inner prod'),
       ],
       secondary: [
-        op('∘.', 'Outer prod'),
         op('⌸', 'Key'),
         op('⌺', 'Stencil'),
+        op('∘.', 'Outer prod'),
+        op('[]', 'Axis'),
       ],
     }, {
       name: 'Execution',
@@ -221,10 +250,12 @@
         op('⍞', 'stdin/stderr'),
       ],
       secondary: [
+        fn('', '⍎', 'Execute'),
+        op('→', 'Branch'),
+        op(':', 'Label'),
         op('#', 'Root'),
         op('##', 'Parent'),
-        op('→', 'Branch'),
-        fn('', '⍎', 'Execute'),
+        op('()', 'Precede'),
       ],
     }, {
       name: 'Values',
@@ -238,6 +269,10 @@
       ],
       secondary: [
         fn('', '⌷', 'Materialise'),
+        op("''", 'Char vec'),
+        since(ARRAY_NOTATION, op('[⋄]', 'High-rank')),
+        since(ARRAY_NOTATION, op('(⋄)', 'Vector')),
+        since(ARRAY_NOTATION, op('(:)', 'Namespace')),
       ],
     }, {
       name: 'Dfns & Dops',
@@ -247,37 +282,33 @@
         op('{}', 'Dfn/dop'),
         op('⍺', 'Left arg'),
         op('⍵', 'Right arg'),
-        op('∇', 'Recur fn'),
+        op(':', 'Guard'),
       ],
       secondary: [
+        op('∇', 'Recur fn'),
         op('⍺⍺', 'Left op'),
         op('⍵⍵', 'Right op'),
+        op('::', 'Err guard'),
         op('∇∇', 'Recur op'),
       ],
-    }, {
-      name: 'Enclosures',
-      icon: '()',
-      short: 'Encl',
-      primary: [
-        op("''", 'Character vec'),
-        op('()', 'Preced/vec/ns'),
-        op('[]', 'Index/axis/array'),
-        op('{}', 'Dfn/dop/shy/opt'),
-      ],
-      secondary: [],
     }],
   }];
 
   // The tooltip of an item, as [title, text]. tips: D.lb.tips, which hold the interpreter's own
-  // texts once it has sent them.
-  const tip = (item, tips) => TIPS[item.text] || tips[item.text] || [item.text, ''];
+  // texts once it has sent them; version: the interpreter's, if it is known.
+  const tip = (item, tips, version) => {
+    const own = TIPS[item.text];
+    if (typeof own === 'function') return own(isFrom(ARRAY_NOTATION, version));
+    return own || tips[item.text] || [item.text, ''];
+  };
 
-  // The groups without the items that need a glyph the interpreter lacks, and without the groups
-  // this empties. bundled: the glyphs of Ride's own language bar; supported: those of the
-  // interpreter's. Only a bundled glyph can be missing, as no language bar lists the others.
-  const available = (groups, bundled, supported) => {
-    const has = (item) => [...item.text]
-      .every((c) => supported.includes(c) || !bundled.includes(c));
+  // The groups without the items that need a glyph or a version the interpreter lacks, and
+  // without the groups this empties. bundled: the glyphs of Ride's own language bar; supported:
+  // those of the interpreter's; version: the interpreter's, if it is known. Only a bundled glyph
+  // can be missing, as no language bar lists the others.
+  const available = (groups, bundled, supported, version) => {
+    const has = (item) => isFrom(item.since || 0, version)
+      && [...item.text].every((c) => supported.includes(c) || !bundled.includes(c));
     return groups
       .map((g) => ({ ...g, primary: g.primary.filter(has), secondary: g.secondary.filter(has) }))
       .filter((g) => g.primary.length || g.secondary.length);
@@ -348,17 +379,22 @@
     return level === 'labelled' ? group.secondary : [...group.primary, ...group.secondary];
   };
 
-  const isPair = (text) => ["''", '()', '[]', '{}'].includes(text);
+  const QUOTES = "''";
+  const isPair = (text) => [QUOTES, '()', '[]', '{}'].includes(text);
+  // Whether an item goes around the selected text: a pair, or a pair with a separator inside.
+  const encloses = (text) => isPair(text) || ['[;]', '[⋄]', '(⋄)', '(:)'].includes(text);
 
-  // What typing an item over the selected text gives, and how many characters the caret then
-  // moves back.
-  const typed = (text, selection) => {
-    if (!isPair(text)) return { text, back: 0 };
-    return { text: text[0] + selection + text[1], back: selection ? 0 : 1 };
+  // What typing an item over the selected text gives. from and to are the offsets in it between
+  // which the text is then selected; they are equal for a caret.
+  const typed = (item, selection) => {
+    if (!encloses(item)) return { text: item, from: item.length, to: item.length };
+    const quoted = item === QUOTES ? selection.replaceAll("'", QUOTES) : selection;
+    const inside = quoted + item.slice(1, -1);
+    return { text: item[0] + inside + item.slice(-1), from: 1, to: 1 + inside.length };
   };
 
   const api = {
-    LEVELS, tabs, tip, available, fit, ends, scrolled, beside, foldOut, isPair, typed,
+    LEVELS, tabs, tip, available, fit, ends, scrolled, beside, foldOut, isPair, encloses, typed,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.D.ribbonCore = api;

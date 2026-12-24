@@ -11,6 +11,16 @@ const { target, tauriOnly } = require('./_target');
 
 tfw.init({ src: 'se', interpreter: true });
 
+// On macOS the app gives the keyboard back to the last used window half a second after the
+// session page has started (src/ide.js). A timer as long that is set later fires later.
+test.beforeEach(async (t) => {
+  await t.context.app.client.execute(async () => {
+    if (!D.mac) return;
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    if (D.wm) await D.wm.main().isFocused(); // the app asks this before it moves the focus
+  });
+});
+
 const FRAME = { pane: '.html_pane iframe', session: '.html_box iframe' };
 const PLACES = Object.keys(FRAME);
 const delay = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -57,6 +67,26 @@ async function typed(t, c, text) {
   await c.waitUntil(async () => await line() === text, { timeout: 3000 }).catch(() => {});
   t.is(await line(), text);
 }
+
+// Chrome sends the mouse to a frame only some time after the frame has become live, and to the
+// Session some time after it has become inactive. Moves the pointer about at a point until a
+// move gets where it should.
+const moveUntil = (c, { x, y }, arrived, timeoutMsg) => {
+  let n = 0;
+  return c.waitUntil(async () => {
+    n += 1;
+    await moveTo(c, { x: x + (n % 2), y });
+    return arrived();
+  }, { timeout: 10000, interval: 50, timeoutMsg });
+};
+// Script for a page that tells when the mouse gets to it.
+const TELL_MOUSE = "addEventListener('mousemove', () => parent.postMessage({ probe: 'mouse' }, '*'), { once: true });";
+const mouseInPage = (c, at) => moveUntil(
+  c,
+  at,
+  async () => (await probes(c)).includes('mouse'),
+  'The page does not get the mouse',
+);
 
 const rect = (c, selector) => c.execute((s) => {
   const e = s === 'session' ? D.ide.wins[0].dom : document.querySelector(s);
@@ -299,17 +329,17 @@ test('the pane opens right of the Session, half as wide, and leaves the keyboard
   t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().at(-1).trim()), 'abc');
 });
 
-test('the pane opens left of the SI Stack', async (t) => {
+test('the pane opens left of SI Stack', async (t) => {
   const c = t.context.app.client;
   await c.execute(() => D.prf.sistack(1));
-  await wait(c, () => !!D.ide.sistack && document.body.contains(D.ide.sistack.dom), 'The SI Stack did not open');
+  await wait(c, () => !!D.ide.sistack && document.body.contains(D.ide.sistack.dom), 'SI Stack did not open');
   await choose(c, 'pane');
   await show(c, 'text');
   await wait(c, (s) => !!document.querySelector(s), 'No pane opened', FRAME.pane);
   const session = await rect(c, 'session');
   const pane = await rect(c, FRAME.pane);
-  const debug = await c.execute(() => D.ide.sistack.dom.getBoundingClientRect().left);
-  t.true(session.right <= pane.left && pane.right <= debug, JSON.stringify([session, pane, debug]));
+  const stack = await c.execute(() => D.ide.sistack.dom.getBoundingClientRect().left);
+  t.true(session.right <= pane.left && pane.right <= stack, JSON.stringify([session, pane, stack]));
 });
 
 test('each page replaces the last in the one pane, and its title is shown as text', async (t) => {
@@ -496,7 +526,7 @@ test('pages stay shown when a panel opens beside the Session', async (t) => {
   await boxHeight(c, 40, 80);
   await probed(c, 1);
   await c.execute(() => D.prf.sistack(1));
-  await wait(c, () => !!D.ide.sistack && document.body.contains(D.ide.sistack.dom), 'The SI Stack did not open');
+  await wait(c, () => !!D.ide.sistack && document.body.contains(D.ide.sistack.dom), 'SI Stack did not open');
   await delay(1000);
   await boxHeight(c, 40, 80);
   // Moving the Session within the page reloads the frames in it.
@@ -550,6 +580,7 @@ zfTest('the wheel scrolls the Session over a box, and the page once the box is c
   await run(c, '⍪⍳200');
   await show(c, `${block('5000px')}<script>
     addEventListener('scroll', () => parent.postMessage({ probe: scrollY }, '*'));
+    ${TELL_MOUSE}
   </script>`);
   await boxHeight(c, 200, 5000);
   await delay(300);
@@ -562,7 +593,7 @@ zfTest('the wheel scrolls the Session over a box, and the page once the box is c
     await delay(700);
   };
   const middle = async () => {
-    const r = await rect(c, '.html_box');
+    const r = await rect(c, FRAME.session); // the box around it is as wide as the longest line
     return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
   };
   const start = await top();
@@ -576,13 +607,18 @@ zfTest('the wheel scrolls the Session over a box, and the page once the box is c
 
   const at = await middle();
   await clickAt(c, at.x, at.y);
-  await wheel(100, async () => (await probes(c)).length > 0);
+  await mouseInPage(c, at);
+  await wheel(100, async () => (await probes(c)).at(-1) === 100);
   t.is(await top(), start, 'the Session stays');
   t.deepEqual((await probes(c)).slice(-1), [100], 'the page scrolls');
 
   const session = await rect(c, 'session');
   await moveTo(c, { x: at.x, y: session.bottom - 5 });
-  await moveTo(c, await middle());
+  await wait(c, () => !document.querySelector('.html_box.active'), 'The box is still active');
+  await c.execute(() => {
+    document.addEventListener('mousemove', (e) => { window.overBox = !!e.target.closest('.html_box'); }, true);
+  });
+  await moveUntil(c, await middle(), () => c.execute(() => window.overBox), 'The page still gets the mouse');
   await wheel(-60, above);
   t.true(await top() < start, 'the box is inactive again once the pointer has left it');
 });
@@ -624,14 +660,16 @@ PLACES.forEach((place) => {
     await choose(c, place);
     await show(c, `<body style="margin:0"><input id=i style="display:block;width:200px;height:60px">
       <script>i.oninput = () => parent.postMessage({ probe: i.value }, '*');
+      i.onfocus = () => parent.postMessage({ probe: 'focus' }, '*');
+      ${TELL_MOUSE}
       parent.postMessage({ probe: '' }, '*')</script>`);
     await probed(c, 1);
     await wait(c, (s) => document.querySelector(s).parentElement.clientHeight >= 60, 'The page has no height', FRAME[place]);
     const { left, top } = await rect(c, FRAME[place]);
     await clickAt(c, left + 40, top + 30); // a box takes the first click to become live
-    await delay(200);
+    await mouseInPage(c, { x: left + 40, y: top + 30 });
     await clickAt(c, left + 42, top + 31);
-    await delay(200);
+    await wait(c, () => window.probes.includes('focus'), 'The field did not get the focus');
     const session = await rect(c, 'session');
     await moveTo(c, { x: session.left + 300, y: session.bottom - 20 });
     await keys(c, 'abc');

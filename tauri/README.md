@@ -569,7 +569,7 @@ Windows: `src/wm.js` gives the desktop frontend one window API (create, find,
 show/hide/focus/close, size, title, run a script, print, devtools) backed by
 Tauri's JS window API (`WebviewWindow`, monitors). Windows are addressed by
 label (`main`, `w<id>`) and queries are promises. Label and id mapping, page-URL translation (`ridefile://`) and the placement of a saved window rectangle on the current display are in `src/wm_core.js`, which has no Tauri dependency. Connection-page geometry is
-saved through `D.wm.saveLaunchState`; Preferences F12 targets its own window. Calls on a window wait until Tauri has created it. Content-size requests preserve fullscreen and maximized window
+saved through `D.wm.saveLaunchState`; Preferences F12 targets its own window. Calls on a window wait until Tauri has created it, and its titles are set one after the other, as Tauri can finish window commands in any order. Content-size requests preserve fullscreen and maximized window
 geometry; ordinary windows retain the queued resize and hidden-window handling.
 A small plugin (`ride_plugin` in `lib.rs`) injects the shim into
 every page of the app, however its window was created, reports page loads, and
@@ -686,10 +686,14 @@ such a page is kept out in other ways:
   the block that holds the shim, so no page can read it. An element such as an
   image cannot send a header at all;
 - the init script runs in the top frame only, as WebView2 runs it in every frame;
-- Tauri's own commands need Tauri's key, which is not in the frame;
 - the frame (`src/html_output.js`) is sandboxed without `allow-same-origin`, so
   its page has an opaque origin and cannot read or navigate the session window.
   The sandbox belongs to the frame and still holds when the page redirects;
+- Tauri refuses a command from an opaque origin ("Origin header is not a valid
+  URL"). Only the sandbox gives this protection. Tauri's key does not: WebView2
+  runs Tauri's own startup scripts in frames too, so there a page has
+  `window.__TAURI_INTERNALS__` and can read the key from a request that Tauri
+  sends;
 - `html_frame.html` is what the frame loads. It writes the HTML into itself, and
   its policy lets that HTML run inline script but use only web addresses, and no
   unencrypted WebSocket. `frame-src` in `index.html` lets a frame show only web

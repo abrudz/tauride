@@ -82,12 +82,28 @@ the last check is older than that. Keep the date of the last check in memory.
   propose a Tauride issue that links to the Ride one. `Dyalog/ride` is read-only: do not
   comment, open issues or push there.
 
+## Release notes
+
+`RELEASE-NOTES.md` lists every change since the Ride fork, for people who ask what is new.
+
+- A branch that changes what users see or can do adds its line to `RELEASE-NOTES.md` before
+  it is merged. When reviewing a PR from someone else, check for the line and add it at the
+  merge if it is missing.
+- One short line per change, under the matching heading, in terms of what the user notices.
+  Link the Ride issue, if there is one, and the Tauride issue; link the PR or commit only when
+  there is no issue. Write *(partly)* after a Ride issue that is not fully covered.
+- Mark the line with † until the change is in a release.
+- Faults that Ride does not have go under "Fixes to Tauride itself".
+- Leave out changes to tests, CI and internal structure that users do not notice.
+- When a change is reverted or superseded, correct or remove its line.
+
 ## Releases
 
 A `v*` tag push makes CI build every platform and publish a GitHub release with the
 installers. Installer names use `productName` from `src-tauri/tauri.conf.json`;
 the version comes from `package.json`. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock` first, commit, then
-tag `vX.Y.Z` and push both. macOS builds are Apple silicon only and ad-hoc signed.
+tag `vX.Y.Z` and push both. In the version commit, remove the † marks from `RELEASE-NOTES.md`
+and update the release its introduction names. macOS builds are Apple silicon only and ad-hoc signed.
 `npm run build -- --config src-tauri/tauri.bundle.conf.json --bundles dmg` builds the same dmg locally.
 
 ## Git

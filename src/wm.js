@@ -87,6 +87,7 @@
         this.native = { id, rideWindow: true };
         this.ready = creating.get(this.label) || Promise.resolve();
         this.loaded = ww ? pageLoad(this.label).p : Promise.resolve();
+        this.titled = Promise.resolve();
       }
 
       do(what, f) { return this.ready.then(f).catch(report(what)); }
@@ -184,7 +185,10 @@
         this.ww.destroy().catch(() => this.ready.then(() => this.ww.destroy()).catch(report('destroy')));
       }
 
-      setTitle(t) { this.do('setTitle', () => this.ww.setTitle(t)); }
+      // Tauri runs its window commands side by side, so each title waits for the one before.
+      setTitle(t) {
+        this.titled = this.titled.then(() => this.do('setTitle', () => this.ww.setTitle(t)));
+      }
 
       // The outer position that puts this window's content at `content`, as
       // contentBounds reports it. Tauri positions a window by its frame, whose

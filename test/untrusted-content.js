@@ -121,6 +121,35 @@ for (const place of ['pane', 'session']) {
     refused(t, s, s.reports[0]);
   });
 
+  // On Windows Tauri's own scripts run in frames too, so a page there can have Tauri's key. The
+  // command must be refused for the page's opaque origin, which Tauri looks at before the key.
+  tauriTest(`Tauri refuses a command from the ${place} for its origin, whatever key it has`, async (t) => {
+    const s = await setup(t);
+    const command = (name) => `<script>(async function(){
+      var key='none', send=window.fetch, answer;
+      if(window.__TAURI_INTERNALS__){
+        window.fetch=function(u,o){key=new Headers(o&&o.headers).get('Tauri-Invoke-Key')||key;return send.apply(window,arguments);};
+        window.__TAURI_INTERNALS__.invoke('log',{level:'probe',msg:'x'}).catch(function(){});
+      }
+      try{
+        answer=await (await send(${JSON.stringify(`${scheme('ipc')}/log`)},{method:'POST',body:'{"level":"probe","msg":"x"}',
+          headers:{'Content-Type':'application/json','Tauri-Callback':'1','Tauri-Error':'2','Tauri-Invoke-Key':key}})).text();
+      }catch(e){answer='not sent';}
+      new Image().src='${s.origin}/?d='+encodeURIComponent(JSON.stringify({name:${JSON.stringify(name)},answer:answer}));
+    })()</script>`;
+    s.site['/site'] = `<html><body>${command('site')}</body></html>`;
+    await s.c.execute((x) => { D.prf.htmlOutput(x); }, place);
+    await send(s.fake, 'ShowHTML', { title: 'page', html: command('page') });
+    await s.c.waitUntil(() => s.reports.length > 0, { timeout: 15000, timeoutMsg: 'The page did not run' });
+    await send(s.fake, 'ShowHTML', { title: 'page', html: `<meta http-equiv="refresh" content="0;url='${s.origin}/site'">` });
+    await s.c.waitUntil(() => s.reports.length > 1, { timeout: 15000, timeoutMsg: 'The site did not run' });
+    // The frame page may use web addresses only, and Tauri's address is one on Windows alone.
+    const refusal = 'Origin header is not a valid URL';
+    t.deepEqual(s.reports, [
+      { name: 'page', answer: windows ? refusal : 'not sent' }, { name: 'site', answer: refusal },
+    ]);
+  });
+
   tauriTest(`markup without script in the ${place}, or on a site it redirects to, writes no file`, async (t) => {
     const s = await setup(t);
     const src = s.write.replace(/&/g, '&amp;');

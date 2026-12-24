@@ -85,6 +85,7 @@
         ide.inlineInspectionAvailable = available;
         ide.refreshInlineInspectionState();
       });
+      rm.on('version', (x) => { ide.setVersion(x); });
       rm.on('syntax', (x) => {
         Object.assign(D.syntax, x);
         D.defineSyntaxRegex();
@@ -238,6 +239,7 @@
       srv.on('browserCreated', (bwId, socket) => {
         const wp = new D.IPC_WindowProxy(bwId, socket);
         srv.emit(socket, 'caption', D.ide.caption);
+        srv.emit(socket, 'version', D.ide.version);
         srv.emit(socket, 'inlineInspectionState', D.ide.canInspectInline());
         srv.emit(socket, 'outputCommandState', D.ide.canRunOutputCommand());
         D.pwins.push(wp);

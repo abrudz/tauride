@@ -424,15 +424,12 @@ D.IDE = function IDE(opts = {}) {
     // find or replace fields focused?
     if (!w.hasFocus() && fw && [fw._findInput.inputBox, fw._replaceInput.inputBox]
       .some((box) => box.inputElement === ae)) {
-      const { text, back } = D.ribbonCore.typed(
-        s,
-        ae.value.slice(ae.selectionStart, ae.selectionEnd),
-      );
+      const start = ae.selectionStart;
+      const { text, from, to } = D.ribbonCore.typed(s, ae.value.slice(start, ae.selectionEnd));
       D.util.insert(ae, text);
-      ae.selectionStart -= back;
-      ae.selectionEnd = ae.selectionStart;
+      ae.setSelectionRange(start + from, start + to);
       ae.dispatchEvent(new Event('input', { bubbles: true }));
-    } else if (D.ribbonCore.isPair(s)) w.enclose(s);
+    } else if (D.ribbonCore.encloses(s)) w.enclose(s);
     else w.insert(s);
   };
   I.lb.onclick = (x) => {
@@ -458,7 +455,7 @@ D.IDE = function IDE(opts = {}) {
     const c = item.text;
     const k = D.getBQKeyFor(c);
     const s = k && c.charCodeAt(0) > 127 ? `Keyboard: ${D.prf.prefixKey()}${k}\n\n` : '';
-    const [desc, text] = D.ribbonCore.tip(item, D.lb.tips);
+    const [desc, text] = D.ribbonCore.tip(item, D.lb.tips, ide.version);
     reqTip(desc, s + text, place);
   };
   I.lb.onmouseover = (x) => {
@@ -505,7 +502,15 @@ D.IDE = function IDE(opts = {}) {
     }),
     hideTip: leaveItem,
     closeTip() { clearTimeout(ttid); ttid = 0; clearTimeout(tthide); hideTT(); },
+    version: () => ide.version,
   });
+  // The interpreter's version, which the ribbon depends on. The windows of floating editors have
+  // it from the main window.
+  ide.setVersion = (version) => {
+    ide.version = version;
+    ide.ribbon.build();
+    D.ipc && !ide.floating && D.ipc.server.broadcast('version', version);
+  };
 
   const eachWin = (f) => { Object.keys(ide.wins).forEach((k) => { f(ide.wins[k]); }); };
   // Tab titles are names from the interpreter: text, not markup. GoldenLayout
@@ -514,6 +519,15 @@ D.IDE = function IDE(opts = {}) {
   controls.Tab.prototype.setTitle = function setTitle(t) {
     this.element.attr('title', t);
     this.titleElement.text(t);
+  };
+  // GoldenLayout's own version lays the row out before the new item has the size of the old one.
+  // That changes the widths of its neighbours, for example when a column is replaced by the one
+  // pane left in it.
+  const { AbstractContentItem, RowOrColumn } = GoldenLayout.__lm.items;
+  RowOrColumn.prototype.replaceChild = function replaceChild(old, item) {
+    item.config[this._dimension] = old.config[this._dimension];
+    AbstractContentItem.prototype.replaceChild.call(this, old, item); // lays the row out
+    this.emitBubblingEvent('stateChanged');
   };
   const { DragProxy } = controls;
   controls.DragProxy = function TextTitleDragProxy(...args) {
@@ -860,10 +874,10 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   });
   D.prf.matchBrackets((x) => { eachWin((w) => { !w.bwId && w.matchBrackets(!!x); }); });
-  // Whether a debug panel is the last item of the row p; others go before it.
+  // Whether Threads or SI Stack ends the row p; other panes go before them.
   const endsInDebug = (p) => {
     const end = p.contentItems[p.contentItems.length - 1];
-    return !!end && ['threads', 'sistack'].some((x) => end.getComponentsByName(x).length > 0);
+    return !!end && ['threads', 'sistack'].some((name) => end.getComponentsByName(name).length > 0);
   };
   // Puts a new panel above or below the panel `mate`, in half of its height, if that one stands
   // alone at the side of a row.
@@ -961,7 +975,6 @@ D.IDE = function IDE(opts = {}) {
   let htmlPage; // the page in the HTML pane
   ide.closeHtmlPane = () => {
     togglePanel(0, 'htm');
-    ide.fitPanels();
     htmlPage && htmlPage.close();
     htmlPage = null;
   };
