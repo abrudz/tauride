@@ -1,0 +1,198 @@
+// The ribbon (src/ribbon.js). Sizes are in em, so it follows the zoom level.
+#rbn {
+	position: relative;
+	display: flex;
+	cursor: default;
+	font-family: @SANS_SERIF_FONT;
+	&[hidden] {
+		display: none;
+	}
+}
+#rbn_groups {
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+.rbn_group {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	justify-content: space-between;
+	box-sizing: border-box;
+	padding: 2px 3px 0;
+	border-right: 1px solid;
+}
+.rbn_columns {
+	display: flex;
+	justify-content: center;
+}
+// The labels and glyphs of a column line up through the subgrid. Without it each item has a
+// grid of its own.
+.rbn_column, #rbn_fold_items {
+	display: grid;
+	grid-template-columns: repeat(3, auto);
+	grid-auto-rows: 1.25em;
+}
+.rbn_item {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: repeat(3, auto);
+	grid-template-columns: subgrid;
+	align-items: center;
+	margin: 0;
+	padding: 0 0.3em;
+	border-radius: 3px;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: normal;
+	line-height: 1;
+	transition: none;
+	white-space: nowrap;
+	cursor: default;
+}
+.rbn_label {
+	font-size: 0.75em;
+	text-align: left;
+	&.rbn_left {
+		text-align: right;
+	}
+	i {
+		font-style: italic;
+	}
+}
+.rbn_glyph {
+	min-width: 1em;
+	padding: 0 0.15em;
+	font-family: @APL_FONT;
+	font-size: 1.2em;
+	text-align: center;
+}
+// The name of a group and the arrow of its fold-out. For a compact group this is all of it.
+.rbn_more {
+	overflow: hidden;
+	margin: 0;
+	padding: 0 0.2em;
+	border-radius: 3px 3px 0 0;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: normal;
+	line-height: 1;
+	white-space: nowrap;
+	transition: none;
+	cursor: default;
+}
+// As high as the four rows it replaces, so the ribbon keeps its height.
+.rbn_tile {
+	display: none;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	height: 5em;
+}
+.rbn_icon {
+	font-family: @APL_FONT;
+	font-size: 2.8em;
+	line-height: 1.1;
+	// The halves of a pair have empty space on both sides.
+	&.rbn_pair {
+		margin: 0 -0.15em;
+		padding-right: 0.2em;
+		letter-spacing: -0.2em;
+	}
+}
+.rbn_short {
+	font-size: 0.75em;
+	line-height: 1.4;
+}
+.rbn_bar {
+	display: block;
+	font-size: 0.7em;
+	line-height: 1.5;
+}
+.rbn_arrow {
+	display: inline-block;
+	width: 0;
+	height: 0;
+	margin: 0 0 0.15em 0.4em;
+	border: 0.3em solid transparent;
+	border-top-color: currentColor;
+	border-bottom-width: 0;
+	.rbn_more:disabled & {
+		display: none;
+	}
+}
+// Half as wide as the narrowest group, and over the groups, so that they stay where they are when
+// a button comes or goes.
+.rbn_scroll {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.25em;
+	margin: 0;
+	padding: 0;
+	border: 0 solid;
+	border-radius: 0;
+	font-size: inherit;
+	transition: none;
+	cursor: default;
+	&[hidden] {
+		display: none;
+	}
+	&::before {
+		content: '';
+		border: 0.3em solid transparent;
+	}
+}
+#rbn_left {
+	left: 0;
+	border-right-width: 1px;
+	&::before {
+		border-right-color: currentColor;
+		border-left-width: 0;
+	}
+}
+#rbn_right {
+	right: 0;
+	border-left-width: 1px;
+	&::before {
+		border-left-color: currentColor;
+		border-right-width: 0;
+	}
+}
+.rbn_group[data-level=labelled] .rbn_secondary,
+.rbn_group[data-level=compact] .rbn_columns,
+.rbn_group[data-level=compact] .rbn_name {
+	display: none;
+}
+.rbn_group[data-level=compact] .rbn_tile {
+	display: flex;
+}
+.rbn_group[data-level=compact] .rbn_arrow {
+	margin-left: 0;
+}
+#rbn_fold {
+	position: absolute;
+	overflow: auto;
+	box-sizing: border-box;
+	padding: 0 4px 4px;
+	border: 1px solid;
+	border-radius: 0 0 4px 4px;
+	font-family: @SANS_SERIF_FONT;
+	cursor: default;
+}
+#rbn_fold_name {
+	padding: 0.5em 0.4em;
+	font-size: 0.75em;
+	font-weight: bold;
+	text-align: center;
+}

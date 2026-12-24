@@ -90,6 +90,7 @@ D.cmds = [
   ['QCP','Quick Command Palette',   D.mac?['Cmd+Shift+P']:[]],
   ['QIT','Quit',                    [D.mac?'Cmd+Q':'Ctrl+Q']],
   ['QT', 'Close window (and lose changes)',['Shift+Escape']],
+  ['RBN','Toggle ribbon',           []],
   ['RD', 'Reformat',                D.mac?['Shift+Option+F','NumPad_Divide']:['NumPad_Divide']],
   ['RDO', 'Redo',                   [D.mac?'Shift+Cmd+Z':'Ctrl+Y']],
   ['RP', 'Replace',                 D.mac?['Cmd+Option+F']:[]],

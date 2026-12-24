@@ -120,6 +120,21 @@
         x.selectionEnd = d;
       }
     },
+    enclose(me, item) { // put each selection of the editor me, or its caret, inside a ribbon item
+      const model = me.getModel();
+      const parts = me.getSelections()
+        .map((range) => ({ range, ...D.ribbonCore.typed(item, model.getValueInRange(range)) }));
+      const edits = parts.map(({ range, text }) => ({ range, text }));
+      me.pushUndoStop();
+      me.executeEdits('D', edits, (undo) => undo.map(({ range }, i) => {
+        const start = model.getOffsetAt(range.getStartPosition());
+        return monaco.Selection.fromPositions(
+          model.getPositionAt(start + parts[i].from),
+          model.getPositionAt(start + parts[i].to),
+        );
+      }));
+      me.pushUndoStop();
+    },
     optionsDialog(x, f) {
       let text = typeof x.text === 'string' ? x.text : x.text.join('\n');
       if (D.el) {
