@@ -669,7 +669,7 @@ D.Se.prototype = {
     let p = q && q.parent;
     const l = q && q.layoutManager;
     const m = l && l._maximisedItem;
-    if (m && m !== (p && p.parent)) m.toggleMaximise();
+    if (m && m !== (p && p.parent)) D.ide.toggleMaximise(m);
     while (p) {
       p.setActiveContentItem && p.setActiveContentItem(q); q = p; p = p.parent;
     } // reveal in golden layout
