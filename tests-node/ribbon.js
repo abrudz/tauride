@@ -352,9 +352,9 @@ test('a group that names no icon has its first item for one, cut to two characte
 
 // isRows(number)
 
-test('the number of rows is a whole number from 0', () => {
-  [0, 1, 4, 12].forEach((x) => assert.equal(core().isRows(x), true, String(x)));
-  [-1, 2.5, NaN, Infinity].forEach((x) => assert.equal(core().isRows(x), false, String(x)));
+test('the number of rows is a whole number from 0 to 9', () => {
+  [0, 1, 4, 9].forEach((x) => assert.equal(core().isRows(x), true, String(x)));
+  [-1, 2.5, 10, NaN, Infinity].forEach((x) => assert.equal(core().isRows(x), false, String(x)));
 });
 
 test('the ribbon has four rows by default', () => {
@@ -514,6 +514,57 @@ test('groups lose their labels from the right once none has secondary items', ()
 test('all groups are compact when even that is too wide', () => {
   assert.deepEqual(core().fit(three, 10), ['compact', 'compact', 'compact']);
   assert.deepEqual(core().fit([], 10), []);
+});
+
+// layout(sizes, most, room, widths): the number of rows, and the level of each group. sizes are the
+// numbers of items in the groups, and most is the greatest number of rows.
+
+// A column is 100 px wide, and a group without labels 30 px.
+const layout = (sizes, most, room) => {
+  const widths = (rows, level) => sizes.map((n) => ({
+    full: 100 * Math.ceil(n / rows), labelled: 100, compact: 30,
+  }[level]));
+  const { rows, levels } = core().layout(sizes, most, room, widths);
+  return `${rows} ${[...new Set(levels)].join('+')}`;
+};
+
+test('a ribbon has no more rows than its largest group has items', () => {
+  assert.equal(layout([3, 2], 9, 200), '3 full');
+  assert.equal(layout([12, 2], 9, 299), '9 labelled');
+});
+
+test('groups that are all shown in full get further columns where there is room, the highest first', () => {
+  assert.equal(layout([8, 4, 3], 9, 300), '8 full');
+  assert.equal(layout([8, 4, 3], 9, 399), '8 full');
+  assert.equal(layout([8, 4, 3], 9, 400), '4 full');
+  assert.equal(layout([8, 4, 3], 9, 600), '3 full');
+  assert.equal(layout([8, 4, 3], 9, 800), '2 full');
+  assert.equal(layout([8, 4, 3], 9, 1500), '1 full');
+});
+
+test('further columns never make a ribbon higher than it may be', () => {
+  assert.equal(layout([8, 4, 3], 4, 400), '4 full');
+  assert.equal(layout([8, 4, 3], 4, 600), '3 full');
+});
+
+test('groups without labels take at most four rows', () => {
+  [[9, 4], [5, 4], [4, 4], [3, 3], [1, 1]].forEach(([most, rows]) => {
+    assert.equal(layout([10, 10, 10], most, 95), `${rows} compact`, `at most ${most}`);
+  });
+  assert.equal(layout([2, 2, 2], 9, 95), '2 compact');
+});
+
+test('next to groups without labels, a ribbon is as high as its highest group', () => {
+  assert.equal(layout([12, 12, 12], 9, 160), '9 labelled+compact');
+  assert.equal(layout([6, 12, 12], 9, 160), '6 labelled+compact');
+  assert.equal(layout([2, 12, 12], 9, 160), '4 labelled+compact');
+  assert.equal(layout([2, 12, 12], 3, 160), '3 labelled+compact');
+});
+
+test('a ribbon without rows has none, however much room there is', () => {
+  const widths = (rows, level) => [{ full: 50, labelled: 50, compact: 30 }[level]];
+  assert.deepEqual(core().layout([5], 0, 1000, widths), { rows: 0, levels: ['full'] });
+  assert.deepEqual(core().layout([], 4, 1000, () => []), { rows: 0, levels: [] });
 });
 
 // foldOut(group, level)

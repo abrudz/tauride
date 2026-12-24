@@ -54,16 +54,18 @@ test('the Ribbon tab comes after Menu, and shows the description of the ribbon a
   const c = t.context.app.client;
   await open(c);
   const {
-    tabs, text, saved, rows,
+    tabs, text, saved, rows, label,
   } = await c.execute(() => ({
     tabs: [...I.prf_nav.querySelectorAll('a')].map((a) => a.textContent),
     text: I.pribbon_ta.value,
     saved: D.prf.ribbonItems(),
     rows: I.pribbon_rows.value,
+    label: I.pribbon_rows_lb.textContent,
   }));
   t.is(tabs.indexOf('Ribbon'), tabs.indexOf('Menu') + 1, tabs.join());
   t.is(text, saved);
   t.is(rows, '4');
+  t.is(label, 'Max number of rows:');
   t.true(text.includes('\nArith[metic]\n  Plus '), text.slice(0, 200));
 });
 
@@ -157,10 +159,10 @@ test('nothing is saved while a line does not follow the syntax', async (t) => {
   await becomes(c, main, ['Mine ⍳ ⍴']);
 });
 
-test('a number of rows that is not a whole number from 0 is reported, and not saved', async (t) => {
+test('a number of rows that is not a whole number from 0 to 9 is reported, and not saved', async (t) => {
   const c = t.context.app.client;
   await open(c);
-  for (const rows of ['-1', '2.5', '']) {
+  for (const rows of ['-1', '2.5', '10', '']) {
     await c.execute(() => { window.reported = []; });
     await setFieldValue(c, await c.$('#pribbon_rows'), rows);
     await press(c, 'prf_dlg_apply');
