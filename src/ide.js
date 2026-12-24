@@ -503,6 +503,7 @@ D.IDE = function IDE(opts = {}) {
     hideTip: leaveItem,
     closeTip() { clearTimeout(ttid); ttid = 0; clearTimeout(tthide); hideTT(); },
     version: () => ide.version,
+    resized() { updTopBtm(); }, // eslint-disable-line no-use-before-define
   });
   // The interpreter's version, which the ribbon depends on. The windows of floating editors have
   // it from the main window.
@@ -794,13 +795,26 @@ D.IDE = function IDE(opts = {}) {
   };
   if (!ide.floating) D.prf.title(() => { toggleStats(); ide.updTitle(); });
   toggleStats();
+  // The least height of the panes: two lines of the Session, which hold a result of one line and
+  // the next input line. A floating window has an editor instead, with a toolbar, and with tabs if
+  // there are several. A hidden element has no height.
+  const leastHeight = () => {
+    const lines = 2 * (D.zoom2fs[D.prf.zoom() + 10] + 2);
+    if (!ide.floating) return lines;
+    const height = (selector) => Math.max(
+      0,
+      ...[...ide.dom.querySelectorAll(selector)].map((e) => e.offsetHeight),
+    );
+    return height('.lm_header') + height('.toolbar') + lines;
+  };
   const updTopBtm = $.debounce(100, () => {
     // the html menu (browser and Tauri builds, see menu.js) takes 23px;
     // Tauri on macOS has the native menu bar instead
-    const htmlMenu = !D.el || (window.__RIDE__ && !D.mac);
+    const menuHeight = !D.el || (window.__RIDE__ && !D.mac) ? 23 : 0;
+    ide.ribbon.limit(window.innerHeight - menuHeight - leastHeight() - I.sb.offsetHeight);
     ide.ribbon.fit();
     // a hidden bar has no height
-    ide.dom.style.top = `${I.lb.offsetHeight + I.rbn.offsetHeight + (htmlMenu ? 23 : 0)}px`;
+    ide.dom.style.top = `${I.lb.offsetHeight + I.rbn.offsetHeight + menuHeight}px`;
     ide.dom.style.bottom = `${I.sb.offsetHeight}px`;
     notePanels();
     gl.updateSize(ide.dom.clientWidth, ide.dom.clientHeight);
@@ -817,6 +831,8 @@ D.IDE = function IDE(opts = {}) {
   I.sb.hidden = !D.prf.sbar();
   updTopBtm();
   $(window).resize(updTopBtm);
+  // The toolbar and the tabs take room.
+  ide.floating && ['componentCreated', 'itemDestroyed'].forEach((e) => { gl.on(e, updTopBtm); });
   const updMenu = () => {
     if (D.ide.floating) return;
     const onError = (e) => {
@@ -833,7 +849,7 @@ D.IDE = function IDE(opts = {}) {
   D.prf.lbar(updBar);
   D.prf.ribbon(updBar);
   D.prf.ribbonItems(() => { ide.ribbon.build(); });
-  D.prf.ribbonRows(() => { ide.ribbon.build(); updTopBtm(); });
+  D.prf.ribbonRows(() => { ide.ribbon.build(); });
   D.prf.sbar((x) => {
     toggleStats();
     I.sb.hidden = !x; updTopBtm();

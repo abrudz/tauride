@@ -105,8 +105,8 @@
     '()': parentheses,
   };
 
-  // Whether the ribbon can have n rows.
-  const isRows = (n) => Number.isInteger(n) && n >= 0;
+  // Whether n can be the greatest number of rows of the ribbon.
+  const isRows = (n) => Number.isInteger(n) && n >= 0 && n <= 9;
 
   // A group as a ribbon with some number of rows shows it. Its primary items, one for each row,
   // stay visible longest. The icon and the short name stand for a group that has no room for its
@@ -158,6 +158,39 @@
       }
     });
     return levels;
+  };
+
+  // The most rows that compact groups take: enough for a large icon and the short name.
+  const COMPACT_ROWS = 4;
+
+  // How a ribbon shows its groups in room: { rows, levels }. sizes: the number of items in each
+  // group; most: the greatest number of rows; widths(rows, level): the width of each group at
+  // that level.
+  // If every item can be shown, the groups get as many columns as there is room for, the highest
+  // group first, so that the ribbon has as few rows as possible. Else the ribbon has as many rows
+  // as it may, but no more than its groups use.
+  const layout = (sizes, most, room, widths) => {
+    const [full, , compact] = LEVELS;
+    const isFull = (n) => n > 0 && widths(n, full).reduce((sum, w) => sum + w, 0) <= room;
+    const levelsFor = (n) => {
+      const byGroup = sizes.map(() => ({}));
+      LEVELS.forEach((level) => {
+        widths(n, level).forEach((w, i) => { byGroup[i][level] = w; });
+      });
+      return fit(byGroup, room);
+    };
+    let rows = Math.min(most, Math.max(0, ...sizes));
+    if (isFull(rows)) {
+      while (isFull(rows - 1)) rows -= 1;
+      return { rows, levels: sizes.map(() => full) };
+    }
+    let levels = levelsFor(rows);
+    if (rows > COMPACT_ROWS && levels.every((x) => x === compact)) {
+      rows = COMPACT_ROWS;
+      levels = levelsFor(rows);
+    }
+    const used = sizes.map((n, i) => Math.min(rows, levels[i] === compact ? COMPACT_ROWS : n));
+    return { rows: Math.max(0, ...used), levels };
   };
 
   // A ribbon whose compact groups do not fit scrolls. In what follows, widths are those of its
@@ -239,6 +272,7 @@
     tip,
     available,
     fit,
+    layout,
     ends,
     scrolled,
     beside,

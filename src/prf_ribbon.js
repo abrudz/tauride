@@ -17,7 +17,7 @@
     save() { D.prf.ribbonItems(ta.value); D.prf.ribbonRows(rows.value); },
     validate() {
       if (!rows.value || !D.ribbonCore.isRows(+rows.value)) {
-        return { msg: 'The number of rows in the ribbon must be a whole number from 0.', el: rows };
+        return { msg: 'The maximum number of rows must be a whole number from 0 to 9.', el: rows };
       }
       const r = D.ribbonCore.validate(ta.value);
       if (!r) return null;

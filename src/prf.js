@@ -408,7 +408,7 @@ Dfns[ & Dops]
 #
 #   #    comment, if it is in the first column`,
   ],
-  ['ribbonRows', 4], // how many rows the ribbon has, a whole number from 0
+  ['ribbonRows', 4], // the most rows that the ribbon can have, a whole number from 0 to 9
 ], { db: () => D.db, ipc: () => D.ipc });
 
 D.db = !nodeRequire ? localStorage : (function DB() {

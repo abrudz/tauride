@@ -366,7 +366,7 @@ Silent execution needs a Dyalog 18.0 or later Unicode interpreter. With an older
 
 Allows customisation of the [Ribbon](the_dyalog_development_environment.md/#ribbon). Changes take effect when you click **OK** or **Apply**.
 
-**Number of rows** is a whole number from 0. The first items of each group, as many as there are rows, stay visible longest when the window gets narrower. With 0 rows, the ribbon has only the names of the groups, and a click on a name shows its items.
+**Max number of rows** is a whole number from 0 to 9. The ribbon has fewer rows if no group has that many items, or if the window is wide enough to show every item in more columns. If all groups are shown as icons, it has at most four. The first items of each group, as many as there are rows, stay visible longest when the window gets narrower. With 0 rows, the ribbon has only the names of the groups, and a click on a name shows its items.
 
 The text below it lists the groups and their items:
 
@@ -391,7 +391,7 @@ My phrases  ⌀
 
 An item can be a glyph, a phrase or any other text. If you cannot type a glyph, copy it from the Session.
 
-A line that does not follow these rules is reported and selected, and no changes are saved until it is corrected. **Reset** restores the default text and number of rows.
+A line that does not follow these rules is reported and selected, and no changes are saved until it is corrected. **Reset** restores the default text and maximum number of rows.
 
 !!!note
     If the ribbon is customised, then updates to its default content are ignored when updating the installed version of Ride.

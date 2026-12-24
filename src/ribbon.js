@@ -7,12 +7,16 @@
 //   hideTip()           hides the tooltip after a moment
 //   closeTip()          hides it at once
 //   version()           the version of the interpreter, if it is known
+//   resized()           is told that the ribbon has another height
 D.Ribbon = function Ribbon(hooks) {
   const core = D.ribbonCore;
   const SCROLL_MS = 150;
   const items = new WeakMap(); // the item of each button
-  let rows; // how many the ribbon has
-  let shown = []; // the groups on the ribbon: { group, dom, more, level, width }
+  let most; // the greatest number of rows
+  let rows; // how many there are
+  // The groups on the ribbon: { group, buttons, level, width } and their elements dom, columns,
+  // more, tile, bar and short.
+  let shown = [];
   let unfolded = null; // the group whose fold-out is open
   let goal = null; // how far the ribbon will be scrolled once it stops, or null if it is still
 
@@ -47,11 +51,11 @@ D.Ribbon = function Ribbon(hooks) {
     items.set(b, item);
     return b;
   };
-  const columns = (list, className) => {
+  const columnsOf = (buttons, className) => {
     const r = [];
-    for (let i = 0; rows && i < list.length; i += rows) {
+    for (let i = 0; rows && i < buttons.length; i += rows) {
       const column = el('div', `rbn_column ${className}`);
-      column.append(...list.slice(i, i + rows).map(itemButton));
+      column.append(...buttons.slice(i, i + rows));
       r.push(column);
     }
     return r;
@@ -89,7 +93,7 @@ D.Ribbon = function Ribbon(hooks) {
     setTitles(false);
     unfolded = g;
     g.more.setAttribute('aria-expanded', 'true');
-    I.rbn_fold_name.textContent = g.group.name;
+    I.rbn_fold.setAttribute('aria-label', g.group.name);
     I.rbn_fold_items.replaceChildren(...core.foldOut(g.group, g.level).map(itemButton));
     const f = I.rbn_fold;
     f.hidden = false;
@@ -107,79 +111,111 @@ D.Ribbon = function Ribbon(hooks) {
     window.addEventListener('mousedown', onDown, true);
   };
 
+  const setRows = (n) => {
+    if (n === rows) return;
+    rows = n;
+    I.rbn.style.setProperty('--rows', rows);
+    shown.forEach((g) => {
+      g.group = core.arrange(g.group, rows);
+      g.columns.replaceChildren(
+        ...columnsOf(g.buttons.slice(0, rows), 'rbn_primary'),
+        ...columnsOf(g.buttons.slice(rows), 'rbn_secondary'),
+      );
+      // A single row has room for the icon only.
+      if (rows > 1) g.tile.append(g.short); else g.bar.prepend(g.short);
+      g.more.replaceChildren(...(rows ? [g.tile, g.bar] : [g.bar]));
+    });
+  };
   const setLevel = (g, level) => {
     g.level = level;
     g.dom.dataset.level = level;
     g.more.disabled = !core.foldOut(g.group, level).length;
   };
-  const room = () => I.rbn_groups.getBoundingClientRect().width;
+  // The vertical scroll bar takes room when the ribbon is too high for the window.
+  const scrollBar = () => I.rbn_groups.offsetWidth - I.rbn_groups.clientWidth;
+  const room = () => I.rbn_groups.getBoundingClientRect().width - scrollBar();
   const widthsShown = () => shown.map((g) => g.width);
   // Shows a button at each end that the ribbon can be scrolled towards.
   const showEnds = () => {
     const { left, right } = core.ends(widthsShown(), room(), I.rbn_groups.scrollLeft);
     I.rbn_left.hidden = !left;
     I.rbn_right.hidden = !right;
+    I.rbn_right.style.right = `${scrollBar()}px`;
   };
   const stopScrolling = () => { $(I.rbn_groups).stop(true); goal = null; };
+  // Sets the greatest height of the ribbon. A higher one scrolls.
+  this.limit = (height) => {
+    I.rbn.style.setProperty('--max-height', `${Math.max(0, height)}px`);
+  };
   // Shows as much of each group as there is room for.
   this.fit = () => {
     this.fold();
     stopScrolling();
     if (!I.rbn.offsetWidth) return;
-    const widths = shown.map(() => ({}));
-    core.LEVELS.forEach((level) => {
-      shown.forEach((g) => setLevel(g, level));
-      shown.forEach((g, i) => { widths[i][level] = g.dom.getBoundingClientRect().width; });
-    });
-    const levels = core.fit(widths, room());
-    shown.forEach((g, i) => {
-      setLevel(g, levels[i]);
-      g.width = widths[i][levels[i]];
-    });
+    const widths = () => shown.map((g) => g.dom.getBoundingClientRect().width);
+    const sizes = shown.map((g) => g.buttons.length);
+    const show = (width) => {
+      const r = core.layout(sizes, most, width, (n, level) => {
+        setRows(n);
+        shown.forEach((g) => setLevel(g, level));
+        return widths();
+      });
+      setRows(r.rows);
+      shown.forEach((g, i) => setLevel(g, r.levels[i]));
+    };
+    const { width } = I.rbn_groups.getBoundingClientRect();
+    show(width);
+    // The scroll bar of a ribbon that is too high for the window takes some of the room.
+    scrollBar() && show(width - scrollBar());
+    widths().forEach((w, i) => { shown[i].width = w; });
     showEnds();
   };
-  // Builds the groups from the items that the interpreter supports.
-  this.build = () => {
+  // Makes the groups from the items that the interpreter supports.
+  const make = () => {
     this.fold();
     const bundled = D.prf.lbarOrder.getDefault();
     const { ribbonItems, ribbonRows } = D.prf;
-    rows = core.isRows(ribbonRows()) ? ribbonRows() : ribbonRows.getDefault();
-    I.rbn.style.setProperty('--rows', rows);
+    most = core.isRows(ribbonRows()) ? ribbonRows() : ribbonRows.getDefault();
     // eslint-disable-next-line no-console
     const onError = (e) => { console.error(e); };
     const all = D.menuDsl
       .parseOrDefault(core.parse, ribbonItems(), ribbonItems.getDefault(), onError);
     const groups = core.available(all, bundled, D.lb.order, hooks.version());
-    shown = groups.map((g) => core.arrange(g, rows)).map((group) => {
+    shown = groups.map((g) => core.arrange(g, most)).map((group) => {
       const dom = el('div', 'rbn_group');
       dom.dataset.name = group.name;
       dom.setAttribute('role', 'group');
       dom.setAttribute('aria-label', group.name);
-      const row = el('div', 'rbn_columns');
-      row.append(
-        ...columns(group.primary, 'rbn_primary'),
-        ...columns(group.secondary, 'rbn_secondary'),
-      );
+      const columns = el('div', 'rbn_columns');
       const tile = el('span', 'rbn_tile');
       const icon = el('span', 'rbn_icon', group.icon);
       icon.classList.toggle('rbn_pair', ["''", '()', '[]', '{}'].includes(group.icon));
+      tile.append(icon);
       const bar = el('span', 'rbn_bar');
       bar.append(el('span', 'rbn_name', group.name), el('span', 'rbn_arrow'));
-      // A single row has room for the icon only.
       const short = el('span', 'rbn_short', group.short);
-      if (rows > 1) tile.append(icon, short);
-      else { tile.append(icon); bar.prepend(short); }
       const more = button('rbn_more');
       more.setAttribute('aria-label', `More: ${group.name}`);
       more.setAttribute('aria-expanded', 'false');
-      more.append(...(rows ? [tile, bar] : [bar]));
-      dom.append(row, more);
-      return { group, dom, more };
+      dom.append(columns, more);
+      const buttons = group.items.map(itemButton);
+      return {
+        group, buttons, dom, columns, more, tile, bar, short,
+      };
     });
+    rows = null;
+    setRows(most);
     setTitles(true);
     I.rbn_groups.replaceChildren(...shown.map((g) => g.dom));
     this.fit();
   };
+  // Runs f, which may give the ribbon another height.
+  const resizing = (f) => {
+    const before = I.rbn.offsetHeight;
+    f();
+    I.rbn.offsetHeight !== before && hooks.resized();
+  };
+  this.build = () => resizing(make);
 
   [I.rbn, I.rbn_fold].forEach((e) => {
     // The window or field that takes the glyph must keep the focus.
@@ -206,10 +242,12 @@ D.Ribbon = function Ribbon(hooks) {
     this.fold();
     hooks.type(items.get(b).text);
   };
-  // Only a window too narrow for the compact groups scrolls the ribbon.
+  // Only a window too narrow for the compact groups scrolls the ribbon sideways. The browser
+  // scrolls it up and down in a window that is too low.
   I.rbn.onwheel = (e) => {
+    const { scrollHeight, clientHeight } = I.rbn_groups;
     stopScrolling();
-    I.rbn_groups.scrollLeft += e.deltaX || e.deltaY;
+    I.rbn_groups.scrollLeft += e.deltaX || (scrollHeight > clientHeight + 1 ? 0 : e.deltaY);
   };
   // An open fold-out would no longer be below its group.
   I.rbn_groups.onscroll = () => { this.fold(); showEnds(); };
@@ -224,7 +262,7 @@ D.Ribbon = function Ribbon(hooks) {
     };
   });
 
-  this.build();
+  make();
   // The labels are narrower or wider in the font that stands in for one still loading.
-  document.fonts.ready.then(() => this.fit());
+  document.fonts.ready.then(() => resizing(this.fit));
 };
