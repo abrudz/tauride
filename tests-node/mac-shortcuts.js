@@ -295,6 +295,7 @@ test('Session Close retains cancellation, spawned Exit, external Disconnect and 
     api.D.wins = { 0: { histWrite() {} } };
     api.D.wm = { current: () => ({ native: {} }) };
     api.D.el = {};
+    api.D.closeHtmlWindows = () => {};
     api.D.prf.sqp(1);
     api.context.$.confirm = (message, title, callback) => {
       prompts.push(message);

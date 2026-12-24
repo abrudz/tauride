@@ -11,7 +11,7 @@ I-Beam is a monadic operator that provides a range of system-related services.
 !!!warning
     Any service provided using an I-Beam should be considered as experimental and subject to change – without notice – from one release to the next. Any use of I-Beams in applications should, therefore, be carefully isolated in cover-functions that can be adjusted if necessary.
 
-There are three I-Beams that are only relevant to Ride. Consult the main Dyalog documentation for details: 
+There are three I-Beams that are only relevant to Ride. Consult the main Dyalog documentation for details, and see [HTML Output](customising_your_session.md#html-output) for where Ride shows what `3500⌶` sends: 
 
 * [3500⌶ (Send HTML to Ride)](https://help.dyalog.com/latest/index.htm#Language/I%20Beam%20Functions/Send%20Text%20to%20RIDE-embedded%20Browser.htm?Highlight=3500%E2%8C%B6)
 * [3501⌶ (Connected to Ride?)](https://help.dyalog.com/latest/index.htm#Language/I%20Beam%20Functions/Connected%20to%20the%20RIDE.htm?Highlight=3501%E2%8C%B6)

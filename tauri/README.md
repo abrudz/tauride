@@ -569,7 +569,7 @@ Windows: `src/wm.js` gives the desktop frontend one window API (create, find,
 show/hide/focus/close, size, title, run a script, print, devtools) backed by
 Tauri's JS window API (`WebviewWindow`, monitors). Windows are addressed by
 label (`main`, `w<id>`) and queries are promises. Label and id mapping, page-URL translation (`ridefile://`) and the placement of a saved window rectangle on the current display are in `src/wm_core.js`, which has no Tauri dependency. Connection-page geometry is
-saved through `D.wm.saveLaunchState`; Preferences F12 targets its own window. Calls on a window wait until Tauri has created it. Content-size requests preserve fullscreen and maximized window
+saved through `D.wm.saveLaunchState`; Preferences F12 targets its own window. Calls on a window wait until Tauri has created it, and its titles are set one after the other, as Tauri can finish window commands in any order. Content-size requests preserve fullscreen and maximized window
 geometry; ordinary windows retain the queued resize and hidden-window handling.
 A small plugin (`ride_plugin` in `lib.rs`) injects the shim into
 every page of the app, however its window was created, reports page loads, and
@@ -654,7 +654,8 @@ Two channels connect the webview to Rust:
 
 A second scheme, `ridefile://`, serves local files to windows Ride points at
 a `file://` URL outside the app (3500⌶ writes its HTML to `ib3500.html` in the
-config directory). All of such a URL after `file://` is the file's path. The
+config directory, or to an `ib3500-<random>.html` for each of several windows,
+which goes when its window closes). All of such a URL after `file://` is the file's path. The
 scheme serves only the files a window has been pointed at (`ridefile/allow`,
 which `src/wm.js` calls before creating or navigating the window); the two
 sides compare canonical paths, so the spelling of a path does not matter.
@@ -676,18 +677,49 @@ none of the native facilities:
   the app's;
 - a close request for an `x<id>` window closes it, as it has no shim to ask.
 
+View > HTML Output can put the same pages in the session window, in a pane or in
+the Session's log. A window's label and URL say nothing about a frame in it, so
+such a page is kept out in other ways:
+
+- a `ridesync://` request must carry, in its `Ride-Key` header, a key made at
+  startup (`sync_key` in `lib.rs`). The init script declares it as a constant of
+  the block that holds the shim, so no page can read it. An element such as an
+  image cannot send a header at all;
+- the init script runs in the top frame only, as WebView2 runs it in every frame;
+- the frame (`src/html_output.js`) is sandboxed without `allow-same-origin`, so
+  its page has an opaque origin and cannot read or navigate the session window.
+  The sandbox belongs to the frame and still holds when the page redirects;
+- Tauri refuses a command from an opaque origin ("Origin header is not a valid
+  URL"). Only the sandbox gives this protection. Tauri's key does not: WebView2
+  runs Tauri's own startup scripts in frames too, so there a page has
+  `window.__TAURI_INTERNALS__` and can read the key from a request that Tauri
+  sends;
+- `html_frame.html` is what the frame loads. It writes the HTML into itself, and
+  its policy lets that HTML run inline script but use only web addresses, and no
+  unencrypted WebSocket. `frame-src` in `index.html` lets a frame show only web
+  pages and the app's own. The frame page does nothing unless its origin is
+  opaque, and it asks for the HTML with a token from its address, so a site the
+  frame moves on to is not given it.
+
+In browser-only Ride Dyalog accepts no new connection during a session. There
+`src/init.js` loads `html_frame.html` in a hidden frame before it connects, and
+that page opens the others from a copy of itself in memory. It has to be that
+page which opens them, as a `blob:` page takes the policy of the page that
+navigates to it.
+
 Text from the interpreter that reaches markup (dialog options, workspace
 explorer names, remembered task dialog keys) is escaped where it is inserted.
 GoldenLayout's tab and drag-proxy titles are set as text (`src/ide.js`), and
 toasts escape their message and title (`toastr.options.escapeHtml` in
 `src/pre_init.js`); a toast built from elements opts out for itself.
 
-Every page states `script-src 'self'`, so markup that does reach a page cannot
-run script: a script element with text, an event handler attribute and a
-`javascript:` URL are all refused. The pages therefore carry no inline script
-of their own; what each needs is a file under `src/` (`*_page.js`,
-`browser_globals_*.js`, `monaco_globals.js`). `tests-node/page-script-policy.js`
-checks every page, and `test/script-policy.js` checks the running windows.
+Every page but `html_frame.html` states `script-src 'self'`, so markup that
+does reach a page cannot run script: a script element with text, an event
+handler attribute and a `javascript:` URL are all refused. The pages therefore
+carry no inline script of their own; what each needs is a file under `src/`
+(`*_page.js`, `browser_globals_*.js`, `monaco_globals.js`).
+`tests-node/page-script-policy.js` checks every page, and
+`test/script-policy.js` checks the running windows.
 
 Ride's frontend changes:
 

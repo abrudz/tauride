@@ -106,6 +106,16 @@ test('Getting Started keeps its width when the window is widened', async (t) => 
   keeps(t, await resize(c, 1500), { gst }, 'in the wider window');
 });
 
+test('the HTML pane keeps its width when the window is widened and narrowed', async (t) => {
+  const c = t.context.app.client;
+  await c.execute(() => { D.prf.htmlOutput('pane'); D.ide.exec(["      {}3500⌶'<b>x</b>'"], 0); });
+  await c.waitUntil(() => c.execute(() => D.ide.gl.root.getComponentsByName('htm').length > 0), WAIT);
+  const { htm, all } = await settled(c);
+  t.true(near(htm, all / 2, 30), `it opens ${htm} px wide in a layout of ${all}`);
+  keeps(t, await resize(c, 1500), { htm }, 'in the wider window');
+  keeps(t, await resize(c, 800), { htm }, 'in the narrower window');
+});
+
 test('a width set with the splitter is kept when the window is resized', async (t) => {
   const c = t.context.app.client;
   await show(c, 'wse', 'sistack');

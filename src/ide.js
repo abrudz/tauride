@@ -319,7 +319,7 @@ D.IDE = function IDE(opts = {}) {
   // The panels at the sides of the Session keep their widths in pixels: the width wanted for 'wse'
   // is ide.wsew, and so on. GoldenLayout keeps percentages of the row, which stay the same when the
   // window is resized, so fitPanels sets them again after each change of the layout.
-  const PANELS = ['wse', 'threads', 'sistack', 'gst'];
+  const PANELS = ['wse', 'threads', 'sistack', 'gst', 'htm'];
   const LEAST_WIDTH = 100; // of the Session, and of the editors beside it
   const fitted = {}; // the widths that fitPanels gave, which can be less than those wanted
   // The row that a panel is at a side of, and the item of that row that holds the panel. A panel
@@ -616,6 +616,12 @@ D.IDE = function IDE(opts = {}) {
     c.getElement().append(u.dom);
     return u;
   }
+  function HTM(c) {
+    const dom = document.createElement('div');
+    dom.className = 'html_pane';
+    c.getElement().append(dom);
+    return { container: c, dom };
+  }
   // A maximised item is detached from its parent's layout, but adding or removing a sibling makes
   // the parent resize it to its unmaximised slot. Refit it to the viewport, as GoldenLayout does
   // on a window resize.
@@ -655,6 +661,7 @@ D.IDE = function IDE(opts = {}) {
   function NB(c, state) { return D.nb.mount(c, state); }
   gl.registerComponent('nb', NB);
   gl.registerComponent('gst', GST);
+  gl.registerComponent('htm', HTM);
   // A pane drop, a panel toggle or a maximise/restore click re-parents DOM and drops the keyboard
   // focus to body. Put it back on what held it, only if nothing else has taken it since.
   const focusLost = () => {
@@ -715,6 +722,10 @@ D.IDE = function IDE(opts = {}) {
         x.middleClick = toggle;
         cls.off('click').click(toggle);
       }
+        break;
+      case 'htm':
+        x.middleClick = ide.closeHtmlPane;
+        cls.off('click').click(ide.closeHtmlPane);
         break;
       case 'gst':
         x.middleClick = ide.hideGettingStarted;
@@ -840,6 +851,7 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   });
   D.prf.menu(updMenu);
+  D.prf.htmlOutput(updMenu);
   D.prf.keys(updMenu);
   if (window.__RIDE__) {
     D.prf.agent(updMenu);
@@ -862,6 +874,11 @@ D.IDE = function IDE(opts = {}) {
     updMenu();
   });
   D.prf.matchBrackets((x) => { eachWin((w) => { !w.bwId && w.matchBrackets(!!x); }); });
+  // Whether Threads or SI Stack ends the row p; other panes go before them.
+  const endsInDebug = (p) => {
+    const end = p.contentItems[p.contentItems.length - 1];
+    return !!end && ['threads', 'sistack'].some((name) => end.getComponentsByName(name).length > 0);
+  };
   // Puts a new panel above or below the panel `mate`, in half of its height, if that one stands
   // alone at the side of a row.
   const joinPanel = (mate, config, above) => {
@@ -913,7 +930,8 @@ D.IDE = function IDE(opts = {}) {
       row.addChild(p, 0, true); row.callDownwards('setSize');
       p = row;
     }
-    p.addChild(config, left ? 0 : p.contentItems.length);
+    const beforeEnd = !['threads', 'sistack'].includes(compName) && endsInDebug(p);
+    p.addChild(config, left ? 0 : p.contentItems.length - beforeEnd);
     // // D.ide.wins[0].me.scrollTo(si.left,si.top)
     ide[`${compName}w`] = w;
     ide.fitPanels();
@@ -953,6 +971,25 @@ D.IDE = function IDE(opts = {}) {
   ide.hideGettingStarted = () => {
     togglePanel(0, 'gst');
     updMenu();
+  };
+  let htmlPage; // the page in the HTML pane
+  ide.closeHtmlPane = () => {
+    togglePanel(0, 'htm');
+    htmlPage && htmlPage.close();
+    htmlPage = null;
+  };
+  const showHtmlPane = ({ html, title }) => {
+    const se = ide.wins[0];
+    const pane = () => gl.root.getComponentsByName('htm')[0];
+    if (!pane()) {
+      gl._maximisedItem && ide.toggleMaximise(gl._maximisedItem);
+      togglePanel(1, 'htm', title, 0, se.dom.clientWidth / 2);
+    }
+    const { container, dom } = pane();
+    container.setTitle(title);
+    htmlPage && htmlPage.close();
+    htmlPage = D.htmlPage(html, title, ['mousemove', 'mousedown', 'wheel']);
+    dom.append(htmlPage.dom);
   };
   if (!ide.floating) {
     D.prf.wse(toggleWSE);
@@ -1228,9 +1265,7 @@ D.IDE = function IDE(opts = {}) {
         }
       }
       // The first editor goes before the debug panels when those end the row.
-      const end = p.contentItems[p.contentItems.length - 1];
-      const beforeEnd = !tc && !bro && !!end
-        && ['threads', 'sistack'].some((name) => end.getComponentsByName(name).length > 0);
+      const beforeEnd = !tc && !bro && endsInDebug(p);
       const ind = p.contentItems.length - beforeEnd;
       p.addChild({
         type: 'component',
@@ -1246,42 +1281,11 @@ D.IDE = function IDE(opts = {}) {
     },
     ShowHTML(x) {
       if (D.nb && D.nb.claimsHTML()) return;
-      if (D.el) {
-        const fs = nodeRequire('fs');
-        const path = nodeRequire('path');
-        // In the config directory: the temp directory is shared between users on Linux.
-        const file = path.join(D.el.app.getPath('userData'), 'ib3500.html');
-        fs.existsSync(file) && fs.rmSync(file, { force: true });
-        const html = `<?xml version="1.0" encoding="UTF-8"?>${x.html}`;
-        fs.writeFileSync(file, html, { encoding: 'utf8', mode: 0o600 });
-        let w = ide.w3500;
-        if (w) {
-          w.navigate(`file://${file}`);
-        } else {
-          w = D.wm.create({
-            width: 800,
-            height: 500,
-            webPreferences: {
-              contextIsolation: true,
-              nodeIntegration: false,
-            },
-          }, `file://${file}`);
-          ide.w3500 = w;
-          w.onClosed(() => { if (ide.w3500 === w) delete ide.w3500; });
-        }
-        w.setTitle(x.title || '3500 I-beam');
-      } else {
-        const init = () => {
-          ide.w3500.document.body.innerHTML = x.html;
-          ide.w3500.document.getElementsByTagName('title')[0].innerHTML = D.util.esc(x.title || '3500⌶');
-        };
-        if (ide.w3500 && !ide.w3500.closed) {
-          ide.w3500.focus(); init();
-        } else {
-          ide.w3500 = window.open('empty.html', '3500 I-beam', 'width=800,height=500');
-          ide.w3500.onload = init;
-        }
-      }
+      const place = D.htmlPlace();
+      const title = x.title || '3500⌶';
+      if (place === 'pane') { showHtmlPane({ html: x.html, title }); return; }
+      if (place === 'session') { ide.wins[0].showHTML(x.html, title); return; }
+      D.showHtmlWindow(x.html, x.title, place === 'windows');
     },
     TaskDialog(x) {
       D.util.taskDialog(x, (r) => {
