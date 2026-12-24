@@ -1,0 +1,47 @@
+#rbn {
+	background: @LB_BG_COL;
+	border-bottom: 1px solid @GL_SPLITTER_TOP;
+}
+.rbn_group, .rbn_scroll {
+	border-color: @GL_SPLITTER_TOP;
+}
+.rbn_item, .rbn_more, .rbn_scroll {
+	&, &:disabled {
+		background: transparent;
+		color: @LABEL_COL;
+	}
+	&:hover:not(:disabled) {
+		background: @MENU_HOVER;
+		color: @MENU_FG;
+	}
+	&:active:not(:disabled) {
+		background: @LB_BUTTON_PRESSED_BG;
+		color: white;
+	}
+}
+// Opaque, as it is over the groups.
+.rbn_scroll:not(:hover) {
+	background: @LB_BG_COL;
+}
+.rbn_more[aria-expanded=true] {
+	background: @MENU_HOVER;
+	color: @MENU_FG;
+}
+.rbn_glyph {
+	color: @THEME_WIN_FG;
+	.rbn_item:active & {
+		color: white;
+	}
+}
+.rbn_icon {
+	color: @THEME_WIN_FG;
+	opacity: 0.6;
+	.rbn_more:active & {
+		color: white;
+	}
+}
+#rbn_fold {
+	background: @MENU_BOX_BG;
+	border-color: @MENU_BORDER;
+	color: @MENU_FG;
+}

@@ -264,6 +264,7 @@
     QIT() { D.quit(); },
     ASW: D.prf.autoStatus.toggle,
     LBR: D.prf.lbar.toggle,
+    RBN: D.prf.ribbon.toggle,
     TTB: D.prf.showEditorToolbar.toggle,
     SBR: D.prf.sbar.toggle,
     SSW: D.prf.statusWindow.toggle,

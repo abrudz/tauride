@@ -524,6 +524,7 @@ D.Ed.prototype = {
   insert(ch) {
     this.isReadOnly || this.me.trigger('editor', 'type', { text: ch });
   },
+  enclose(item) { this.isReadOnly || D.util.enclose(this.me, item); },
   saved(err, explained = false) {
     const ed = this;
     if (err) {
