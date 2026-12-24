@@ -142,6 +142,21 @@ for (const name of ['Aaa', 'session']) {
   });
 }
 
+test('one click gives a maximised session the keyboard after a panel that opened restored it', async (t) => {
+  const c = t.context.app.client;
+  await edit(c, 'Aaa');
+  await clickIn(c, 'session');
+  await focused(c, 'session');
+  await c.execute(() => D.commands.ZM(D.ide.wins[0].me));
+  await c.waitUntil(() => isMaximised(c), WAIT);
+  await focused(c, 'session'); // ZM gives the focus back after a delay
+  await c.execute(() => { D.prf.threads(1); });
+  await focused(c, 'Aaa'); // the editor used last
+  t.false(await isMaximised(c), 'the layout is restored');
+  await clickIn(c, 'session');
+  await takesKeys(t, c, 'session', 'xyz');
+});
+
 // A window without the system focus sends no blur event either.
 tauriOnly(test, 'floating windows')('a maximised session gets the focus back from an editor in a floating window', async (t) => {
   const c = t.context.app.client;

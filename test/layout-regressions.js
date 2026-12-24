@@ -63,7 +63,7 @@ tauriTest('#206 saving a remembered window position leaves editWins.getDefault()
 // The session has no tab header, so ZM is what maximises it. A stop focuses the session, which
 // restores the layout.
 tauriTest('#204 a docked tracer opening while the session is maximised restores a layout that fills the window', async (t) => {
-  const ctx = await start(t, { wse: 1, dbg: 1 });
+  const ctx = await start(t, { wse: 1, threads: 1, sistack: 1 });
   for (const action of [
     { type: 'openTracer' }, { type: 'close', via: 'CAW' }, { type: 'maximise', id: 'session' },
     {
@@ -116,7 +116,7 @@ tauriTest('closing one tab of a maximised stack leaves the others maximised', as
 // the editor left of the Workspace Explorer and squeezed the session at narrow widths.
 // A maximised session is restored first, as opening an editor reveals it.
 const sharesPanelRow = async (t, { maximise, ...size }) => {
-  const ctx = await start(t, { wse: 1, dbg: 1 });
+  const ctx = await start(t, { wse: 1, threads: 1, sistack: 1 });
   await act(ctx, { type: 'resize', target: 'main', ...size });
   // GoldenLayout has taken the new size before anything opens.
   const sized = (await settle(ctx.app)).windows[0];
@@ -133,15 +133,16 @@ const sharesPanelRow = async (t, { maximise, ...size }) => {
   t.deepEqual(await maximised(ctx.c), { item: false, marked: 0 }, 'nothing is maximised');
   const main = snap.windows[0];
   const of = (kind) => main.ide.panes.find((p) => p.kind === kind).rect;
-  const [wse, session, editor, dbg, tracer] = ['wse', 'session', 'editor', 'dbg', 'tracer'].map(of);
+  const [wse, session, editor, threads, sistack, tracer] = ['wse', 'session', 'editor', 'threads', 'sistack', 'tracer'].map(of);
   const at = `in a ${main.width} px window`;
   const right = (r) => r.left + r.width;
   t.true(right(wse) <= session.left + 1, `the session is right of the Workspace Explorer ${at}`);
   t.true(right(session) <= editor.left + 1, `the editor is right of the session ${at}`);
-  t.true(right(editor) <= dbg.left + 1, `the editor is left of the Debug panel ${at}`);
+  t.true(right(editor) <= threads.left + 1, `the editor is left of Threads ${at}`);
+  t.true(right(editor) <= sistack.left + 1, `the editor is left of SI Stack ${at}`);
   t.true(editor.top + editor.height <= tracer.top + 1, `the editor is above the tracer ${at}`);
   // The session and the editor share what the panels leave, give or take the splitters.
-  const free = main.width - wse.width - dbg.width;
+  const free = main.width - wse.width - threads.width;
   t.true(session.width + editor.width >= free - 30, `session ${session.width} + editor ${editor.width} of ${free} px ${at}`);
   t.true(session.width >= 100, `session is ${session.width} wide ${at}`);
 };

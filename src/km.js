@@ -381,7 +381,14 @@
     TGC(me) { me.trigger('editor', 'editor.action.commentLine'); },
     AO(me) { me.trigger('editor', 'editor.action.addCommentLine'); },
     DO(me) { me.trigger('editor', 'editor.action.removeCommentLine'); },
-    DBG() { D.prf.dbg.toggle(); },
+    THR() { D.prf.threads.toggle(); },
+    SIS() { D.prf.sistack.toggle(); },
+    // Switches both panels, for a saved menu or shortcut made when they were one.
+    DBG() {
+      const on = +!(D.prf.threads() || D.prf.sistack());
+      D.prf.threads(on);
+      D.prf.sistack(on);
+    },
     WSE() { D.prf.wse.toggle(); },
     GST: inSession('GST', () => {
       if (D.ide.gettingStartedOpen()) D.ide.hideGettingStarted();

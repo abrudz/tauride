@@ -74,7 +74,9 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['statusWindow', 0], // show status window
   ['title', '{CAPTION}'], // a.k.a. "caption"
   ['valueTips', 1], // value tips
-  ['dbg', 0], // show debug panel
+  ['dbg', 0], // show the one panel that Threads and SI Stack replace (below)
+  ['threads', 0], // show threads panel
+  ['sistack', 0], // show SI stack panel
   ['sqp', 1], // show quit prompt
   ['squiggleTips', 0],
   ['wrap', 0], // line wrapping in session
@@ -134,7 +136,8 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n  Show Trace/Edit Toolbar  =TTB'
     + '\n  Show Status Bar          =SBR'
     + '\n  Show Workspace Explorer  =WSE'
-    + '\n  Show Debug               =DBG'
+    + '\n  Show Threads             =THR'
+    + '\n  Show SI Stack            =SIS'
     + '\n  Line Wrapping in Session =WRP'
     + '\n  Boxing'
     + '\n    Off                      =SILEX(⎕SE.UCMD\'box off\')'
@@ -261,6 +264,12 @@ if (D.db.getItem('colourSchemeFollowSystem') == null) {
   const isNew = !D.db.length;
   D.prf.colourSchemeFollowSystem(isNew ? 1 : 0);
   if (isNew) D.prf.gettingStarted(1);
+}
+// A profile with the panel that held both lists gets the two panels.
+if (D.prf.dbg()) {
+  D.prf.threads(1);
+  D.prf.sistack(1);
+  D.prf.dbg(0);
 }
 // The integration level (tauri/integration.md): null (Off), 'observe'
 // (Read Only) or 'control' (Full Control). It is kept in two preferences:

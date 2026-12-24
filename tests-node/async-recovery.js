@@ -255,7 +255,7 @@ function explorer() {
   const method = (start, end) => vm.runInContext(`({${text.slice(text.indexOf(start), text.indexOf(end, text.indexOf(start)))}})`, context);
   ide.getValueTip = method('  getValueTip(source,', '  setConnInfo(').getValueTip;
   ide.ValueTip = method('    ValueTip(x)', '    SetHighlightLine(').ValueTip;
-  const mountWSE = vm.runInContext(`${text.slice(text.indexOf('  function WSE(c)'), text.indexOf('  function DBG(c)'))}; WSE`, context);
+  const mountWSE = vm.runInContext(`${text.slice(text.indexOf('  function WSE(c)'), text.indexOf('  function Threads(c)'))}; WSE`, context);
   let mounted;
   const mount = () => {
     const container = {
@@ -279,7 +279,7 @@ function explorer() {
   ide.focusMRUWin = () => {};
   ide.restoreBeforeClose = () => {};
   ide.getMRUWin = () => {};
-  const toggle = vm.runInContext(`${text.slice(text.indexOf('  const togglePanel ='), text.indexOf('  const toggleDBG ='))}; toggleWSE`, context);
+  const toggle = vm.runInContext(`${text.slice(text.indexOf('  const togglePanel ='), text.indexOf('  const toggleThreads ='))}; toggleWSE`, context);
   mount();
   const reply = (id, nodes) => ide.wse.replyTreeList({
     nodeId: id,

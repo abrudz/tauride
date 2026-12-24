@@ -48,6 +48,14 @@ const show = async (c, ...names) => {
   ), WAIT);
   return settled(c);
 };
+const hide = async (c, name) => {
+  await c.execute((n) => { D.prf[n](0); }, name);
+  await c.waitUntil(() => c.execute(
+    (n) => !D.ide.gl.root.getComponentsByName(n).length,
+    name,
+  ), WAIT);
+  return settled(c);
+};
 const edit = async (c, name) => {
   await c.execute((n) => D.ide.exec([`      )ED ${n}`], 0), name);
   await c.waitUntil(() => c.execute(
@@ -75,14 +83,14 @@ const keeps = (t, now, wanted, when) => Object.keys(wanted).forEach((k) => {
 
 test.beforeEach(async (t) => {
   const c = t.context.app.client;
-  await c.execute(() => { D.prf.floating(0); D.prf.wse(0); D.prf.dbg(0); });
+  await c.execute(() => { D.prf.floating(0); D.prf.wse(0); D.prf.threads(0); D.prf.sistack(0); });
   await resize(c, 1000);
 });
 
 test('side panels keep their widths when the window is widened and narrowed', async (t) => {
   const c = t.context.app.client;
-  await show(c, 'wse', 'dbg');
-  const panels = { wse: 200, dbg: 300 };
+  await show(c, 'wse', 'sistack');
+  const panels = { wse: 200, sistack: 300 };
   keeps(t, await widths(c), panels, 'when it opens');
   const wide = await resize(c, 1500);
   keeps(t, wide, panels, 'in the wider window');
@@ -100,48 +108,65 @@ test('Getting Started keeps its width when the window is widened', async (t) => 
 
 test('a width set with the splitter is kept when the window is resized', async (t) => {
   const c = t.context.app.client;
-  await show(c, 'wse', 'dbg');
-  const { dbg } = await split(c, 'dbg', 'left', -100);
-  t.true(near(dbg, 400, 10), `Debug is ${dbg} px wide`);
-  keeps(t, await resize(c, 1500), { wse: 200, dbg }, 'in the wider window');
-  keeps(t, await resize(c, 900), { wse: 200, dbg }, 'in the narrower window');
+  await show(c, 'wse', 'sistack');
+  const { sistack } = await split(c, 'sistack', 'left', -100);
+  t.true(near(sistack, 400, 10), `the SI Stack is ${sistack} px wide`);
+  keeps(t, await resize(c, 1500), { wse: 200, sistack }, 'in the wider window');
+  keeps(t, await resize(c, 900), { wse: 200, sistack }, 'in the narrower window');
   await edit(c, 'Aaa');
-  keeps(t, await widths(c), { wse: 200, dbg }, 'when an editor opens');
+  keeps(t, await widths(c), { wse: 200, sistack }, 'when an editor opens');
 });
+
+for (const [first, second] of [['sistack', 'threads'], ['threads', 'sistack']]) {
+  test(`the column of two panes keeps its width when ${second} opens and either one closes`, async (t) => {
+    const c = t.context.app.client;
+    await show(c, 'wse', first);
+    const width = (await split(c, first, 'left', -100))[first];
+    t.true(near(width, 400, 10), `${first} is ${width} px wide`);
+    const both = { wse: 200, [first]: width, [second]: width };
+    keeps(t, await show(c, second), both, `when ${second} opens`);
+    keeps(t, await resize(c, 1500), both, 'in the wider window');
+    keeps(t, await hide(c, second), { wse: 200, [first]: width }, `when ${second} closes`);
+    keeps(t, await resize(c, 1200), { wse: 200, [first]: width }, 'in the narrower window');
+    keeps(t, await show(c, second), both, `when ${second} opens again`);
+    keeps(t, await hide(c, first), { wse: 200, [second]: width }, `when ${first} closes`);
+    keeps(t, await resize(c, 1000), { wse: 200, [second]: width }, 'with one pane left');
+  });
+}
 
 test('panels that do not fit leave room for the session, and get their widths back', async (t) => {
   const c = t.context.app.client;
-  await show(c, 'wse', 'dbg');
+  await show(c, 'wse', 'sistack');
   const narrow = await resize(c, 480);
   t.true(narrow.session >= 97, `the session is ${narrow.session} px wide`);
-  t.true(narrow.wse > 100 && narrow.dbg > narrow.wse, `the panels share the rest: ${JSON.stringify(narrow)}`);
-  keeps(t, await resize(c, 1000), { wse: 200, dbg: 300 }, 'when there is room again');
+  t.true(narrow.wse > 100 && narrow.sistack > narrow.wse, `the panels share the rest: ${JSON.stringify(narrow)}`);
+  keeps(t, await resize(c, 1000), { wse: 200, sistack: 300 }, 'when there is room again');
 });
 
 test('a panel opened in a narrow window gets its own width in a wide one', async (t) => {
   const c = t.context.app.client;
   await resize(c, 360);
-  const narrow = await show(c, 'dbg');
+  const narrow = await show(c, 'sistack');
   t.true(narrow.session >= 97, `the session is ${narrow.session} px wide`);
-  keeps(t, await resize(c, 1200), { dbg: 300 }, 'in the wide window');
+  keeps(t, await resize(c, 1200), { sistack: 300 }, 'in the wide window');
 });
 
 test('the session and an editor share the rest in the proportion set with their splitter', async (t) => {
   const c = t.context.app.client;
-  await show(c, 'wse', 'dbg');
+  await show(c, 'wse', 'sistack');
   const equal = await edit(c, 'Aaa');
   t.true(near(equal.session, equal.Aaa, 5), `they are equal at first: ${JSON.stringify(equal)}`);
   const before = await split(c, 'session', 'right', 80);
   const share = ({ session, Aaa }) => session / (session + Aaa);
   t.true(share(before) > 0.55, `the session has the greater part: ${share(before)}`);
   const wide = await resize(c, 1500);
-  keeps(t, wide, { wse: 200, dbg: 300 }, 'in the wider window');
+  keeps(t, wide, { wse: 200, sistack: 300 }, 'in the wider window');
   t.true(near(share(wide), share(before), 0.02), `the share is ${share(wide)}, not ${share(before)}`);
 });
 
 test('panels keep their widths when the window is resized while a pane is maximised', async (t) => {
   const c = t.context.app.client;
-  await show(c, 'wse', 'dbg');
+  await show(c, 'wse', 'sistack');
   await edit(c, 'Aaa');
   const maximise = async () => {
     await click(c, await c.execute(() => {
@@ -155,15 +180,15 @@ test('panels keep their widths when the window is resized while a pane is maximi
   t.true(near(maximised.Aaa, maximised.all, 10), 'the editor is maximised');
   const wide = await resize(c, 1500);
   t.true(near(wide.Aaa, wide.all, 10), 'the editor fills the wider window');
-  keeps(t, await maximise(), { wse: 200, dbg: 300 }, 'when the editor is restored');
+  keeps(t, await maximise(), { wse: 200, sistack: 300 }, 'when the editor is restored');
 });
 
 test('a panel below the session is as wide as the session', async (t) => {
   const c = t.context.app.client;
-  await show(c, 'wse', 'dbg');
+  await show(c, 'wse', 'sistack');
   const [from, to] = await c.execute(() => {
     const tab = [...document.querySelectorAll('.lm_tab')]
-      .find((x) => /Debug/.test(x.textContent)).getBoundingClientRect();
+      .find((x) => /SI Stack/.test(x.textContent)).getBoundingClientRect();
     const s = D.ide.wins[0].dom.getBoundingClientRect();
     return [
       { x: tab.left + 20, y: tab.top + tab.height / 2 },
@@ -172,8 +197,8 @@ test('a panel below the session is as wide as the session', async (t) => {
   });
   await drag(c, from, to, { steps: 30 });
   const before = await settled(c);
-  t.true(near(before.dbg, before.session, 5), `Debug is below the session: ${JSON.stringify(before)}`);
+  t.true(near(before.sistack, before.session, 5), `the SI Stack is below the session: ${JSON.stringify(before)}`);
   const wide = await resize(c, 1500);
-  keeps(t, wide, { wse: 200, dbg: wide.session }, 'in the wider window');
+  keeps(t, wide, { wse: 200, sistack: wide.session }, 'in the wider window');
   t.true(wide.session > before.session + 400, `the session has the rest: ${JSON.stringify(wide)}`);
 });

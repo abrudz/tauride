@@ -23,7 +23,8 @@ The View menu includes options that enable the appearance of the Dyalog Session 
 - use the [Ribbon](the_dyalog_development_environment.md/#ribbon) instead of the Language bar
 - show/hide the [Status bar](the_dyalog_development_environment.md/#status-bar)
 - show/hide the [Workspace Explorer](the_dyalog_development_environment.md/#workspace-explorer)
-- show/hide the [debug information window](the_dyalog_development_environment.md/#debug-information-window)
+- show/hide the [Threads](the_dyalog_development_environment.md/#threads-and-si-stack) pane
+- show/hide the [SI Stack](the_dyalog_development_environment.md/#threads-and-si-stack) pane
 - change the font size in all windows in the Session
 - configure the display/functionality of the **Trace/Edit** windows
 
