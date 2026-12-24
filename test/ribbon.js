@@ -5,8 +5,8 @@ const {
 } = require('./_utils');
 const { tauriOnly } = require('./_target');
 
-// The ribbon in the running app. tests-node/ribbon.js covers its content and the choice of what
-// to show at a given width.
+// The ribbon in the running app. tests-node/ribbon.js covers its description and the choice of
+// what to show at a given width. test/ribbon-preferences.js covers its tab in Preferences.
 tfw.init({ src: 'se', interpreter: true });
 
 const timeout = 10000;
@@ -57,6 +57,13 @@ const groups = (c) => c.execute(() => [...I.rbn.querySelectorAll('.rbn_group')].
     .map((e) => e.textContent),
   right: g.getBoundingClientRect().right,
 })));
+
+// Describes the ribbon anew.
+const describe = (c, ...lines) => c.execute((s) => { D.prf.ribbonItems(s); }, lines.join('\n'));
+const setRows = async (c, n) => {
+  await c.execute((x) => { D.prf.ribbonRows(x); }, n);
+  await settled(c);
+};
 
 // The centre and the box of an item, in a group of the ribbon or, without a group, in the
 // fold-out.
@@ -402,7 +409,7 @@ test('a fold-out holds what its group does not show with a label', async (t) => 
   t.is(all.find((g) => g.name === 'Arithmetic').level, 'labelled');
   t.deepEqual(await inFoldOut(c, 'Arithmetic'), ['|', '⌈', '⌊', '○', '∨', '∧']);
   t.is(all.find((g) => g.name === 'Iteration').level, 'compact');
-  t.deepEqual(await inFoldOut(c, 'Iteration'), ['¨', '⍤', '⍣', '.', '⌸', '⌺', '∘.', '[]']);
+  t.deepEqual(await inFoldOut(c, 'Iteration'), ['⍣', '¨', '⍤', '.', '⌸', '⌺', '∘.', '[]']);
 });
 
 test('the π in the label of ○ is italic, and the rest of the label is not', async (t) => {
@@ -485,15 +492,44 @@ test('a group without room for labels opens its fold-out from anywhere on it, an
   t.pass();
 });
 
-test('the ribbon is as high without labels as with them', async (t) => {
+test('the ribbon is as high without labels as with them, whatever its number of rows', async (t) => {
   const c = t.context.app.client;
   await useRibbon(c);
-  const height = () => c.execute(() => I.rbn.offsetHeight);
+  const ROWS = [0, 1, 2, 3, 4, 6];
+  const heights = async () => {
+    const r = [];
+    for (const n of ROWS) {
+      await setRows(c, n);
+      r.push(await c.execute(() => I.rbn.offsetHeight));
+    }
+    return r;
+  };
   await setWidth(c, 1200);
-  const labelled = await height();
+  const labelled = await heights();
   await setWidth(c, 600);
-  t.true((await groups(c)).every((g) => g.level === 'compact'));
-  t.is(await height(), labelled);
+  t.deepEqual(await heights(), labelled);
+});
+
+test('a group without labels has its icon above its short name, whatever the number of rows', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 500);
+  for (const n of [1, 2, 3, 4, 6]) {
+    await setRows(c, n);
+    const all = await groups(c);
+    t.true(all.every((g) => g.level === 'compact'));
+    t.deepEqual(all[1].names, ['*', 'Alg'], `${n} rows`);
+    const [bar, icon, short] = await c.execute(() => [
+      I.rbn, ...I.rbn.querySelector('.rbn_group').querySelectorAll('.rbn_icon,.rbn_short'),
+    ].map((e) => {
+      const { top, bottom } = e.getBoundingClientRect();
+      return { top, bottom };
+    }));
+    const where = `${n} rows: ${JSON.stringify([bar, icon, short])}`;
+    t.true(icon.top >= bar.top - 1 && icon.bottom <= short.top + 1, where);
+    t.true(short.bottom <= bar.bottom + 1, where);
+    t.true(icon.bottom - icon.top >= 14, where);
+  }
 });
 
 // The scroll buttons that show, and the groups in view, in whole or in part, between them.
@@ -629,13 +665,225 @@ test('glyphs that the interpreter lacks are not offered', async (t) => {
   await useRibbon(c);
   await setWidth(c, 1000);
   const combinators = () => inFoldOut(c, 'Combinators');
-  t.deepEqual(await combinators(), ['⍤', '⍥', '∘', '⍛']);
+  t.deepEqual(await combinators(), ['⍥', '⍤', '∘', '⍛']);
   await c.execute(() => D.ide.handlers.ReplyGetLanguageBar({
     entries: [...D.lb.order].filter((x) => x !== '⍛').map((x) => (
       { avchar: x, name: x, helptext: (D.lb.tips[x] || ['', ''])[1].split('\n') }
     )),
   }));
-  t.deepEqual(await combinators(), ['⍤', '⍥', '∘']);
+  t.deepEqual(await combinators(), ['⍥', '⍤', '∘']);
+});
+
+const PHRASES = [
+  'Mine',
+  '  _  {(+⌿⍵)÷≢⍵}  Average',
+  "  _  {⍵,'  '}  Pad",
+  '  _  “”  Quoted',
+  '  _  ┌  Corner',
+];
+
+test('the ribbon follows a change of its description', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await describe(c, 'One', '  _  ⍳  _', 'Func[tion]', '  Left  ⍴  Right', '  _  ⍺  _');
+  t.deepEqual((await groups(c)).map((g) => [g.name, g.level, g.glyphs, g.labels]), [
+    ['One', 'full', ['⍳'], 0], ['Function', 'full', ['⍴', '⍺'], 2],
+  ]);
+  await settled(c);
+});
+
+test('a stored description that does not follow the syntax leaves the default ribbon', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  const names = async () => (await groups(c)).map((g) => g.name);
+  const before = await names();
+  await describe(c, 'One', '  _  ⍳  _');
+  t.deepEqual(await names(), ['One']);
+  await describe(c, 'One', '  ⍳');
+  t.deepEqual(await names(), before);
+});
+
+test('a phrase is typed as it is, with all its spaces', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await describe(c, ...PHRASES);
+  await c.execute(() => D.ide.wins[0].me.focus());
+  await choose(c, "{⍵,'  '}", 'Mine');
+  await sessionEndsWith(c, " {⍵,'  '}");
+  await choose(c, '{(+⌿⍵)÷≢⍵}', 'Mine');
+  await sessionEndsWith(c, " {⍵,'  '}{(+⌿⍵)÷≢⍵}");
+  t.pass();
+});
+
+test('a pair of typographic quotes encloses the selection, and leaves it selected', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await describe(c, ...PHRASES);
+  await c.execute(() => {
+    const { me } = D.ide.wins[0];
+    me.focus();
+    me.trigger('test', 'type', { text: "a'b" });
+    me.trigger('test', 'cursorLeftSelect');
+    me.trigger('test', 'cursorLeftSelect');
+  });
+  await choose(c, '“”', 'Mine');
+  await sessionEndsWith(c, " a“'b”");
+  t.deepEqual(await selected(c), ["'b"]);
+});
+
+test('a phrase shows all its spaces', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await describe(c, ...PHRASES);
+  t.true((await c.execute(() => [...I.rbn.querySelectorAll('.rbn_glyph')].map((e) => e.innerText)))
+    .includes("{⍵,'  '}"));
+});
+
+test('an item that Ride does not know has no tooltip', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await describe(c, ...PHRASES, '  _  ⍴  Rho');
+  const rho = await itemAt(c, '⍴', 'Mine');
+  await pointAt(c, rho, 'RHO (⍴)');
+  await moveTo(c, await itemAt(c, '┌', 'Mine'));
+  await c.waitUntil(() => c.execute(() => I.lb_tip.hidden), {
+    timeout, timeoutMsg: 'the tooltip of the item before it stayed',
+  });
+  // Ten times as long as a tooltip takes to show.
+  await c.execute(() => new Promise((done) => { setTimeout(done, 200); }));
+  t.true(await c.execute(() => I.lb_tip.hidden));
+  await pointAt(c, rho, 'RHO (⍴)');
+});
+
+test('a group can have an icon of its own', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 400);
+  await describe(c, 'My[ phrases]  ⌀', `  _  (+⌿÷≢)  ${'Average '.repeat(20)}`);
+  t.deepEqual((await groups(c)).map((g) => [g.level, g.names]), [['compact', ['⌀', 'My']]]);
+});
+
+// The items of the ribbon (rbn) or of the fold-out (rbn_fold): the lines that the label on the
+// right takes, whether the text and the label are whole, and where the item is.
+const itemsIn = (c, id) => c.execute((bar) => [...I[bar].querySelectorAll('.rbn_item')].map((b) => {
+  const [text, label] = [b.querySelector('.rbn_glyph'), b.querySelector('.rbn_label:last-child')];
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  const { top, bottom, height } = b.getBoundingClientRect();
+  return {
+    text: text.textContent,
+    lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
+    whole: [text, label]
+      .every((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= height + 1),
+    top,
+    bottom,
+  };
+}), id);
+const LONG = 'Average with super long explanation lorem ipsum dolor sit amet';
+
+test('a label too long for the window wraps, and its item stays whole', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 400);
+  await describe(c, 'Mine', `  _  (+⌿÷≢)  ${LONG}, ${LONG}`, '  _  ⍳  Short');
+  await foldedOut(c, 'Mine');
+  const [long, short] = await itemsIn(c, 'rbn_fold');
+  t.true(long.lines > 1, `the label has ${long.lines} line`);
+  t.deepEqual([long.whole, short.whole, short.lines], [true, true, 1]);
+  t.true(short.top >= long.bottom - 1, 'the next item is below it');
+  t.true(await c.execute(() => {
+    const f = I.rbn_fold;
+    const { left, right } = f.getBoundingClientRect();
+    return left >= 0 && right <= window.innerWidth && f.scrollWidth <= f.clientWidth;
+  }), 'the fold-out is in view');
+});
+
+test('a long label stays on one line when there is room', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 1200);
+  const item = `  _  (+⌿÷≢)  ${LONG}`;
+  await describe(c, 'Mine', item);
+  t.deepEqual((await itemsIn(c, 'rbn')).map((x) => [x.lines, x.whole]), [[1, true]]);
+  // At the right end, where the fold-out has room only further to the left.
+  await describe(c, await c.execute(() => D.prf.ribbonItems.getDefault()), 'Mine', item);
+  await foldedOut(c, 'Dfns & Dops');
+  await foldedOut(c, 'Mine');
+  t.deepEqual((await itemsIn(c, 'rbn_fold')).map((x) => [x.lines, x.whole]), [[1, true]]);
+});
+
+test('an item is never cut off, on the ribbon or in a fold-out', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 1200);
+  await describe(c, 'Mine', `  _  ${'⍳'.repeat(60)}  Long`);
+  t.deepEqual((await itemsIn(c, 'rbn')).map((x) => x.whole), [true]);
+  await setWidth(c, 400);
+  await foldedOut(c, 'Mine');
+  t.deepEqual((await itemsIn(c, 'rbn_fold')).map((x) => x.whole), [true]);
+  t.true(await c.execute(() => {
+    const f = I.rbn_fold;
+    f.scrollLeft = 10000;
+    const label = f.querySelector('.rbn_label:last-child').getBoundingClientRect();
+    return Math.max(label.right, f.getBoundingClientRect().right) <= window.innerWidth;
+  }), 'the fold-out scrolls to the end of the item');
+});
+
+test('the ribbon has as many rows as the preference says', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 1200);
+  const measure = async (n) => {
+    await setRows(c, n);
+    return c.execute(() => ({
+      height: I.rbn.offsetHeight,
+      rows: I.rbn.querySelector('.rbn_group .rbn_column').children.length,
+    }));
+  };
+  const measured = [];
+  for (const n of [1, 2, 4, 6]) measured.push(await measure(n));
+  const [one, two, four, six] = measured;
+  t.deepEqual(measured.map((x) => x.rows), [1, 2, 4, 6]);
+  const row = two.height - one.height;
+  t.true(row > 10, `a row is ${row} px high`);
+  t.true(Math.abs(four.height - two.height - 2 * row) <= 2, `${four.height} px with four rows`);
+  t.true(Math.abs(six.height - four.height - 2 * row) <= 2, `${six.height} px with six rows`);
+});
+
+test('without rows, a group is its name, with every item in its fold-out', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 1200);
+  await setRows(c, 0);
+  const all = await groups(c);
+  t.is(all.length, 14);
+  t.true(all.every((g) => !g.glyphs.length && !g.labels && g.names.length === 1));
+  t.is(all[0].names[0], 'Arithmetic');
+  t.deepEqual(await inFoldOut(c, 'Sets'), ['∪', '∩', '~', '≠', '(∪~∩)']);
+});
+
+test('a stored number of rows that makes no sense leaves the default', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  const height = () => c.execute(() => I.rbn.offsetHeight);
+  const normal = await height();
+  for (const n of [-1, 2.5, 'many']) {
+    await setRows(c, 1);
+    t.true(await height() < normal);
+    await setRows(c, n);
+    t.is(await height(), normal, `${n} rows`);
+  }
+});
+
+test('a ribbon with fewer items in each group than rows is as high as any', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  const height = () => c.execute(() => I.rbn.offsetHeight);
+  const normal = await height();
+  await describe(c, 'Mine', '  _  ⍳  Index', 'Yours', '  _  ⍴  Shape', '  _  ⍺  Left');
+  t.deepEqual((await groups(c)).map((g) => g.level), ['full', 'full']);
+  t.is(await height(), normal);
+  await settled(c);
 });
 
 // Has the interpreter name another version of itself. With apiVersion 0 no log is asked for.
@@ -663,11 +911,9 @@ test('the tooltip of brackets does not mention array notation before Dyalog 20.0
   t.false((await c.execute(() => I.lb_tip_text.textContent)).includes('⋄'));
 });
 
-tauriOnly(test, 'floating windows')('the ribbon of a floating editor follows the version of the interpreter', async (t) => {
-  const c = t.context.app.client;
+// Opens a floating editor, and returns the handle of its window, which is then the current one.
+const floatingEditor = async (c) => {
   const main = await c.getWindowHandle();
-  await useRibbon(c);
-  await identify(c, '19.0.50027');
   await c.execute(() => {
     D.prf.floating(1);
     D.send('Edit', {
@@ -686,6 +932,15 @@ tauriOnly(test, 'floating windows')('the ribbon of a floating editor follows the
     }
     return false;
   }, { timeout, timeoutMsg: 'the floating editor did not open' });
+  return floating;
+};
+
+tauriOnly(test, 'floating windows')('the ribbon of a floating editor follows the version of the interpreter', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  await useRibbon(c);
+  await identify(c, '19.0.50027');
+  const floating = await floatingEditor(c);
   const arrays = (n) => c.waitUntil(async () => await c.execute(() => ['[⋄]', '(⋄)', '(:)']
     .filter((x) => [...I.rbn.querySelectorAll('.rbn_item')].some((b) => b.dataset.text === x)).length) === n, {
     timeout, timeoutMsg: `the floating ribbon does not have ${n} items of array notation`,
@@ -695,6 +950,21 @@ tauriOnly(test, 'floating windows')('the ribbon of a floating editor follows the
   await identify(c, '21.0.55109');
   await c.switchToWindow(floating);
   await arrays(3);
+  await c.switchToWindow(main);
+  t.pass();
+});
+
+tauriOnly(test, 'floating windows')('the ribbon of a floating editor follows its description', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  await useRibbon(c);
+  const floating = await floatingEditor(c);
+  await c.switchToWindow(main);
+  await describe(c, 'Mine', '  _  ⍳  Index');
+  await c.switchToWindow(floating);
+  await c.waitUntil(async () => (await groups(c)).map((g) => g.name).join() === 'Mine', {
+    timeout, timeoutMsg: 'the floating ribbon did not follow the description',
+  });
   await c.switchToWindow(main);
   t.pass();
 });
