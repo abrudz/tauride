@@ -87,6 +87,7 @@ function setup({ silex = null, version, prefs = {} } = {}) {
         exec: (...args) => executed.push(args),
       },
     },
+    setVersion() {},
     updTitle() {},
     updateInputState() {},
     updPW() {},

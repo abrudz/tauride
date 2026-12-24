@@ -3,6 +3,7 @@ const { Key } = require('webdriverio');
 const {
   sessionLastLines, inWin, tfw, keys, click, moveTo,
 } = require('./_utils');
+const { tauriOnly } = require('./_target');
 
 // The ribbon in the running app. tests-node/ribbon.js covers its content and the choice of what
 // to show at a given width.
@@ -89,11 +90,12 @@ const foldedOut = async (c, name) => {
   await c.waitUntil(async () => !(await folded(c)), { timeout, timeoutMsg: 'the fold-out did not open' });
 };
 
-// Clicks an item, in the fold-out if its group has no room for labels.
+// Clicks an item, in the fold-out if its group has no room for it.
 const choose = async (c, text, name) => {
-  const { level } = (await groups(c)).find((g) => g.name === name);
-  if (level === 'compact') await foldedOut(c, name);
-  await click(c, await itemAt(c, text, level === 'compact' ? undefined : name));
+  const { glyphs } = (await groups(c)).find((g) => g.name === name);
+  const shown = glyphs.includes(text);
+  if (!shown) await foldedOut(c, name);
+  await click(c, await itemAt(c, text, shown ? name : undefined));
 };
 
 // The items in the fold-out of a group, which is then closed again.
@@ -111,6 +113,12 @@ const sessionEndsWith = async (c, expected) => {
     timeout, timeoutMsg: `the input line does not end with ${expected}`,
   });
 };
+
+// The selected texts in a window.
+const selected = (c, win = 0) => c.execute((id) => {
+  const { me } = D.ide.wins[id];
+  return me.getSelections().map((range) => me.getModel().getValueInRange(range));
+}, win);
 
 test('RBN swaps the language bar for the ribbon and back', async (t) => {
   const c = t.context.app.client;
@@ -152,14 +160,14 @@ test('brackets take the caret inside', async (t) => {
   const c = t.context.app.client;
   await useRibbon(c);
   await c.execute(() => D.ide.wins[0].me.focus());
-  await choose(c, '()', 'Enclosures');
+  await choose(c, '()', 'Execution');
   await sessionEndsWith(c, '()');
   await keys(c, 'x');
   await sessionEndsWith(c, '(x)');
   t.pass();
 });
 
-test('brackets enclose the selection', async (t) => {
+test('brackets enclose the selection, and leave it selected', async (t) => {
   const c = t.context.app.client;
   await useRibbon(c);
   await c.execute(() => {
@@ -168,9 +176,9 @@ test('brackets enclose the selection', async (t) => {
     me.trigger('test', 'type', { text: 'ab' });
     me.trigger('test', 'cursorLeftSelect');
   });
-  await choose(c, '[]', 'Enclosures');
+  await choose(c, '[]', 'Iteration');
   await sessionEndsWith(c, 'a[b]');
-  t.pass();
+  t.deepEqual(await selected(c), ['b']);
 });
 
 test('brackets enclose each of several selections, as one step for Undo', async (t) => {
@@ -183,11 +191,84 @@ test('brackets enclose each of several selections, as one step for Undo', async 
     const line = me.getModel().getLineCount();
     me.setSelections([[7, 9], [10, 13]].map(([a, b]) => new monaco.Selection(line, a, line, b)));
   });
-  await choose(c, '()', 'Enclosures');
+  await choose(c, '()', 'Execution');
   await sessionEndsWith(c, ' (ab) (cde)');
+  t.deepEqual(await selected(c), ['ab', 'cde']);
   await command(c, 'UND');
   await sessionEndsWith(c, ' ab cde');
-  t.pass();
+});
+
+test('an item with a separator has it selected, so that typing replaces it', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await c.execute(() => D.ide.wins[0].me.focus());
+  await choose(c, '[;]', 'Selection');
+  await sessionEndsWith(c, '[;]');
+  t.deepEqual(await selected(c), [';']);
+  await keys(c, 'x');
+  await sessionEndsWith(c, '[x]');
+});
+
+test('an item with a separator takes the selection before it, and leaves both selected', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await c.execute(() => {
+    const { me } = D.ide.wins[0];
+    me.focus();
+    me.trigger('test', 'type', { text: 'ab' });
+    me.trigger('test', 'cursorLeftSelect');
+  });
+  await choose(c, '(⋄)', 'Values');
+  await sessionEndsWith(c, 'a(b⋄)');
+  t.deepEqual(await selected(c), ['b⋄']);
+});
+
+test('quotes double the quotes in the selection, and leave it selected', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await c.execute(() => {
+    const { me } = D.ide.wins[0];
+    me.focus();
+    me.trigger('test', 'type', { text: "can't" });
+    for (let i = 0; i < 5; i += 1) me.trigger('test', 'cursorLeftSelect');
+  });
+  await choose(c, "''", 'Values');
+  await sessionEndsWith(c, " 'can''t'");
+  t.deepEqual(await selected(c), ["can''t"]);
+});
+
+const editor = (c) => c.execute(() => +Object.keys(D.ide.wins).find((id) => +id) || 0);
+// Opens an editor, waits until its text has been formatted and it has the focus, and returns its
+// window number.
+const openEditor = async (c) => {
+  await c.execute(() => D.send('Edit', {
+    win: 0, text: 'ribbonFixture', pos: 0, unsaved: {},
+  }));
+  await c.waitUntil(async () => await editor(c) > 0, { timeout, timeoutMsg: 'the editor did not open' });
+  const id = await editor(c);
+  await c.waitUntil(() => c.execute((x) => {
+    const w = D.ide.wins[x];
+    return !w.firstOpen && w.hasFocus();
+  }, id), { timeout, timeoutMsg: 'the editor did not get its text and the focus' });
+  return id;
+};
+
+test('a selection of several lines stays selected inside an item with a separator', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  const id = await openEditor(c);
+  await c.execute((x) => {
+    const { me } = D.ide.wins[x];
+    me.setValue('r←1 2\n3 4');
+    me.setSelection(new monaco.Selection(1, 3, 2, 4));
+  }, id);
+  await choose(c, '[⋄]', 'Values');
+  await c.waitUntil(async () => /⋄/.test(await c.execute((x) => D.ide.wins[x].me.getValue(), id)), {
+    timeout, timeoutMsg: 'the editor did not take the item',
+  });
+  const lines = (s) => s.split(/\r?\n/);
+  t.deepEqual(lines(await c.execute((x) => D.ide.wins[x].me.getValue(), id)), ['r←[1 2', '3 4⋄]']);
+  t.deepEqual((await selected(c, id)).map(lines), [['1 2', '3 4⋄']]);
 });
 
 // On macOS the app gives the keyboard back to the last used window half a second after the
@@ -198,28 +279,50 @@ const startupFocusDone = (c) => c.execute(async () => {
   if (D.wm) await D.wm.main().isFocused(); // the app asks this before it moves the focus
 });
 
+const find = '.find-widget textarea[aria-label="Find"]';
+// Opens the Find field with some text, all of it selected. The same text is the input line.
+const openFind = async (c, text) => {
+  await c.execute((x) => {
+    const { me } = D.ide.wins[0];
+    me.trigger('test', 'type', { text: x });
+    D.commands.SC(me);
+  }, text);
+  await (await c.$(find)).waitForDisplayed();
+  await c.execute((selector, x) => {
+    const field = document.querySelector(selector);
+    field.focus();
+    field.value = x;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.select();
+  }, find, text);
+};
+
 test('a click types into the Find field when that has the focus', async (t) => {
   const c = t.context.app.client;
   await startupFocusDone(c);
   await useRibbon(c);
-  await c.execute(() => {
-    const { me } = D.ide.wins[0];
-    me.trigger('test', 'type', { text: '⍺⍵' });
-    D.commands.SC(me);
-  });
-  const find = '.find-widget textarea[aria-label="Find"]';
-  await (await c.$(find)).waitForDisplayed();
-  await c.execute((selector) => {
-    const field = document.querySelector(selector);
-    field.focus();
-    field.select();
-  }, find);
+  await openFind(c, '⍺⍵');
   await choose(c, '⍵', 'Dfns & Dops');
   await c.waitUntil(async () => await c.execute((s) => document.querySelector(s).value, find) === '⍵', {
     timeout, timeoutMsg: 'the Find field did not take the glyph',
   });
   t.true(await c.execute((s) => document.activeElement === document.querySelector(s), find));
   t.is((await c.execute(sessionLastLines, 1))[0].trim(), '⍺⍵');
+});
+
+test('quotes in the Find field double the quotes in the selection, and leave it selected', async (t) => {
+  const c = t.context.app.client;
+  await startupFocusDone(c);
+  await useRibbon(c);
+  await openFind(c, "can't");
+  await choose(c, "''", 'Values');
+  await c.waitUntil(async () => await c.execute((s) => document.querySelector(s).value, find) === "'can''t'", {
+    timeout, timeoutMsg: 'the Find field did not take the quotes',
+  });
+  t.is(await c.execute((s) => {
+    const { value, selectionStart, selectionEnd } = document.querySelector(s);
+    return value.slice(selectionStart, selectionEnd);
+  }, find), "can''t");
 });
 
 // Points at an item and returns the boxes of the tooltip, the ribbon and the fold-out.
@@ -244,13 +347,13 @@ test('the tooltip of an item is below the ribbon, clear of the other items', asy
   t.true(tip.left < at.right && tip.right > at.left, 'the tooltip is under its item');
 });
 
-['Structure', 'Enclosures'].forEach((name) => {
+['Structure', 'Dfns & Dops'].forEach((name) => {
   test(`the tooltip of an item in the fold-out of ${name} is beside the fold-out`, async (t) => {
     const c = t.context.app.client;
     await useRibbon(c);
     await setWidth(c, 1000);
     await foldedOut(c, name);
-    const [text, title] = name === 'Structure' ? ['⊖', 'CIRCLE BAR (⊖)'] : ['()', 'PARENTHESES (())'];
+    const [text, title] = name === 'Structure' ? ['⊖', 'CIRCLE BAR (⊖)'] : ['{}', 'BRACES ({})'];
     const [tip, , fold] = await pointAt(c, await itemAt(c, text), title);
     t.true(tip.left >= fold.right - 1 || tip.right <= fold.left + 1, 'the tooltip covers the fold-out');
     t.true(tip.left >= 0 && tip.right <= await c.execute(() => window.innerWidth), 'the tooltip is in view');
@@ -275,7 +378,7 @@ test('while a fold-out is open, only its own items have a tooltip', async (t) =>
   await useRibbon(c);
   const titles = () => c.execute(() => I.rbn.querySelectorAll('[title]').length);
   const before = await titles();
-  t.true(before >= 15, 'each group has its full name as a title');
+  t.true(before >= 14, 'each group has its full name as a title');
   const plus = await itemAt(c, '+', 'Arithmetic');
   await foldedOut(c, 'Arithmetic');
   t.is(await titles(), 0);
@@ -299,7 +402,7 @@ test('a fold-out holds what its group does not show with a label', async (t) => 
   t.is(all.find((g) => g.name === 'Arithmetic').level, 'labelled');
   t.deepEqual(await inFoldOut(c, 'Arithmetic'), ['|', '⌈', '⌊', '○', '∨', '∧']);
   t.is(all.find((g) => g.name === 'Iteration').level, 'compact');
-  t.deepEqual(await inFoldOut(c, 'Iteration'), ['¨', '⍤', '⍣', '.', '∘.', '⌸', '⌺']);
+  t.deepEqual(await inFoldOut(c, 'Iteration'), ['¨', '⍤', '⍣', '.', '⌸', '⌺', '∘.', '[]']);
 });
 
 test('the π in the label of ○ is italic, and the rest of the label is not', async (t) => {
@@ -340,15 +443,7 @@ test('a click elsewhere closes the fold-out', async (t) => {
 test('Escape closes the fold-out and not the editor', async (t) => {
   const c = t.context.app.client;
   await useRibbon(c);
-  const editor = () => c.execute(() => +Object.keys(D.ide.wins).find((id) => +id) || 0);
-  await c.execute(() => D.send('Edit', {
-    win: 0, text: 'ribbonFixture', pos: 0, unsaved: {},
-  }));
-  await c.waitUntil(async () => await editor() > 0, { timeout, timeoutMsg: 'the editor did not open' });
-  const id = await editor();
-  await c.waitUntil(() => c.execute((x) => D.ide.wins[x].hasFocus(), id), {
-    timeout, timeoutMsg: 'the editor did not take the focus',
-  });
+  const id = await openEditor(c);
   await foldedOut(c, 'Iteration');
   await keys(c, Key.Escape);
   await c.waitUntil(() => folded(c), { timeout, timeoutMsg: 'the fold-out stayed open' });
@@ -357,10 +452,10 @@ test('Escape closes the fold-out and not the editor', async (t) => {
   await c.waitUntil(async () => (await c.execute(sessionLastLines, 4)).includes('still open'), {
     timeout, timeoutMsg: 'the Session did not run the marker',
   });
-  t.is(await editor(), id);
+  t.is(await editor(c), id);
   await c.execute((x) => D.ide.wins[x].focus(), id);
   await keys(c, Key.Escape);
-  await c.waitUntil(async () => await editor() === 0, {
+  await c.waitUntil(async () => await editor(c) === 0, {
     timeout, timeoutMsg: 'the next Escape did not close the editor',
   });
 });
@@ -460,7 +555,7 @@ test('a scroll button brings the group at its end to the other end', async (t) =
     state = await scroll(c, '#rbn_right');
     if (state.right) t.is(state.first, last);
   }
-  t.is(state.last, 'Enclosures');
+  t.is(state.last, 'Dfns & Dops');
   for (let i = 0; state.left && i < 15; i += 1) {
     const { first } = state;
     state = await scroll(c, '#rbn_left');
@@ -493,7 +588,7 @@ test('a narrower window shows fewer labels, and every group stays in view', asyn
       const room = await c.execute(() => window.innerWidth);
       return all.every((g) => g.right <= room);
     }, { timeout, timeoutMsg: `the ribbon does not fit ${width} px` });
-    t.is(all.length, 15);
+    t.is(all.length, 14);
     // Groups lose detail from the right.
     all.slice(1).forEach((g, i) => t.true(
       RANK[g.level] - RANK[all[i].level] >= 0,
@@ -541,4 +636,65 @@ test('glyphs that the interpreter lacks are not offered', async (t) => {
     )),
   }));
   t.deepEqual(await combinators(), ['⍤', '⍥', '∘']);
+});
+
+// Has the interpreter name another version of itself. With apiVersion 0 no log is asked for.
+const identify = (c, version) => c.execute((v) => D.ide.handlers.Identify({
+  ...D.remoteIdentification, version: v, apiVersion: 0,
+}), version);
+
+test('array notation is not offered before Dyalog 20.0', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 1000);
+  const values = () => inFoldOut(c, 'Values');
+  t.deepEqual(await values(), ['←', '¯', '⍬', '⍕', '⌷', "''", '[⋄]', '(⋄)', '(:)']);
+  await identify(c, '19.0.50027');
+  t.deepEqual(await values(), ['←', '¯', '⍬', '⍕', '⌷', "''"]);
+});
+
+test('the tooltip of brackets does not mention array notation before Dyalog 20.0', async (t) => {
+  const c = t.context.app.client;
+  await useRibbon(c);
+  await setWidth(c, 1000);
+  await identify(c, '19.0.50027');
+  await foldedOut(c, 'Iteration');
+  await pointAt(c, await itemAt(c, '[]'), 'BRACKETS ([;] [])');
+  t.false((await c.execute(() => I.lb_tip_text.textContent)).includes('⋄'));
+});
+
+tauriOnly(test, 'floating windows')('the ribbon of a floating editor follows the version of the interpreter', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  await useRibbon(c);
+  await identify(c, '19.0.50027');
+  await c.execute(() => {
+    D.prf.floating(1);
+    D.send('Edit', {
+      win: 0, text: 'ribbonFixture', pos: 0, unsaved: {},
+    });
+  });
+  let floating;
+  await c.waitUntil(async () => {
+    for (const handle of (await c.getWindowHandles()).filter((h) => h !== main)) {
+      await c.switchToWindow(handle);
+      if (await c.execute(() => typeof D !== 'undefined' && !!D.ide && !!D.ide.floating
+        && Object.values(D.ide.wins).some((w) => w.name === 'ribbonFixture'))) {
+        floating = handle;
+        return true;
+      }
+    }
+    return false;
+  }, { timeout, timeoutMsg: 'the floating editor did not open' });
+  const arrays = (n) => c.waitUntil(async () => await c.execute(() => ['[⋄]', '(⋄)', '(:)']
+    .filter((x) => [...I.rbn.querySelectorAll('.rbn_item')].some((b) => b.dataset.text === x)).length) === n, {
+    timeout, timeoutMsg: `the floating ribbon does not have ${n} items of array notation`,
+  });
+  await arrays(0);
+  await c.switchToWindow(main);
+  await identify(c, '21.0.55109');
+  await c.switchToWindow(floating);
+  await arrays(3);
+  await c.switchToWindow(main);
+  t.pass();
 });

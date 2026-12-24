@@ -681,7 +681,7 @@ D.Se.prototype = {
   insert(ch) {
     this.isReadOnly || this.me.trigger('editor', 'type', { text: ch });
   },
-  enclose(pair) { this.isReadOnly || D.util.enclose(this.me, pair); },
+  enclose(item) { this.isReadOnly || D.util.enclose(this.me, item); },
   die() { this.me.updateOptions({ readOnly: (this.isReadOnly = true) }); },
   getDocument() { return this.dom.ownerDocument; },
   refresh() { },

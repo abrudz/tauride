@@ -374,15 +374,12 @@ D.IDE = function IDE(opts = {}) {
     // find or replace fields focused?
     if (!w.hasFocus() && fw && [fw._findInput.inputBox, fw._replaceInput.inputBox]
       .some((box) => box.inputElement === ae)) {
-      const { text, back } = D.ribbonCore.typed(
-        s,
-        ae.value.slice(ae.selectionStart, ae.selectionEnd),
-      );
+      const start = ae.selectionStart;
+      const { text, from, to } = D.ribbonCore.typed(s, ae.value.slice(start, ae.selectionEnd));
       D.util.insert(ae, text);
-      ae.selectionStart -= back;
-      ae.selectionEnd = ae.selectionStart;
+      ae.setSelectionRange(start + from, start + to);
       ae.dispatchEvent(new Event('input', { bubbles: true }));
-    } else if (D.ribbonCore.isPair(s)) w.enclose(s);
+    } else if (D.ribbonCore.encloses(s)) w.enclose(s);
     else w.insert(s);
   };
   I.lb.onclick = (x) => {
@@ -408,7 +405,7 @@ D.IDE = function IDE(opts = {}) {
     const c = item.text;
     const k = D.getBQKeyFor(c);
     const s = k && c.charCodeAt(0) > 127 ? `Keyboard: ${D.prf.prefixKey()}${k}\n\n` : '';
-    const [desc, text] = D.ribbonCore.tip(item, D.lb.tips);
+    const [desc, text] = D.ribbonCore.tip(item, D.lb.tips, ide.version);
     reqTip(desc, s + text, place);
   };
   I.lb.onmouseover = (x) => {
@@ -455,7 +452,15 @@ D.IDE = function IDE(opts = {}) {
     }),
     hideTip: leaveItem,
     closeTip() { clearTimeout(ttid); ttid = 0; clearTimeout(tthide); hideTT(); },
+    version: () => ide.version,
   });
+  // The interpreter's version, which the ribbon depends on. The windows of floating editors have
+  // it from the main window.
+  ide.setVersion = (version) => {
+    ide.version = version;
+    ide.ribbon.build();
+    D.ipc && !ide.floating && D.ipc.server.broadcast('version', version);
+  };
 
   const eachWin = (f) => { Object.keys(ide.wins).forEach((k) => { f(ide.wins[k]); }); };
   // Tab titles are names from the interpreter: text, not markup. GoldenLayout

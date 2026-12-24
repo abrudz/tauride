@@ -5,6 +5,7 @@
 //   tip(item, b, fold)  shows the tooltip of the item with button b, in the fold-out or not
 //   hideTip()           hides the tooltip after a moment
 //   closeTip()          hides it at once
+//   version()           the version of the interpreter, if it is known
 D.Ribbon = function Ribbon(hooks) {
   const core = D.ribbonCore;
   const ROWS = 4;
@@ -132,11 +133,12 @@ D.Ribbon = function Ribbon(hooks) {
     });
     showEnds();
   };
-  // Builds the groups from the glyphs that the interpreter supports.
+  // Builds the groups from the items that the interpreter supports.
   this.build = () => {
     this.fold();
     const bundled = D.prf.lbarOrder.getDefault();
-    shown = core.available(core.tabs[0].groups, bundled, D.lb.order).map((group) => {
+    const groups = core.available(core.tabs[0].groups, bundled, D.lb.order, hooks.version());
+    shown = groups.map((group) => {
       const dom = el('div', 'rbn_group');
       dom.dataset.name = group.name;
       dom.setAttribute('role', 'group');

@@ -78,11 +78,14 @@ The ribbon is an alternative to the language bar that shows what the glyphs mean
 
 The glyphs are grouped by meaning, so a glyph with several meanings appears in several groups. A function has its dyadic meaning to the left of the glyph and its monadic meaning to the right. Operators and other syntax have a single label, to the right of the glyph.
 
-Click on an item to type it. Quotes, parentheses, brackets and braces are typed as a pair with the cursor between them; if text is selected, they enclose it. Hover your mouse over an item for a description.
+Click on an item to type it. Hover your mouse over an item for a description. Quotes, parentheses, brackets and braces are typed as a pair:
+
+- `()`, `[]`, `{}` and `''` take the cursor inside. If text is selected, they enclose it, and it stays selected. `''` also doubles each quote in it.
+- `[;]`, `[⋄]`, `(⋄)` and `(:)` have the character in the middle selected, so that typing replaces it. If text is selected, it goes before that character, and both are then selected.
 
 The ribbon shows as much as fits in the width of the window. In a narrower window the groups on the right show fewer items, and then only an icon and a short name. Click on the arrow below a group, or anywhere on its icon, to see the items that are not shown. If there is not even room for all the icons, the ribbon scrolls: use the mouse wheel, or the arrow at either end.
 
-Glyphs that the connected interpreter does not support are not shown.
+Items that the connected interpreter does not support are not shown.
 
 ## Keyboard Mappings for APL Glyphs
 
