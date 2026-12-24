@@ -89,7 +89,7 @@ In a low window, the ribbon leaves two lines of the Session: room for a result a
 
 Items that the connected interpreter does not support are not shown.
 
-The groups, their items and the maximum number of rows can be changed in the [Ribbon tab](customising_your_session.md/#ribbon-tab) of the Preferences dialog box.
+The groups, their items and the maximum number of rows can be changed in the [Ribbon tab](customising_your_session.md/#ribbon-tab) of Preferences.
 
 ## Keyboard Mappings for APL Glyphs
 
@@ -104,7 +104,7 @@ Installing and enabling a set of key mappings allows Dyalog glyphs to be entered
 Information and the requisite downloadable files are available from Dyalog's [APL Fonts and Keyboards](https://www.dyalog.com/apl-font-keyboard.htm) page.
 
 !!!note "Microsoft Windows"
-    If you have the Dyalog Unicode IME installed, then Ride activates it by default. It can be disabled by unchecking the Also enable Dyalog IME checkbox in the [Keyboard tab](customising_your_session.md/#keyboard-tab) of the Preferences dialog box.
+    If you have the Dyalog Unicode IME installed, then Ride activates it by default. It can be disabled by unchecking the Also enable Dyalog IME checkbox in the [Keyboard tab](customising_your_session.md/#keyboard-tab) of Preferences.
 
     If Dyalog is not installed on the machine that Ride is running on, then the Dyalog Unicode IME can be downloaded and installed from Dyalog's [APL Fonts and Keyboards](https://www.dyalog.com/apl-font-keyboard.htm) page.
 
