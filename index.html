@@ -274,6 +274,12 @@
   <a id=lb_prf class=tb_btn href=# title=Preferences><span class="fas fa-keyboard"></span></a>
   <div id=lb_inner></div>
 </div>
+<div id=rbn hidden>
+  <div id=rbn_groups></div>
+  <button id=rbn_left class=rbn_scroll type=button tabindex=-1 aria-label="Scroll left" hidden></button>
+  <button id=rbn_right class=rbn_scroll type=button tabindex=-1 aria-label="Scroll right" hidden></button>
+</div>
+<div id=rbn_fold hidden><div id=rbn_fold_name></div><div id=rbn_fold_items></div></div>
 <div id=lb_tip hidden><div id=lb_tip_desc></div><hr><div id=lb_tip_body><pre id=lb_tip_text></pre></div></div>
 <div id=sb hidden>
   <div id=sb_left >
@@ -1002,6 +1008,8 @@
 <script src=src/se.js         ></script>
 <script src=src/bq.js         ></script>
 <script src=src/km.js         ></script>
+<script src=src/ribbon_core.js></script>
+<script src=src/ribbon.js     ></script>
 <script src=src/ide_core.js   ></script>
 <script src=src/ide.js        ></script>
 <script src=src/ipc.js        ></script>
