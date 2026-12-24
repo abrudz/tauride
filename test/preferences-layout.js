@@ -1,5 +1,6 @@
 const test = require('ava');
 const { tfw } = require('./_utils');
+const { target } = require('./_target');
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -68,7 +69,8 @@ const RESETS = {
 };
 const middle = (b) => (b.top + b.bottom) / 2;
 
-[640, 480].forEach((height) => {
+// The Preferences window of the desktop app is at least 600 high (src/init.js).
+[640, target === 'zf' ? 480 : 600].forEach((height) => {
   test(`Preferences content fits between the tabs and the buttons, ${height} high (#335)`, async (t) => {
     const c = t.context.app.client;
     await openPreferences(c, 1000, height);
