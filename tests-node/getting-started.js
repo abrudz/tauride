@@ -531,6 +531,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     },
     wse: { refresh() {} },
     focusMRUWin: () => log.push(['focusMRUWin']),
+    refreshStats() {},
     getMRUWin() {},
     toggleMaximise: (item) => item.toggleMaximise(),
   };
@@ -538,7 +539,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
   D.ide = ide;
   vm.runInNewContext([
     part('  ide.restoreBeforeClose =', '  gl.registerComponent('),
-    part('  const togglePanel =', '  // Restore editor focus only while'),
+    part('  const joinPanel =', '  // Restore editor focus only while'),
   ].join('\n'), {
     D,
     ide,
@@ -546,6 +547,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     updMenu: () => menu.push(ide.gettingStartedOpen()),
     toggleStats() {},
     restoreFocus() {},
+    saveWidths() {},
     setTimeout: (f, ms) => timers.push([f, ms]),
   });
   return {
@@ -587,20 +589,20 @@ test('the pane opens at startup only if its expressions fit in half of the Sessi
   assert.equal(start(540).ide.GSTwidth, 270);
   assert.deepEqual(start(539).stacks(), ['session']);
   assert.equal(start(800, { wse: 1 }).ide.GSTwidth, 300);
-  const narrow = start(800, { wse: 1, dbg: 1 });
-  assert.deepEqual(narrow.stacks(), ['wse', 'session', 'dbg']);
+  const narrow = start(800, { wse: 1, sistack: 1 });
+  assert.deepEqual(narrow.stacks(), ['wse', 'session', 'sistack']);
   assert.equal(narrow.D.prf.gettingStarted(), 1, 'it opens at a later start in a wider window');
   narrow.ide.showGettingStarted();
   assert.equal(narrow.ide.GSTwidth, 150, 'it opens at any width when it is asked for');
 });
 
 test('the other panels keep their widths and sides', () => {
-  const s = docking({ prefs: { wse: 1, dbg: 1 } });
+  const s = docking({ prefs: { wse: 1, sistack: 1 } });
   s.start();
-  assert.equal(s.stacks().indexOf('dbg'), 3);
+  assert.equal(s.stacks().indexOf('sistack'), 3);
   assert.ok(s.stacks().indexOf('wse') < s.stacks().indexOf('session'));
   assert.equal(s.ide.WSEwidth, 200);
-  assert.equal(s.ide.DBGwidth, 300);
+  assert.equal(s.ide.SISTACKwidth, 300);
 });
 
 test('the pane does not open at startup with the preference off or in a floating window', () => {

@@ -31,7 +31,9 @@
       SSW: { checkBoxPref: D.prf.statusWindow },
       WRP: { checkBoxPref: D.prf.wrap },
       WSE: { checkBoxPref: D.prf.wse },
-      DBG: { checkBoxPref: D.prf.dbg },
+      THR: { checkBoxPref: D.prf.threads },
+      SIS: { checkBoxPref: D.prf.sistack },
+      DBG: { checkBoxPref: () => !!(D.prf.threads() || D.prf.sistack()) },
       // Checked while the pane is open. No preference holds that; src/ide.js rebuilds the
       // menu when it changes.
       GST: {

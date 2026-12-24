@@ -87,16 +87,18 @@ The Dyalog keyboard shortcuts that are supported by the Ride are listed below; t
 | SBR* | Toggle Status bar |  | Toggle display of the Status bar at the bottom of the Session window and floating Edit / Trace windows. |
 | SC* | Search | macOS: Command-F; Windows/Linux: Control-F | Edit / Trace : Search. To do this, enter `<SC>`, type the string to search for and then enter `<ER>` to find the first occurrence of the string. Enter `<EP>` to clear the field. Also see related `<NX>`, `<PV>` and `<RP>`. |
 | SI* | Strong interrupt | macOS: Control-C | Suspend code execution as soon as possible (generally after completing execution of the primitive currently being processed) |
+| SIS* | Toggle SI Stack |  | Toggle display of the SI Stack pane to the right of the Session window |
 | STL* | Skip to line |  | Trace : Move the current execution marker to the line on which the cursor is positioned |
 | TB* | Tab between windows | <kbd>Ctrl</kbd> + <kbd>Tab</kbd> | Move to next window in loop |
 | TC* | Trace line | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Session : If entered directly after an expression, open a Trace window for that expression (explicit trace). If there is a suspended function on the execution stack, open a Trace window for that function (naked trace). |
 | TGC* | Toggle comment | macOS: Command-/ | Session/Edit : Toggle a comment glyph at the start of the line in which the cursor is located |
+| THR* | Toggle Threads |  | Toggle display of the Threads pane to the right of the Session window |
 | TIP* | Show value tips |  | For the name or glyph under or immediately before the cursor, highlight that name/glyph and display: for a name: its referent (for example, the value of a variable or the code of a function) for a glyph: the name of the glyph, the keyboard shortcut to enter it, its name and examples of its syntax, arguments and result |
 | TL* | Toggle localisation | <kbd>Ctrl</kbd> + <kbd>Up Arrow</kbd> | Edit : For tradfns, the name under the cursor is added to or removed from the list of localised names on the function's header line |
 | TO* | Toggle fold |  | Edit : Open/Close outlined blocks (by default, outlines are shown) |
 | TVB* | Toggle view steps |  | Trace/Edit : Toggle display of an additional column at the left-hand side of the window in which break-points can be set/unset. Hiding this column does not remove any previously-set break points. |
 | TVO* | Toggle view outline |  | Edit : Toggle code folding/outlining for control structures (including `:Section` structures) and functions. When toggled, existing code in an open Edit window is automatically updated to reflect the new rules. |
-| TFR* | Refresh threads |  | Debug information window: Forces a refresh of the Threads area |
+| TFR* | Refresh threads |  | Threads pane: Forces a refresh of the threads, and of the SI Stack pane if that is open |
 | UC | Up cursor | <kbd>Up Arrow</kbd> | Move cursor up one character |
 | UL | Up limit | Linux: <kbd>Ctrl</kbd> + <kbd>Home</kbd> macOS: <kbd>⌘</kbd> + <kbd>Up Arrow</kbd> Windows: <kbd>Ctrl</kbd> + <kbd>Home</kbd> | Session : Move cursor to top left corner of Session log Edit : Move cursor to top left corner of content |
 | US | Up screen | Linux: <kbd>Page Up</kbd> macOS: <kbd>Fn</kbd> + <kbd>Up Arrow</kbd> Windows: <kbd>Page Up</kbd> | Move cursor up one screen |
