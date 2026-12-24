@@ -108,11 +108,9 @@
         document.title = t.innerText;
         d.style = 'width:100%;height:100%';
         d.hidden = 0;
-      } else {
-        d.className += ' web';
       }
     }
-    !D.el && D.util.dlg(d, { w: 765, h: 600 });
+    !D.el && D.util.dlg(d, { w: 765, h: Math.min(600, window.innerHeight) });
     Object.keys(tabs).forEach((i) => { tabs[i].load(); });
     $(typeof tab === 'string' ? `#prf_nav a[href$=${tab}]` : '#prf_nav .sel').mousedown();
   };
