@@ -3,21 +3,22 @@
 	float: right;
 }
 #pmenu {
+	flex-direction: column;
+	&:not([hidden]) {
+		display: flex;
+	}
+	&>div:first-child {
+		display: flow-root;
+		flex: none;
+	}
 	p {
 		margin: 10px 8px;
 	}
 }
 #pmenu_ta_wr {
-	position: absolute;
-	left: 4px;
-	right: 4px;
-	top: 94px;
-	bottom: @PRF_CONTENT_BTM;
-	overflow: hidden;
-	padding: 4px;
-	.web & {
-		top: 120px;
-	}
+	flex: 1;
+	min-height: 0;
+	margin-top: 8px;
 }
 #pmenu_ta {
 	width: 100%;
