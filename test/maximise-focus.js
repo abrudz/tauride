@@ -70,6 +70,17 @@ const takesKeys = async (t, c, name, typed) => {
   t.is(await text(c, name), `${before}${typed}`, `typed text goes to ${name}`);
 };
 
+// On macOS the app gives the keyboard back to the last used window half a second after the
+// session page has started (src/ide.js), which restores a maximised pane. A timer as long that is
+// set later fires later.
+test.beforeEach(async (t) => {
+  await t.context.app.client.execute(async () => {
+    if (!D.mac) return;
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    if (D.wm) await D.wm.main().isFocused(); // the app asks this before it moves the focus
+  });
+});
+
 test('one click gives an editor the keyboard after a tracer restored it from maximised', async (t) => {
   const c = t.context.app.client;
   await exec(c, "⎕FX 'Foo' 'a←1' 'b←2'");
