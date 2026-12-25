@@ -1,7 +1,7 @@
 const test = require('ava');
 const { Key } = require('webdriverio');
 const {
-  tfw, keys, click, clickAt, drag, setFieldValue, openPreferences,
+  tfw, keys, click, clickAt, drag, setFieldValue, openPreferences, setPageSize,
 } = require('./_utils');
 const { target, tauriOnly } = require('./_target');
 
@@ -578,6 +578,7 @@ test('the menu acts on the field that has the focus', async (t) => {
     return [e.selectionStart, e.selectionEnd, e.value.length];
   }), [0, 9, 9]);
   await keys(c, 'typed');
+  await becomes(c, () => document.getElementById('title_inp').value, 'typed');
   await c.execute(() => { D.commands.UND(D.ide.focusedWin.me); });
   await becomes(c, () => document.getElementById('title_inp').value !== 'typed', true);
   await c.execute(() => { D.commands.RDO(D.ide.focusedWin.me); });
@@ -654,9 +655,7 @@ zfTest('Print prints the page alone, with what is typed in it', async (t) => {
 
 test('Preferences fits a small window, where the tabs that have no room are in a list', async (t) => {
   const c = t.context.app.client;
-  if (c.zf) await c.page.setViewportSize({ width: 600, height: 420 });
-  else await c.setWindowRect(null, null, 600, 420);
-  await c.waitUntil(() => c.execute(() => window.innerWidth <= 620), WAIT);
+  await setPageSize(c, 600, 420);
   await openPreferences(c, 'code');
   const box = await c.execute(() => {
     const r = document.getElementById('prf').getBoundingClientRect();
