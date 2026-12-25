@@ -1,7 +1,7 @@
 const test = require('ava');
 const { Key } = require('webdriverio');
 const {
-  sessionLastLines, inWin, tfw, keys, click, moveTo,
+  sessionLastLines, inWin, tfw, keys, click, moveTo, setPageSize,
 } = require('./_utils');
 const { target, tauriOnly } = require('./_target');
 
@@ -34,18 +34,9 @@ const useRibbon = async (c) => {
   await settled(c);
 };
 
-// Sets the size of the page, or of the window around it, and waits for the ribbon to be fitted
-// to it. The panes are sized right after the ribbon (updTopBtm in src/ide.js).
-const setWidth = async (c, width, height = 800) => {
-  if (c.zf) await c.page.setViewportSize({ width, height });
-  else await c.setWindowRect(null, null, width, height);
-  await c.waitUntil(async () => Math.abs(await c.execute(() => window.innerWidth) - width) <= 40, {
-    timeout, timeoutMsg: `the window did not become ${width} px wide`,
-  });
-  await c.waitUntil(() => c.execute(() => D.ide.gl.width === I.ide.clientWidth), {
-    timeout, timeoutMsg: `the panes did not follow the window to ${width} px`,
-  });
-};
+// Sets the size of the page. The ribbon is then fitted to it, as the panes are sized right after
+// the ribbon (updTopBtm in src/ide.js).
+const setWidth = (c, width, height = 800) => setPageSize(c, width, height);
 
 // The groups as shown, from left to right.
 const groups = (c) => c.execute(() => [...I.rbn.querySelectorAll('.rbn_group')].map((g) => ({
@@ -139,6 +130,25 @@ test('RBN swaps the language bar for the ribbon and back', async (t) => {
   await command(c, 'RBN');
   t.deepEqual(await visible(c), { bar: true, ribbon: false });
   await settled(c);
+});
+
+['RBN', 'LBR'].forEach((code) => {
+  test(`a tooltip of the language bar closes with it on ${code}`, async (t) => {
+    const c = t.context.app.client;
+    const boxes = () => c.execute(() => [I.lb_inner.querySelector('b'), I.lb_tip].map((e) => {
+      const r = e.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2, bottom: r.bottom };
+    }));
+    await moveTo(c, (await boxes())[0]);
+    await c.waitUntil(() => c.execute(() => !I.lb_tip.hidden), { timeout, timeoutMsg: 'no tooltip' });
+    // The tooltip stays while the pointer is on it.
+    const [, tip] = await boxes();
+    await moveTo(c, { x: tip.x, y: tip.bottom - 10 });
+    await c.execute(() => new Promise((done) => { setTimeout(done, 300); }));
+    t.false(await c.execute(() => I.lb_tip.hidden));
+    await command(c, code);
+    t.true(await c.execute(() => I.lb_tip.hidden));
+  });
 });
 
 test('LBR hides and shows the ribbon while the ribbon is in use', async (t) => {

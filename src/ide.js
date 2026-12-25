@@ -440,6 +440,7 @@ D.IDE = function IDE(opts = {}) {
     return !1;
   };
   function hideTT() { I.lb_tip.hidden = 1; tthide = 0; }
+  const closeTip = () => { clearTimeout(ttid); ttid = 0; clearTimeout(tthide); hideTT(); };
   const leaveItem = () => {
     clearTimeout(ttid); ttid = 0;
     tthide = tthide || setTimeout(hideTT, 200);
@@ -502,7 +503,7 @@ D.IDE = function IDE(opts = {}) {
       return { left: b.getBoundingClientRect().left - 21, top };
     }),
     hideTip: leaveItem,
-    closeTip() { clearTimeout(ttid); ttid = 0; clearTimeout(tthide); hideTT(); },
+    closeTip,
     version: () => ide.version,
     resized() { updTopBtm(); }, // eslint-disable-line no-use-before-define
   });
@@ -863,7 +864,8 @@ D.IDE = function IDE(opts = {}) {
     );
   };
   ide.updMenu = updMenu;
-  const updBar = () => { showBar(); updTopBtm(); updMenu(); };
+  // A tooltip of the bar that goes would cover the other one.
+  const updBar = () => { closeTip(); showBar(); updTopBtm(); updMenu(); };
   D.prf.lbar(updBar);
   D.prf.ribbon(updBar);
   D.prf.ribbonItems(() => { ide.ribbon.build(); });
