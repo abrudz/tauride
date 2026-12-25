@@ -795,9 +795,9 @@ D.IDE = function IDE(opts = {}) {
   if (!ide.floating) D.prf.title(() => { toggleStats(); ide.updTitle(); });
   toggleStats();
   const updTopBtm = $.debounce(100, () => {
-    // the html menu (browser and Tauri builds, see menu.js) takes 23px;
-    // Tauri on macOS has the native menu bar instead
-    const htmlMenu = !D.el || (window.__RIDE__ && !D.mac);
+    // The html menu (browser and Tauri builds, see menu.js) takes 23px. Tauri on macOS has the
+    // native menu bar instead, and a floating window has no menu.
+    const htmlMenu = !ide.floating && (!D.el || (window.__RIDE__ && !D.mac));
     ide.ribbon.fit();
     // a hidden bar has no height
     ide.dom.style.top = `${I.lb.offsetHeight + I.rbn.offsetHeight + (htmlMenu ? 23 : 0)}px`;
