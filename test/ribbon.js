@@ -132,6 +132,25 @@ test('RBN swaps the language bar for the ribbon and back', async (t) => {
   await settled(c);
 });
 
+['RBN', 'LBR'].forEach((code) => {
+  test(`a tooltip of the language bar closes with it on ${code}`, async (t) => {
+    const c = t.context.app.client;
+    const boxes = () => c.execute(() => [I.lb_inner.querySelector('b'), I.lb_tip].map((e) => {
+      const r = e.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2, bottom: r.bottom };
+    }));
+    await moveTo(c, (await boxes())[0]);
+    await c.waitUntil(() => c.execute(() => !I.lb_tip.hidden), { timeout, timeoutMsg: 'no tooltip' });
+    // The tooltip stays while the pointer is on it.
+    const [, tip] = await boxes();
+    await moveTo(c, { x: tip.x, y: tip.bottom - 10 });
+    await c.execute(() => new Promise((done) => { setTimeout(done, 300); }));
+    t.false(await c.execute(() => I.lb_tip.hidden));
+    await command(c, code);
+    t.true(await c.execute(() => I.lb_tip.hidden));
+  });
+});
+
 test('LBR hides and shows the ribbon while the ribbon is in use', async (t) => {
   const c = t.context.app.client;
   await useRibbon(c);
