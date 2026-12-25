@@ -808,9 +808,10 @@ D.IDE = function IDE(opts = {}) {
     return height('.lm_header') + height('.toolbar') + lines;
   };
   const updTopBtm = $.debounce(100, () => {
-    // the html menu (browser and Tauri builds, see menu.js) takes 23px;
-    // Tauri on macOS has the native menu bar instead
-    const menuHeight = !D.el || (window.__RIDE__ && !D.mac) ? 23 : 0;
+    // The html menu (browser and Tauri builds, see menu.js) takes 23px. Tauri on macOS has the
+    // native menu bar instead, and a floating window has no menu.
+    const htmlMenu = !ide.floating && (!D.el || (window.__RIDE__ && !D.mac));
+    const menuHeight = htmlMenu ? 23 : 0;
     ide.ribbon.limit(window.innerHeight - menuHeight - leastHeight() - I.sb.offsetHeight);
     ide.ribbon.fit();
     // a hidden bar has no height
