@@ -660,6 +660,7 @@ test('Preferences fits a small window, where the tabs that have no room are in a
   });
   t.deepEqual(box, [true, true, true, true]);
   await click(c, await c.$('#prf .lm_tabdropdown'));
+  await becomes(c, () => document.querySelector('#prf .lm_tabdropdown_list').offsetHeight > 0, true);
   const item = await c.execute(() => {
     const r = [...document.querySelectorAll('#prf .lm_tabdropdown_list .lm_tab')]
       .find((e) => e.textContent.trim() === 'Trace/Edit').getBoundingClientRect();
