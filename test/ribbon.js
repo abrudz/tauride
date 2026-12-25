@@ -1,7 +1,7 @@
 const test = require('ava');
 const { Key } = require('webdriverio');
 const {
-  sessionLastLines, inWin, tfw, keys, click, moveTo,
+  sessionLastLines, inWin, tfw, keys, click, moveTo, setPageSize,
 } = require('./_utils');
 const { target, tauriOnly } = require('./_target');
 
@@ -34,18 +34,9 @@ const useRibbon = async (c) => {
   await settled(c);
 };
 
-// Sets the size of the page, or of the window around it, and waits for the ribbon to be fitted
-// to it. The panes are sized right after the ribbon (updTopBtm in src/ide.js).
-const setWidth = async (c, width, height = 800) => {
-  if (c.zf) await c.page.setViewportSize({ width, height });
-  else await c.setWindowRect(null, null, width, height);
-  await c.waitUntil(async () => Math.abs(await c.execute(() => window.innerWidth) - width) <= 40, {
-    timeout, timeoutMsg: `the window did not become ${width} px wide`,
-  });
-  await c.waitUntil(() => c.execute(() => D.ide.gl.width === I.ide.clientWidth), {
-    timeout, timeoutMsg: `the panes did not follow the window to ${width} px`,
-  });
-};
+// Sets the size of the page. The ribbon is then fitted to it, as the panes are sized right after
+// the ribbon (updTopBtm in src/ide.js).
+const setWidth = (c, width, height = 800) => setPageSize(c, width, height);
 
 // The groups as shown, from left to right.
 const groups = (c) => c.execute(() => [...I.rbn.querySelectorAll('.rbn_group')].map((g) => ({
