@@ -1,7 +1,7 @@
 const test = require('ava');
 const { Key } = require('webdriverio');
 const {
-  tfw, keys, click, clickAt, drag, setFieldValue, openPreferences,
+  tfw, keys, click, clickAt, drag, setFieldValue, openPreferences, setPageSize,
 } = require('./_utils');
 const { target, tauriOnly } = require('./_target');
 
@@ -652,9 +652,7 @@ zfTest('Print prints the page alone, with what is typed in it', async (t) => {
 
 test('Preferences fits a small window, where the tabs that have no room are in a list', async (t) => {
   const c = t.context.app.client;
-  if (c.zf) await c.page.setViewportSize({ width: 600, height: 420 });
-  else await c.setWindowRect(null, null, 600, 420);
-  await c.waitUntil(() => c.execute(() => window.innerWidth <= 620), WAIT);
+  await setPageSize(c, 600, 420);
   await openPreferences(c, 'code');
   const box = await c.execute(() => {
     const r = document.getElementById('prf').getBoundingClientRect();

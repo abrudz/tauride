@@ -1,21 +1,17 @@
 const test = require('ava');
-const { tfw, openPreferences } = require('./_utils');
+const { tfw, openPreferences, setPageSize } = require('./_utils');
 
 tfw.init({ src: 'se', interpreter: true });
 
-const resize = (c, width, height) => (c.zf ? c.page.setViewportSize({ width, height })
-  : c.setWindowRect(null, null, width, height));
-
 // Gives Preferences the whole layout of a window with the given size.
 async function maximise(c, width, height) {
-  await resize(c, width, height);
+  await setPageSize(c, width, height);
   await openPreferences(c);
   await c.execute(() => {
     D.ide.gl.root.getComponentsByName('prf')[0].container.parent.parent.toggleMaximise();
   });
   await c.waitUntil(
-    () => c.execute((w, h) => window.innerHeight <= h
-      && document.getElementById('prf').clientWidth > w - 100, width, height),
+    () => c.execute((w) => document.getElementById('prf').clientWidth > w - 100, width),
     { timeout: 5000, timeoutMsg: 'Preferences was not maximised' },
   );
 }
@@ -80,9 +76,9 @@ const middle = (b) => (b.top + b.bottom) / 2;
 
 // Changes the width of the window around the maximised pane.
 const setWidth = async (c, width) => {
-  await resize(c, width, 640);
-  await c.waitUntil(() => c.execute((w) => Math.abs(window.innerWidth - w) <= 10
-    && Math.abs(document.querySelector('#prf .lm_root').offsetWidth - window.innerWidth) <= 10, width), {
+  await setPageSize(c, width, 640);
+  await c.waitUntil(() => c.execute(() => Math.abs(document.querySelector('#prf .lm_root').offsetWidth
+    - window.innerWidth) <= 10), {
     timeout: 5000, timeoutMsg: `Preferences did not become ${width} px wide`,
   });
 };
@@ -167,9 +163,7 @@ test('the buttons stay in place while a tab is scrolled, which is only downwards
   const c = t.context.app.client;
   await maximise(c, 1000, 640);
   for (const width of [1000, 440, 300]) {
-    await resize(c, width, 320);
-    await c.waitUntil(() => c.execute((w) => window.innerHeight <= 320
-      && Math.abs(window.innerWidth - w) <= 10, width));
+    await setPageSize(c, width, 320);
     for (const tab of Object.keys(TABS)) {
       await openPreferences(c, tab);
       const m = await c.execute((name) => {
@@ -323,7 +317,7 @@ test('the colour settings sit beside the preview while a scheme is edited (#335)
 
 test('the colour settings are below the preview where there is no room beside it', async (t) => {
   const c = t.context.app.client;
-  await resize(c, 1000, 640);
+  await setPageSize(c, 1000, 640);
   const r = await editScheme(c);
   t.true(r.col_settings.top >= r.col_me.bottom - 1, 'the settings are below the preview');
   t.true(r.col_settings.right <= r.pane.right, 'the settings are as wide as the pane at most');
