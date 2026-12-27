@@ -173,7 +173,8 @@
         lines = x.result.map((l) => ({ text: `${l.text}\n`, group: l.group, type: l.type }));
       }
       ide.wins[0].add(lines, 2);
-      ide.bannerDone = 0;
+      // A line run before the log arrived has set it (see exec in src/ide.js).
+      if (ide.bannerDone === undefined) ide.bannerDone = 0;
     },
   });
 

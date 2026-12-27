@@ -137,6 +137,8 @@ D.IDE = function IDE(opts = {}) {
       const es = tc || !window.__RIDE__ ? a.slice() : fxDefns(a);
       if (cleanup) { ide.pasteCleanup = `${cleanup}\n`; es.unshift(cleanup); }
       tc || (ide.pending = es.slice(1));
+      // From the first line on, the Session shows its end, not the banner.
+      ide.bannerDone = 1;
       D.send('Execute', { trace: tc, text: `${es[0]}\n` });
       ide.getStats();
     }
