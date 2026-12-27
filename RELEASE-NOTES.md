@@ -69,6 +69,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Trace on an empty line no longer leaves the session marked as busy. [Tauride #271](https://github.com/xpqz/tauride/issues/271)
 - PF key commands take effect before keys pressed after them. [Tauride #234](https://github.com/xpqz/tauride/issues/234)
 - `⎕SI` in the status bar is updated when a function is quit in the tracer. † [Ride #1431](https://github.com/Dyalog/ride/issues/1431), [Tauride #317](https://github.com/xpqz/tauride/issues/317)
+- The result of the first line stays in view; the Session no longer scrolls back to the start-up banner. † [Tauride #361](https://github.com/xpqz/tauride/issues/361)
 
 ## Autocomplete
 
@@ -119,6 +120,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Closing a maximised floating pane no longer breaks its window. [Tauride #248](https://github.com/xpqz/tauride/issues/248)
 - A floating tracer keeps its output after an editor beside it closes. [Tauride #249](https://github.com/xpqz/tauride/issues/249)
 - Workspace Explorer replies go to the right item, and values no longer vanish. [Ride #1416](https://github.com/Dyalog/ride/issues/1416), [Tauride #36](https://github.com/xpqz/tauride/issues/36)
+- Browser-only Ride: a dialog opened just after start-up keeps the keyboard on macOS. † [Tauride #362](https://github.com/xpqz/tauride/issues/362)
 
 ## Preferences and connection screen
 
@@ -143,6 +145,7 @@ These mostly concern the new desktop shell, the Monaco upgrade or features that 
 - Floating editors on another display can be clicked on macOS. [Tauride #241](https://github.com/xpqz/tauride/issues/241)
 - Floating windows on Windows and Linux no longer have an empty strip above the editor. † [Tauride #342](https://github.com/xpqz/tauride/issues/342)
 - Dialogs fit their content. [Tauride #187](https://github.com/xpqz/tauride/issues/187), [Tauride PR #223](https://github.com/xpqz/tauride/pull/223)
+- A reused dialog window no longer cuts off its buttons on macOS. † [Tauride #358](https://github.com/xpqz/tauride/issues/358)
 - Dialogs open over their window on Windows and Linux. [Tauride #225](https://github.com/xpqz/tauride/issues/225), [Tauride #246](https://github.com/xpqz/tauride/issues/246)
 - The New Item name dialog closes before the kind dialog opens on Windows. [Tauride #230](https://github.com/xpqz/tauride/issues/230)
 - Saving the window state no longer risks a deadlock. [Tauride #242](https://github.com/xpqz/tauride/issues/242)
@@ -152,6 +155,7 @@ These mostly concern the new desktop shell, the Monaco upgrade or features that 
 - New Item no longer leaves the session busy until its editor closes. [Tauride #264](https://github.com/xpqz/tauride/issues/264)
 - Silent execution works while threads are suspended. † [Tauride #323](https://github.com/xpqz/tauride/issues/323)
 - A silent query sent while the interpreter is busy no longer leaves the status on Busy. † [Tauride #334](https://github.com/xpqz/tauride/issues/334)
+- A silent query gets its answer when threads stop, or lines typed earlier run, just after it is sent. † [Tauride #357](https://github.com/xpqz/tauride/issues/357)
 - Integration menu shows the level set by `RIDE_AGENT`. [Tauride #164](https://github.com/xpqz/tauride/issues/164)
 - Integration: a request for an unknown name is answered at once, and `--timeout` is respected and reported correctly. [Tauride #165](https://github.com/xpqz/tauride/issues/165), [Tauride #266](https://github.com/xpqz/tauride/issues/266)
 - Integration: lines run by a tool are echoed with the prompt indent. [Tauride #166](https://github.com/xpqz/tauride/issues/166)
