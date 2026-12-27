@@ -118,6 +118,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Closing a maximised floating pane no longer breaks its window. [Tauride #248](https://github.com/xpqz/tauride/issues/248)
 - A floating tracer keeps its output after an editor beside it closes. [Tauride #249](https://github.com/xpqz/tauride/issues/249)
 - Workspace Explorer replies go to the right item, and values no longer vanish. [Ride #1416](https://github.com/Dyalog/ride/issues/1416), [Tauride #36](https://github.com/xpqz/tauride/issues/36)
+- Browser-only Ride: a dialog opened just after start-up keeps the keyboard on macOS. † [Tauride #362](https://github.com/xpqz/tauride/issues/362)
 
 ## Preferences and connection screen
 

@@ -1011,6 +1011,9 @@ D.IDE = function IDE(opts = {}) {
         if (!await D.wm.main().isFocused()) return;
       } catch { return; } // The window may have closed before the timer fires.
     } else if (!document.hasFocus()) return;
+    // A dialog that was opened in the meantime keeps the keyboard.
+    const active = document.activeElement;
+    if (active && active !== document.body && !I.ide.contains(active)) return;
     const focused = ide.focusedWin;
     const w = focused && ide.wins[focused.id] === focused ? focused : ide.getMRUWin();
     w && w.focus();
