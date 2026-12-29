@@ -182,7 +182,7 @@ const stacked = (options = {}) => {
   const runs = [];
   sistack.list.render([{ description: '#.f[1]*' }]);
   Object.assign(D, {
-    commands: { WI: () => runs.push('WI'), SI: () => runs.push('SI') },
+    commands: { WI: () => runs.push('WI'), SI: () => { runs.push('SI'); return options.interrupts; } },
     silexCore: { supports: () => options.silent !== false },
     silex: (...x) => { runs.push(x); return Promise.resolve(); },
   });
@@ -222,6 +222,11 @@ test('Clear stack first interrupts what runs, and ⍞ input, but not ⎕ input, 
   assert.deepEqual([0, 4, 2].map(runs), [['SI', clear], ['SI', clear], [clear]]);
 });
 
+test('Clear stack does nothing more at input that cannot be interrupted', () => {
+  const api = stacked({ prompt: 4, interrupts: false });
+  api.press('SIC');
+  assert.deepEqual(api.runs(), ['SI']);
+});
 test('Clear stack first ends multi-line input with a weak interrupt, as a strong one is ignored there', () => {
   const api = stacked({ prompt: 3 });
   api.press('SIC');

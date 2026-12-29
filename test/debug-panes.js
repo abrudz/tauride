@@ -366,7 +366,9 @@ for (const [state, prompt, lines] of [
   ['waits for ⎕ input', 2, "⎕FX 'waits' 'x←⎕'"],
   ['waits for ⍞ input', 4, "⎕FX 'waits' 'x←⍞'"],
 ]) {
-  test(`Clear stack ends a function that ${state}`, async (t) => {
+  // An interrupt does not end ⍞ input on Windows.
+  const define = prompt === 4 && process.platform === 'win32' ? test.skip : test;
+  define(`Clear stack ends a function that ${state}`, async (t) => {
     const c = t.context.app.client;
     await show(c, { sistack: 1 });
     await has(c, 'sistack');
