@@ -37,6 +37,15 @@
     return `#${[1, 3, 5].map((i) => Math.round(c(a, i) + (c(b, i) - c(a, i)) * t)
       .toString(16).padStart(2, '0')).join('')}`;
   };
+  // contrast('#rrggbb', '#rrggbb'): the contrast ratio of WCAG, from 1 to 21.
+  const contrast = (a, b) => {
+    const luminance = (x) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+      const c = parseInt(x.slice(2 * i + 1, 2 * i + 3), 16) / 255;
+      return sum + weight * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    }, 0);
+    const [l, m] = [luminance(a), luminance(b)];
+    return (Math.max(l, m) + 0.05) / (Math.min(l, m) + 0.05);
+  };
   const rgb = (x) => {
     if (!/^#.{6}$/.test(x)) return x;
     const [, r, rr, g, gg, b, bb] = x;
@@ -234,6 +243,19 @@
         }
       }
     });
+    // Monaco's colours for the selected suggestion are made for its own background. On that of a
+    // colour scheme, the text is white or has the text colour of the scheme, whichever is easier
+    // to read. The typed characters are pale blue if that is readable, and otherwise have the
+    // colour of the text. They are bold in any case.
+    const { acsl, norm } = schema;
+    if (acsl && acsl.bg && norm && norm.bg) {
+      const bg = mix(colors['editorSuggestWidget.background'], RGB(acsl.bg), acsl.bgo == null ? 1 : acsl.bgo);
+      const [fg] = ['#ffffff', RGB(norm.fg || '0')].sort((a, b) => contrast(b, bg) - contrast(a, bg));
+      const blue = '#bbe7ff';
+      colors['editorSuggestWidget.selectedForeground'] = fg;
+      colors['editorSuggestWidget.selectedIconForeground'] = fg;
+      colors['editorSuggestWidget.focusHighlightForeground'] = contrast(blue, bg) >= 4.5 ? blue : fg;
+    }
     const name = `my${schema.name.split('').map((x) => `${x.codePointAt(0)}`).join('')}`;
     monaco.editor.defineTheme(name, {
       base: schema.theme === 'light' ? 'vs' : 'vs-dark',
