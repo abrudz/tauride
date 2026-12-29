@@ -64,6 +64,12 @@ The **Threads** pane shows each thread's number (`⎕TID`) and name (`⎕TNAME`)
 
 The **SI Stack** pane lists the functions in the execution stack, similar to the display of `)SI`.
 
+Its toolbar has these buttons:
+
+- **Clear stack** quits all functions, as `)SIC` does. If something is running or waits for input, it is interrupted first.
+- **Quit top function** quits the function at the top of the stack, as the same button of its tracer does. The tracer gets the focus, and is opened if it is not open.
+- **Weak interrupt** stops what is running before its next line, and **Strong interrupt** as soon as possible.
+
 Display of the panes can be toggled with the `View > Show Threads` and `View > Show SI Stack` menu options.
 
 ## Language Bar

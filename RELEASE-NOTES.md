@@ -13,6 +13,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - View > HTML Output shows `3500⌶` pages in one window, several windows, a pane or the session. † [Ride #1423](https://github.com/Dyalog/ride/issues/1423), [Ride #588](https://github.com/Dyalog/ride/issues/588) *(partly)*, [Tauride #69](https://github.com/xpqz/tauride/issues/69)
 - Open Dyalog Jupyter notebooks in a pane and run their cells in the session. Notebooks are not saved. † [Tauride #172](https://github.com/xpqz/tauride/issues/172), [Tauride #173](https://github.com/xpqz/tauride/issues/173), [Tauride #338](https://github.com/xpqz/tauride/issues/338)
 - Threads and SI Stack are separate panes, replacing the Debug pane. † [Ride #1030](https://github.com/Dyalog/ride/issues/1030), [Tauride #97](https://github.com/xpqz/tauride/issues/97), [Tauride #329](https://github.com/xpqz/tauride/issues/329)
+- The SI Stack pane has buttons to clear the stack, quit the function, and interrupt weakly or strongly. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
 - File > New Item… asks for a name and a kind, and opens the editor. [Ride #1071](https://github.com/Dyalog/ride/issues/1071) *(partly)*, [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - File > Link Folder… links a folder to the workspace. [Ride #1071](https://github.com/Dyalog/ride/issues/1071) *(partly)*, [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - Menu items and PF keys can run APL without showing it in the session, with `=SILEX(expr)` and `<SILEX(expr)>`. [Tauride #185](https://github.com/xpqz/tauride/issues/185)
@@ -104,6 +105,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Clear all trace/stop/monitor counts stops in unsaved editors. [Ride #914](https://github.com/Dyalog/ride/issues/914), [Tauride #6](https://github.com/xpqz/tauride/issues/6)
 - A key pressed while the tracer opens is no longer lost. [Tauride #233](https://github.com/xpqz/tauride/issues/233)
 - Tracer tabs name their thread, and clicking one asks the interpreter to switch to it. The switch itself waits for an interpreter fix. † [Tauride #307](https://github.com/xpqz/tauride/issues/307)
+- Interrupt in the toolbar of the tracer works while something runs, and there is a button for a strong interrupt too. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
 
 ## Panes, focus and windows
 
@@ -171,6 +173,7 @@ These mostly concern the new desktop shell, the Monaco upgrade or features that 
 - Pages are no longer drawn at a negative zoom on some Wayland desktops. [Tauride PR #171](https://github.com/xpqz/tauride/pull/171)
 
 Explain Last Error ([Tauride #145](https://github.com/xpqz/tauride/issues/145)) was added after 4.8.4 and removed before 4.8.5 ([Tauride #228](https://github.com/xpqz/tauride/issues/228)), so no release contains it.
+- Silent expressions, such as those of menu items, no longer wait for the next line after a line was skipped in the tracer or the SI Stack was clicked. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
 
 ## Testing
 

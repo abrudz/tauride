@@ -12,9 +12,8 @@
 
   // Messages that move the interpreter on, held while a query runs. Most end in a new prompt.
   const RESUME = new Set(['Execute', 'RunCurrentLine', 'StepInto', 'TracePrimitive', 'TraceBackward', 'TraceForward', 'Continue', 'ContinueTrace', 'RestartThreads', 'Cutback', 'SetThread', 'SetSIStack']);
-  // Held like the rest while a query runs, but answered with ReplySetThread
-  // and no prompt.
-  const PROMPTLESS = new Set(['SetThread']);
+  // Held like the rest while a query runs, but not answered with a prompt.
+  const PROMPTLESS = new Set(['SetThread', 'TraceBackward', 'TraceForward', 'Cutback', 'SetSIStack']);
   const awaitsPrompt = (n) => RESUME.has(n) && !PROMPTLESS.has(n);
 
   // The wrapper needs ⎕JSON's HighRank option (18.0) and Unicode glyphs.
@@ -52,8 +51,9 @@
           if (awaitsPrompt(n)) { prompt = 0; return; }
         }
       }
-      if (!queue.length || prompt !== 1) return;
+      if (!queue.length || !(prompt === 1 || (prompt === 2 && queue[0].atQuad))) return;
       cur = queue.shift();
+      cur.from = prompt;
       const text = cur.raw ? cur.expr : wrap(cur.tag, cur.expr);
       cur.sent = text.trim();
       own(() => io.send('Execute', { trace: 0, text: `      ${text}\n` }));
@@ -127,7 +127,9 @@
           own(() => io.send('StrongInterrupt', {})); // a weak one does not end ⍞ input
           return true;
         }
+        const { from } = cur;
         finish();
+        if (from !== 1) return false; // the IDE does not know of this prompt
         pump();
         return true;
       }
@@ -163,6 +165,7 @@
 
     // opts.raw: send expr as typed, for system commands that cannot run in
     // the wrapper; it resolves undefined, or rejects with its first error line.
+    // opts.atQuad: send it also during ⎕ input, for system commands that end it.
     function run(expr, opts = {}) {
       if (io.supported && !io.supported()) {
         return Promise.reject(new Error('silex: needs a Dyalog 18.0 or later Unicode interpreter'));
@@ -170,7 +173,12 @@
       if (/[\r\n]/.test(expr)) return Promise.reject(new Error('silex: expression must be one line'));
       return new Promise((resolve, reject) => {
         queue.push({
-          tag: (io.tag || randomTag)(), expr, raw: !!opts.raw, resolve, reject,
+          tag: (io.tag || randomTag)(),
+          expr,
+          raw: !!opts.raw,
+          atQuad: !!opts.atQuad,
+          resolve,
+          reject,
         });
         report();
         pump();
