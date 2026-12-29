@@ -120,6 +120,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - A floating tracer keeps its output after an editor beside it closes. [Tauride #249](https://github.com/xpqz/tauride/issues/249)
 - Workspace Explorer replies go to the right item, and values no longer vanish. [Ride #1416](https://github.com/Dyalog/ride/issues/1416), [Tauride #36](https://github.com/xpqz/tauride/issues/36)
 - Browser-only Ride: a dialog opened just after start-up keeps the keyboard on macOS. † [Tauride #362](https://github.com/xpqz/tauride/issues/362)
+- Choosing a menu item gives the keyboard back to the pane that had it. † [Tauride #311](https://github.com/xpqz/tauride/issues/311)
 
 ## Preferences and connection screen
 
