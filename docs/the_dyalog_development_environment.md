@@ -15,6 +15,8 @@ Sessions allow multi-line input.
 !!!note
     This optional feature is on by default. To disable it, set the DYALOG_LINEEDITOR_MODE configuration parameter to 0 (for more information, see the [Dyalog for macOS Installation and Configuration Guide](https://docs.dyalog.com/latest/Dyalog%20for%20macOS%20Installation%20and%20Configuration%20Guide.pdf)).
 
+    On Linux, it is off by default if Ride did not start the interpreter. This includes [Ride in a browser](ride_in_the_browser.md) and an interpreter that Ride connects to. To enable it there, set DYALOG_LINEEDITOR_MODE to 1 in the environment of the interpreter before starting it.
+
 With multi-line input enabled:
 * grouped lines are syntax coloured in their entirety.
 * if a change is made to one or more lines in a group, then the whole group is marked to be re-executed when ER is pressed.
