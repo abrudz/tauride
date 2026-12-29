@@ -332,7 +332,7 @@ test('Quit top function opens the tracer if there is none, and quits one functio
   await inTracer(c);
   await run(c, '⎕←⎕SI');
   await c.waitUntil(
-    () => c.execute(() => / g {2}h *\n/.test(D.ide.wins[0].me.getValue())),
+    () => c.execute(() => / g {2}h *\r?\n/.test(D.ide.wins[0].me.getValue())),
     { timeout, timeoutMsg: 'the Session does not run lines any more' },
   );
   t.true((await c.execute(() => D.ide.wins[0].me.getValue())).startsWith(text.trimEnd()));
