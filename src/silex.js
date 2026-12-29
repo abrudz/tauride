@@ -23,7 +23,7 @@
     return major >= 18 && /^U/.test((id && id.arch) || '');
   };
 
-  const randomTag = () => `${Math.random().toString(36).slice(2, 10)}-RIDE:`;
+  const randomTag = () => `${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-RIDE:`;
 
   // io: { send(name, args) for our Execute, forward(name, args) for the IDE's
   // own sends (defaults to send), prompt() -> current prompt type, tag?() }
@@ -205,8 +205,8 @@
   // The lines of the interpreter's log without silent ones. The log holds each of them whole, as a
   // line of input (type 14), and then its answer (type 8, or 0 in the log of an older interpreter),
   // folded at ⎕PW.
-  const SILENT = /^\s*\{⍞←'[a-z0-9]{1,8}-RIDE:',\(/;
-  const ANSWER = /^[a-z0-9]{1,8}-RIDE:(\[.*)/;
+  const SILENT = /^\s*\{⍞←'[a-z0-9]{8}-RIDE:',\(/;
+  const ANSWER = /^[a-z0-9]{8}-RIDE:(\[.*)/;
   const complete = (s) => {
     try { return s.endsWith(']') && !!JSON.parse(s); } catch (_) { return false; }
   };
