@@ -17,12 +17,24 @@ function setup() {
   const stats = [];
   const toolbar = {};
   const element = () => ({
-    hidden: true, innerHTML: '', className: '', querySelectorAll: () => [],
+    hidden: true,
+    innerHTML: '',
+    className: '',
+    querySelectorAll: () => [],
+    classList: { remove() {}, toggle() {} },
   });
   const I = {
-    threads_pane: element(), sistack_pane: element(), sistack: element(), threads: element(),
+    threads_pane: element(),
+    sistack_pane: element(),
+    tokens_pane: element(),
+    sistack: element(),
+    threads: element(),
+    tokens: element(),
   };
   const $ = Object.assign((arg) => {
+    if ([I.sistack_pane, I.tokens_pane].includes(arg)) {
+      return { find: () => ({ mousedown() {}, on() {}, click() {} }) };
+    }
     if (arg === I.threads_pane) {
       return {
         find: () => ({
@@ -38,7 +50,16 @@ function setup() {
       addClass: (c) => { classes.push(['add', c]); },
     };
   }, { extend: Object.assign });
-  const { D } = loadFrontend({ files: ['src/listview.js', 'src/dbg.js'], extra: { I, $ } });
+  const messages = [];
+  const say = (x) => messages.push(x);
+  const toastr = { info: say, warning: say, error: say };
+  const ResizeObserver = function Observer() { this.observe = () => {}; };
+  const { D } = loadFrontend({
+    files: ['src/listview.js', 'src/dbg.js'],
+    extra: {
+      I, $, toastr, ResizeObserver,
+    },
+  });
   D.send = (name, args) => sent.push([name, JSON.parse(JSON.stringify(args))]);
   D.ide = { refreshStats: () => stats.push(1) };
   const threads = new D.Threads();
@@ -49,7 +70,7 @@ function setup() {
     parentNode: list,
   });
   return {
-    D, threads, sistack, I, sent, classes, stats, toolbar, row,
+    D, threads, sistack, I, sent, classes, stats, toolbar, row, messages,
   };
 }
 
@@ -185,6 +206,91 @@ test('toolbar buttons show an armed state while the mouse is down', () => {
   assert.deepEqual(prevented, ['down', 'up']);
 });
 
+const tokenPool = ({
+  supported = true, ready = true, answer = Promise.resolve([]), identified = true,
+} = {}) => {
+  const api = setup();
+  const { D } = api;
+  const runs = [];
+  D.silexCore = { supports: (x) => !!x && supported };
+  D.remoteIdentification = identified ? {} : undefined;
+  D.silex = (...x) => { runs.push(x); return answer; };
+  D.ide.canRunOutputCommand = () => ready;
+  return { ...api, runs, tokens: new D.Tokens() };
+};
+const settled = () => new Promise((resolve) => { setImmediate(resolve); });
+
+const listed = async (pool) => {
+  const api = tokenPool({ answer: Promise.resolve(pool) });
+  api.tokens.refresh();
+  await settled();
+  const html = api.I.tokens.innerHTML;
+  const cells = html.matchAll(/token_type[^>]*>([^<]*)<\/td><td [^>]*>(\d+)<span[^>]*>( tokens?)<\/span><span[^>]*>T</g);
+  return { ...api, rows: [...cells].map(([, type, count, word]) => [type, count + word]) };
+};
+
+test('the token pool lists how many tokens there are of each type', async () => {
+  assert.match(tokenPool().I.tokens.innerHTML, /&lt;no tokens&gt;/);
+  const { rows, runs } = await listed([[1.1, 10], [2, 1], [-2, 1]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(runs)), [['{⍺,≢⍵}⌸,⎕TPOOL', { quiet: true }]]);
+  assert.deepEqual(rows, [[' 1.1', '10 tokens'], [' 2', '1 token'], ['¯2', '1 token']]);
+});
+
+test('a token type and its negative are listed together, in the order in which ⎕TGET takes them', async () => {
+  const { rows } = await listed([[-3, 1], [10, 1], [-2, 1], [1, 1], [2, 1], [3, 1]]);
+  assert.deepEqual(rows.map(([type]) => type.trim()), ['1', '2', '¯2', '3', '¯3', '10']);
+});
+
+test('token types are written as APL writes them with all digits', async () => {
+  const types = {
+    '¯1E30': -1e30,
+    '1E17': 1e17,
+    '1.2345678901234568E20': 123456789012345680000,
+    '¯1.7976931348623157E308': -Number.MAX_VALUE,
+    '¯10000000000000000': -1e16,
+    '99999999999999984': 99999999999999984,
+    '¯1.1': -1.1,
+  };
+  for (const [text, type] of Object.entries(types)) {
+    assert.equal((await listed([[type, 2]])).rows[0][0].trim(), text);
+  }
+});
+
+test('only Refresh now says why the token pool cannot be read', async () => {
+  const busy = tokenPool({ ready: false });
+  busy.tokens.refresh();
+  assert.deepEqual([busy.runs, busy.messages], [[], []]);
+  busy.tokens.TFR();
+  assert.equal(busy.runs.length, 0);
+  assert.match(busy.messages[0], /not at its prompt/);
+  const failing = () => tokenPool({ answer: Promise.reject(new Error('interrupted')) });
+  const poll = failing(); poll.tokens.refresh();
+  const asked = failing(); asked.tokens.TFR();
+  await settled();
+  assert.deepEqual([poll.messages, asked.messages], [[], ['interrupted']]);
+});
+
+test('the token pool pane waits until the interpreter has said which version it is', async () => {
+  const {
+    D, I, runs, tokens,
+  } = tokenPool({ identified: false });
+  tokens.refresh();
+  assert.equal(runs.length, 0);
+  assert.match(I.tokens.innerHTML, /&lt;no tokens&gt;/);
+  D.remoteIdentification = {};
+  tokens.refresh();
+  await settled();
+  assert.equal(runs.length, 1);
+  assert.match(I.tokens.innerHTML, /&lt;no tokens&gt;/);
+});
+
+test('the token pool pane says so when the interpreter is too old', () => {
+  const { I, runs, tokens } = tokenPool({ supported: false });
+  tokens.refresh();
+  assert.equal(runs.length, 0);
+  assert.match(I.tokens.innerHTML, /needs Dyalog 18\.0/);
+});
+
 const FILES = [
   'src/cmds.js', 'src/prf_core.js', 'src/menu_dsl.js', 'src/prf.js', 'src/prf_menu.js',
   'src/kbds.js', 'src/prf_shc_core.js', 'src/prf_shc.js', 'src/km.js',
@@ -211,7 +317,8 @@ test('View has an item for each pane, checked while it is shown, in place of Sho
   const D = frontend({});
   const menu = D.prf.menu.getDefault();
   assert.equal(item(D, menu, 'Show Debug'), undefined);
-  for (const [name, code, prf] of [['Show Threads', 'THR', 'threads'], ['Show SI Stack', 'SIS', 'sistack']]) {
+  for (const [name, code, prf] of [['Show Threads', 'THR', 'threads'], ['Show SI Stack', 'SIS', 'sistack'],
+    ['Show Token Pool', 'TKP', 'tokens']]) {
     assert.equal(item(D, menu, name).cmd, code);
     assert.equal(!!item(D, menu, name).checkBoxPref(), false);
     item(D, menu, name).action();
@@ -224,6 +331,7 @@ test('a shortcut can be chosen for each pane', () => {
   const codes = frontend({}).cmds.map((x) => x[0]);
   assert.ok(codes.includes('THR'));
   assert.ok(codes.includes('SIS'));
+  assert.ok(codes.includes('TKP'));
 });
 
 test('Show Debug in a saved menu shows both panes, or hides those that are shown', () => {

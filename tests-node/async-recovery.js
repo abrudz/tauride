@@ -276,6 +276,7 @@ function explorer() {
   context.restoreFocus = () => {};
   context.notePanels = () => {};
   context.endsInDebug = () => false;
+  context.DEBUG = [];
   ide.fitPanels = () => {};
   ide.focusMRUWin = () => {};
   ide.restoreBeforeClose = () => {};
