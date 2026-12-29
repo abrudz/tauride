@@ -35,7 +35,7 @@ function load(mac = true, overrides = {}, tauri = false) {
       },
     }),
     send: (...args) => sent.push(args),
-    ide: { connected: true, wins: {} },
+    ide: { connected: true, wins: {}, closePane: () => false },
   };
   const codes = new Proxy({}, {
     get: (obj, key) => {

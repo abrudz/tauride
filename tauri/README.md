@@ -708,7 +708,9 @@ such a page is kept out in other ways:
   unencrypted WebSocket. `frame-src` in `index.html` lets a frame show only web
   pages and the app's own. The frame page does nothing unless its origin is
   opaque, and it asks for the HTML with a token from its address, so a site the
-  frame moves on to is not given it.
+  frame moves on to is not given it. It also reports the page's height and the
+  keys pressed in it. The page can forge both, so the keys do no more than close
+  the pane that shows the page.
 
 In browser-only Ride Dyalog accepts no new connection during a session. There
 `src/init.js` loads `html_frame.html` in a hidden frame before it connects, and

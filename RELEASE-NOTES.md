@@ -121,6 +121,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - A tracer that opens at a stop leaves the focus where it was. [Tauride #207](https://github.com/xpqz/tauride/issues/207), [Tauride #243](https://github.com/xpqz/tauride/issues/243)
 - Side panels keep their width when the window is resized. † [Tauride #344](https://github.com/xpqz/tauride/issues/344)
 - Showing or hiding a side panel leaves the focus in place. † [Tauride #326](https://github.com/xpqz/tauride/issues/326)
+- The Close window command also closes side panels, HTML output and notebooks. † [Tauride #359](https://github.com/xpqz/tauride/issues/359)
 - The first click in an editor works after a tracer restores it from maximised. † [Tauride #345](https://github.com/xpqz/tauride/issues/345)
 - Floating editors reopen where they were. [Tauride #206](https://github.com/xpqz/tauride/issues/206), [Tauride #218](https://github.com/xpqz/tauride/issues/218)
 - Floating editors opened at startup are no longer empty. [Tauride #268](https://github.com/xpqz/tauride/issues/268)
