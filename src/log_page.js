@@ -17,11 +17,6 @@ const nodeIpc = require('node-ipc').default;
   window.diagnosticText = text;
 
   let session;
-  nodeIpc.config.id = 'logWin';
-  nodeIpc.config.appspace = qp.appid;
-  nodeIpc.config.retry = 1500;
-  nodeIpc.config.silent = true;
-  nodeIpc.connectTo('ride_master', () => { session = nodeIpc.of.ride_master; });
   const tell = (name, data) => { session && session.emit(name, data); };
 
   const entries = []; // { text, kind, name }
@@ -66,6 +61,15 @@ const nodeIpc = require('node-ipc').default;
     if (next) field.scrollTop = position(next.at, next.at + 1).top; else toEnd();
     text.layoutChanged();
   };
+
+  nodeIpc.config.id = 'logWin';
+  nodeIpc.config.appspace = qp.appid;
+  nodeIpc.config.retry = 1500;
+  nodeIpc.config.silent = true;
+  nodeIpc.connectTo('ride_master', () => {
+    session = nodeIpc.of.ride_master;
+    session.on('connect', () => window.fontSize.follow(session, change));
+  });
 
   // Adds an entry to the list of those shown, and returns its text.
   const show = (index) => {

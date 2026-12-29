@@ -102,6 +102,15 @@ window.diagnosticText = window.createDiagnosticText(
   status,
 );
 
+// Changes the layout, and stays at the end or at the same message.
+const change = (f) => {
+  const end = status.scrollHeight - status.clientHeight - status.scrollTop < 3;
+  const first = [...status.children].find((x) => x.offsetTop + x.offsetHeight > status.scrollTop);
+  f();
+  status.scrollTop = end || !first ? status.scrollHeight : first.offsetTop;
+  window.diagnosticText.layoutChanged();
+};
+
 nodeIpc.config.id = 'statusWin';
 nodeIpc.config.appspace = qp.appid;
 nodeIpc.config.retry = 1500;
@@ -114,6 +123,7 @@ nodeIpc.connectTo('ride_master', () => {
       rm.emit('statClose');
     };
     rm.emit('statCreated');
+    window.fontSize.follow(rm, change);
   });
   rm.on('disconnect', () => {
     nodeIpc.log('disconnected from ride_master'.notice);
