@@ -175,10 +175,12 @@ D.Se = function Se(ide) { // constructor
   me.onDidScrollChange((e) => {
     se.btm = se.me.getContentHeight() + e.scrollTop;
   });
-  me.onDidFocusEditorText(() => { se.focusTS = +new Date(); se.ide.focusedWin = se; });
-  me.onDidChangeCursorPosition(
-    (e) => ide.setCursorPosition(e.position, se.me.getModel().getLineCount()),
-  );
+  me.onDidFocusEditorText(() => {
+    se.focusTS = +new Date();
+    se.ide.focusedWin = se;
+    se.ide.showPosition(se, true);
+  });
+  me.onDidChangeCursorPosition(() => ide.showPosition(se));
   se.promptType = 0; // see ../docs/protocol.md #SetPromptType
   se.processAutocompleteReply = D.ac(me);
   // me.viewModel.viewLayout.constructor.LINES_HORIZONTAL_EXTRA_PX = 14;
@@ -685,7 +687,7 @@ D.Se.prototype = {
     D.wm && D.wm.main().focus();
     window.focused || window.focus();
     this.me.focus();
-    this.ide.setCursorPosition(this.me.getPosition(), this.me.getModel().getLineCount());
+    this.ide.showPosition(this, true);
   },
   insert(ch) {
     this.isReadOnly || this.me.trigger('editor', 'type', { text: ch });

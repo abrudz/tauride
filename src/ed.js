@@ -175,7 +175,11 @@ D.Ed = function Ed(ide, opts) { // constructor
     }
   });
 
-  me.onDidFocusEditorText(() => { ed.focusTS = +new Date(); ed.ide.focusedWin = ed; });
+  me.onDidFocusEditorText(() => {
+    ed.focusTS = +new Date();
+    ed.ide.focusedWin = ed;
+    ed.ide.showPosition(ed, true);
+  });
   ed.processAutocompleteReply = D.ac(me);
   ed.tb = $(ed.dom).find('a');
   ed.tb.mousedown((x) => {
@@ -222,7 +226,7 @@ D.Ed.prototype = {
     const ed = this;
     const { me } = ed;
     const model = me.getModel();
-    ed.ide.setCursorPosition(e.position, model.getLineCount());
+    ed.ide.showPosition(ed);
     if (ed.xline == null) return;
     const n = model.getLineCount();
     const l = e.position.lineNumber;
@@ -526,7 +530,7 @@ D.Ed.prototype = {
     }
     window.focused || window.focus();
     ed.me.focus();
-    ed.ide.setCursorPosition(ed.me.getPosition(), ed.me.getModel().getLineCount());
+    ed.ide.showPosition(ed, true);
   },
   insert(ch) {
     this.isReadOnly || this.me.trigger('editor', 'type', { text: ch });
