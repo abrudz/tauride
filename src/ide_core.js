@@ -46,7 +46,7 @@
     UnknownCommand(x) {
       if (x.name === 'ClearTraceStopMonitor') {
         ide.clearingStops = false;
-        ide.unsavedStops = 0;
+        ide.unsavedMarks = null;
         toastr.warning('Clear all trace/stop/monitor not supported by the interpreter');
       } else if (x.name === 'GetHelpInformation') {
         ide.getHelpExecutor.reject({ supported: false, msg: 'GetHelpInformation not implemented on remote interpreter' });
@@ -178,6 +178,72 @@
     },
   });
 
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const clearedMarks = ({ traces, stops, monitors }) => `The following items were cleared:
+      ${count(traces, 'trace')}
+      ${count(stops, 'stop')}
+      ${count(monitors, 'monitor')}`;
+
+  // Expressions about the marks of the object with a given text in the workspace. The interpreter
+  // gives only the last part of the object's name, so they look in all namespaces for a checksum
+  // of the text: how many characters are not blank, and the sum of their running sums. ⎕NR and the
+  // editor can differ in blanks. They fail if there is no such object.
+  // The interpreter needs up to 1 ms per character to read a line, and refuses one of more than
+  // about 600, so they are short. Their names hide those of the workspace, hence the rare letters.
+  // ßⓌ appends to ßⒻ each namespace for which ßⓉ gives 1, from ⍵ inwards. Its test of the parent
+  // excludes references to namespaces elsewhere, which can form a circle. The time it takes is
+  // proportional to the number of namespaces, which it would not be with ∪ or ,/ on them all.
+  const aboutMarks = ({ name, text, isScript }, steps) => {
+    let sum = 0; let total = 0;
+    const chars = [...text.replace(/[\t\n\r ]/g, '')];
+    chars.forEach((c) => { sum += c.codePointAt(0); total += sum; });
+    const same = `${chars.length} ${total}≡(≢,1⊥+\\)9 32~⍨⎕UCS∊`;
+    return `{${[
+      '⎕IO⎕ML←0 1',
+      ...(isScript ? [`ßⓉ←{0::0⋄${same}⎕SRC⍵}`] : [`ßⓃ←'${name}'`, `ßⓉ←{${same}⍵.⎕NR ßⓃ}`]),
+      'ßⓌ←{ßⒻ,←⍵/⍨ßⓉ⍵⋄⍵∇{0::0⋄>/⍺=ßⒸ.##,ßⒸ←⍺⍎⍵:⍺⍺ßⒸ⋄0}¨⍵.⎕NL¯9.1}',
+      'ßⒻ←⍬',
+      'ßⓏ←ßⓌ¨#⎕SE',
+      ...steps,
+    ].join('⋄')}}⍬`;
+  };
+  // The first column of ⎕MONITOR has the lines.
+  const MARKS = '(⎕STOP,⍥⊆⎕TRACE,⍥⊂⊣/⍤⎕MONITOR)';
+  const NO_MARKS = '(⎕STOP⊣⎕TRACE⊣⎕MONITOR)';
+  const FUNCTIONS = '⎕NL¯3.1 ¯3.2 ¯4.1 ¯4.2';
+  // The script and all namespaces within it, if there is only one such script.
+  const WITHIN = ['1≠≢ßⒻ←∪ßⒻ:0', 'ßⓍ←⎕SRC ßⓈ←⊃ßⒻ', 'ßⓉ←{1}', 'ßⒻ←⍬', 'ßⓏ←ßⓌ ßⓈ'];
+
+  // Clears the marks. The result is 1, or 0 if several functions with this text have marks.
+  const clearMarks = (object) => aboutMarks(object, object.isScript ? [
+    ...WITHIN,
+    `1⊣{⍵{0::0⋄0⊣⍬⍵.${NO_MARKS}⍺}⍨¨⍵.${FUNCTIONS}}¨ßⒻ`,
+  ] : [
+    `1<+/×≢∘∊¨(∪ßⒻ).${MARKS}⊂ßⓃ:0`,
+    `1⊣(⊂⍬)ßⒻ.${NO_MARKS}⊂ßⓃ`,
+  ]);
+
+  // For a function, the different sets of marks that functions with this text have. For a script,
+  // the marks of each of its functions that has any, and the lines where the text of the function
+  // starts.
+  const getMarks = (object) => aboutMarks(object, object.isScript ? [
+    ...WITHIN,
+    'ßⓋ←~∘(⎕UCS 9 32 8711)¨',
+    `ßⒼ←{0::⍬⋄0=≢∊ßⓂ←⍵.${MARKS}⍺:⍬⋄,⊂ßⓂ,⊂⍸(ßⓋ⍵.⎕NR⍺)⍷ßⓋ ßⓍ}`,
+    `⊃,/⊃,/{⍵ßⒼ⍨¨⍵.${FUNCTIONS}}¨ßⒻ`,
+  ] : [`∪ßⒻ.${MARKS}⊂ßⓃ`]);
+
+  // The lines of the text with stops, traces and monitors, from the result of getMarks. It is null
+  // if functions with this text differ in their marks, or if a script has a function's text twice.
+  const marksFrom = (reply, isScript) => {
+    if (!reply) return null;
+    const ascending = (lines) => [...lines].sort((x, y) => x - y);
+    if (!isScript) return reply.length === 1 ? reply[0].map(ascending) : null;
+    if (reply.some(([, , , starts]) => starts.length > 1)) return null;
+    return [0, 1, 2].map((kind) => ascending(reply.flatMap((marks) => (
+      marks[3].flatMap((start) => marks[kind].map((l) => start + l))))));
+  };
+
   // Replies about edit windows: a save's result and Clear all trace/stop/monitor.
   const windowHandlers = ({ ide, $ }) => ({
     ReplySaveChanges(x) {
@@ -188,14 +254,14 @@
     },
     ReplyClearTraceStopMonitor(x) {
       Object.keys(ide.wins).filter((id) => +id)
-        .forEach((id) => ide.wins[id].clearAllStops());
+        .forEach((id) => ide.wins[id].clearAllMarks());
       ide.clearingStops = false;
-      x.stops += ide.unsavedStops || 0;
-      ide.unsavedStops = 0;
-      $.alert(`The following items were cleared:
-      ${x.traces} traces
-      ${x.stops} stops
-      ${x.monitors} monitors`, 'Clear all trace/stop/monitor');
+      const unsaved = ide.unsavedMarks || {};
+      const cleared = (kind) => x[kind] + (unsaved[kind] || 0);
+      ide.unsavedMarks = null;
+      $.alert(clearedMarks({
+        traces: cleared('traces'), stops: cleared('stops'), monitors: cleared('monitors'),
+      }), 'Clear all trace/stop/monitor');
     },
   });
 
@@ -242,7 +308,15 @@
   });
 
   const api = {
-    statusHandlers, sessionHandlers, windowHandlers, dialogHandlers, statusOutputHandlers,
+    statusHandlers,
+    sessionHandlers,
+    windowHandlers,
+    dialogHandlers,
+    statusOutputHandlers,
+    clearedMarks,
+    clearMarks,
+    getMarks,
+    marksFrom,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {

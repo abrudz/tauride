@@ -102,6 +102,9 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Edit in column 1, or a double-click on the line numbers, turns a tracer into an editor. [Ride #977](https://github.com/Dyalog/ride/issues/977), [Ride #1363](https://github.com/Dyalog/ride/issues/1363), [Tauride #10](https://github.com/xpqz/tauride/issues/10), [Tauride #38](https://github.com/xpqz/tauride/issues/38)
 - Tracing into a dfn while another thread runs no longer fails. [Ride #1355](https://github.com/Dyalog/ride/issues/1355), [Tauride #18](https://github.com/xpqz/tauride/issues/18)
 - Clear all trace/stop/monitor counts stops in unsaved editors. [Ride #914](https://github.com/Dyalog/ride/issues/914), [Tauride #6](https://github.com/xpqz/tauride/issues/6)
+- Clear all trace/stop/monitor and Clear for active object remove all three kinds of mark from open editors and tracers, not only the stops, and take effect at once. † [Tauride #366](https://github.com/xpqz/tauride/issues/366)
+- Stops, traces and monitors that are set or cleared in the Session appear in an open editor or tracer when it gets the focus. † [Tauride #366](https://github.com/xpqz/tauride/issues/366)
+- Traces and monitors set in the editor are saved also when nothing else has changed, and stay with their lines when lines are inserted above them. † [Tauride #366](https://github.com/xpqz/tauride/issues/366)
 - A key pressed while the tracer opens is no longer lost. [Tauride #233](https://github.com/xpqz/tauride/issues/233)
 - Tracer tabs name their thread, and clicking one asks the interpreter to switch to it. The switch itself waits for an interpreter fix. † [Tauride #307](https://github.com/xpqz/tauride/issues/307)
 

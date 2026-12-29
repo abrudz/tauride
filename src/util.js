@@ -392,11 +392,19 @@
   $.alert = (m, t, f) => {
     const options = { message: m, title: t, buttons: ['OK'] };
     if (D.el && window.__RIDE__) {
-      return D.el.dialog.showMessageBox(D.wm.main().native, options).then(() => { f && f(); });
+      return D.el.dialog.showMessageBox(D.wm.current().native, options).then(() => { f && f(); });
     }
-    // eslint-disable-next-line no-alert -- the browser build has no native dialog
-    D.el ? D.el.dialog.showMessageBoxSync(D.wm.main().native, options) : window.alert(m);
-    f && f();
+    if (D.el) {
+      D.el.dialog.showMessageBoxSync(D.wm.current().native, options);
+      f && f();
+      return undefined;
+    }
+    // window.alert stops the page, so the changes that the message is about are drawn first.
+    requestAnimationFrame(() => setTimeout(() => {
+      // eslint-disable-next-line no-alert -- the browser build has no native dialog
+      window.alert(m);
+      f && f();
+    }));
     return undefined;
   };
   $.err = (m, titleOrCallback, callback) => {

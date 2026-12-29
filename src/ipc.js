@@ -1,6 +1,7 @@
 {
-  const pm = ('clearAllStops die execCommand enclose focus insert open processAutocompleteReply prompt saved setTC stateChanged'
+  const pm = ('clearAllMarks die execCommand enclose focus gotMarks insert marksCleared open processAutocompleteReply prompt saved setTC stateChanged'
     + ' update zoom ReplyFormatCode SetHighlightLine ValueTip').split(' ');
+  const noMarks = { stops: 0, traces: 0, monitors: 0 };
   D.IPC_Client = function IPCClient(winId) {
     // start IPC client
     D.ipc.config.id = `editor${winId}`;
@@ -22,9 +23,11 @@
       });
       // An editor may have closed by the time a message for it arrives.
       pm.forEach((k) => rm.on(k, ([id, ...x]) => { const w = D.ide.wins[id]; w && w[k](...x); }));
-      rm.on('countUnsavedStops', ([id, request]) => {
+      rm.on('countUnsavedMarks', ([id, request]) => {
         const w = D.ide.wins[id];
-        rm.emit('clearAllStopsReply', [id, request, w ? w.countUnsavedStops() : 0]);
+        rm.emit('unsavedMarksReply', [
+          id, request, w ? w.countUnsavedMarks() : noMarks,
+        ]);
       });
       rm.on('caption', (c) => {
         const current = D.ide;
@@ -245,9 +248,9 @@
         D.pwins.push(wp);
         D.IPC_LinkEditor();
       });
-      srv.on('clearAllStopsReply', ([id, request, count]) => {
+      srv.on('unsavedMarksReply', ([id, request, counts]) => {
         const w = D.ide.wins[id];
-        w && w.finishClearStops && w.finishClearStops(request, count);
+        w && w.finishClearStops && w.finishClearStops(request, counts);
       });
       srv.on('socket.disconnected', (socket) => {
         Object.keys(helpers).forEach((kind) => {
@@ -269,6 +272,7 @@
         w && (w.focusTS = +new Date());
       });
       srv.on('runSilex', (expr) => { D.runSilex(expr); });
+      srv.on('silexFor', (data) => D.ide.silexFor(...data));
       srv.on('runOutputCommand', ([code, id]) => {
         const w = D.ide.wins[id];
         w && D.ide.runOutputCommand(code, w.me);
@@ -377,7 +381,7 @@
   };
   D.IPC_WindowProxy.prototype = {
     emit(f, ...x) { D.ipc.server.emit(this.socket, f, [this.id, ...x]); },
-    countUnsavedStops() {
+    countUnsavedMarks() {
       D.clearStopsSequence = (D.clearStopsSequence || 0) + 1;
       const request = D.clearStopsSequence;
       return new Promise((resolve, reject) => {
@@ -386,19 +390,19 @@
           reject(new Error('An editor did not respond to the clear request'));
         }, 5000);
         this.pendingClearStops = { request, resolve, timer };
-        this.emit('countUnsavedStops', request);
+        this.emit('countUnsavedMarks', request);
       });
     },
-    finishClearStops(request, count) {
+    finishClearStops(request, counts) {
       const pending = this.pendingClearStops;
       if (!pending || pending.request !== request) return;
       clearTimeout(pending.timer);
       this.pendingClearStops = null;
-      pending.resolve(count);
+      pending.resolve(counts);
     },
     cancelClearStops() {
       const pending = this.pendingClearStops;
-      if (pending) this.finishClearStops(pending.request, 0);
+      if (pending) this.finishClearStops(pending.request, noMarks);
     },
     hasFocus() { return this === D.ide.focusedWin; },
     close() {
