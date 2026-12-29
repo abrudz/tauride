@@ -782,11 +782,13 @@ raised by the query is never shown; the core ends it with a strong interrupt, as
 a weak one does not end `⍞` input. The agent tap sees traffic before the core
 filters it, so it asks `D.silexClaims` and skips the query's messages.
 
-While a query runs the status bar says Busy and output commands are unavailable.
+While a query runs the status bar says Busy and `=SILEX` items are unavailable.
 On macOS, `=SILEX` items carry `:SILEX` in their native menu ID: `menu.rs` greys
-them with the output commands, but their clicks stay with the window that
+them by it, but their clicks stay with the window that
 installed the menu, which alone holds the expression. Floating windows hand the
-expression to the main window. Silent execute needs a Dyalog 18.0 or later
+expression to the main window. As the output of the query is dropped, an
+expression that is to print does so from another thread, with `{⍞←⍵}&`; the
+Session keeps what is typed when such output arrives. Silent execute needs a Dyalog 18.0 or later
 Unicode interpreter (the wrapper uses `⎕JSON`'s HighRank option); otherwise a
 menu entry runs its expression visibly.
 

@@ -19,6 +19,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - File > Link Folder… links a folder to the workspace. [Ride #1071](https://github.com/Dyalog/ride/issues/1071) *(partly)*, [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - Menu items and PF keys can run APL without showing it in the session, with `=SILEX(expr)` and `<SILEX(expr)>`. [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - View > Boxing and View > Rows set the `]box` and `]rows` options. [Tauride #123](https://github.com/xpqz/tauride/issues/123)
+- Current Settings and Help under Boxing and Rows print only their answer, without the user command. † [Tauride #312](https://github.com/xpqz/tauride/issues/312)
 - View > Clear Visible History. [Ride #824](https://github.com/Dyalog/ride/issues/824) *(partly)*, [Tauride #86](https://github.com/xpqz/tauride/issues/86)
 - View > Show Trace/Edit Toolbar. [Ride #957](https://github.com/Dyalog/ride/issues/957), [Ride #1227](https://github.com/Dyalog/ride/issues/1227) *(partly)*, [Tauride #45](https://github.com/xpqz/tauride/issues/45)
 - Inline tracing in the Action menu and the tracer's context menu. [Tauride #119](https://github.com/xpqz/tauride/issues/119)
@@ -75,6 +76,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - The input state in the status bar no longer covers other fields in a narrow window: its text goes out of view, and its icon stays. The other fields take less room. † [Tauride #337](https://github.com/xpqz/tauride/issues/337)
 - `Pos` in the status bar always shows the cursor position of the pane that has the focus. † [Tauride #337](https://github.com/xpqz/tauride/issues/337)
 - The result of the first line stays in view; the Session no longer scrolls back to the start-up banner. † [Tauride #361](https://github.com/xpqz/tauride/issues/361)
+- Output of another thread no longer clears the line being typed. † [Tauride #312](https://github.com/xpqz/tauride/issues/312)
 
 ## Autocomplete
 

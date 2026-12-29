@@ -1416,18 +1416,6 @@ D.IDE.prototype = {
       && !this.inputOperation && !this.inlineInspection && !this.pending.length && this.quiescent()
       && !(this.silex && this.silex.busy()));
   },
-  runOutputCommand(code, me) {
-    if (!Object.prototype.hasOwnProperty.call(D.outputCommands, code)) return;
-    const w = (me && me.dyalogCmds) || this.focusedWin;
-    if (!w || this.wins[w.id] !== w) return;
-    if (this.floating) {
-      this.ipc.emit('runOutputCommand', [code, w.id]);
-      return;
-    }
-    if (!this.canRunOutputCommand()) return;
-    this.wins[0].preserveDraft = true;
-    D.send('Execute', { text: `${D.outputCommands[code]}\n`, trace: 0 });
-  },
   refreshOutputCommandState() {
     const available = this.canRunOutputCommand();
     if (this.lastOutputCommandState === available) return;
