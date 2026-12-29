@@ -17,6 +17,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - File > Link Folder… links a folder to the workspace. [Ride #1071](https://github.com/Dyalog/ride/issues/1071) *(partly)*, [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - Menu items and PF keys can run APL without showing it in the session, with `=SILEX(expr)` and `<SILEX(expr)>`. [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - View > Boxing and View > Rows set the `]box` and `]rows` options. [Tauride #123](https://github.com/xpqz/tauride/issues/123)
+- Current Settings and Help under Boxing and Rows print only their answer, without the user command. † [Tauride #312](https://github.com/xpqz/tauride/issues/312)
 - View > Clear Visible History. [Ride #824](https://github.com/Dyalog/ride/issues/824) *(partly)*, [Tauride #86](https://github.com/xpqz/tauride/issues/86)
 - View > Show Trace/Edit Toolbar. [Ride #957](https://github.com/Dyalog/ride/issues/957), [Ride #1227](https://github.com/Dyalog/ride/issues/1227) *(partly)*, [Tauride #45](https://github.com/xpqz/tauride/issues/45)
 - Inline tracing in the Action menu and the tracer's context menu. [Tauride #119](https://github.com/xpqz/tauride/issues/119)
@@ -69,6 +70,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - PF key commands take effect before keys pressed after them. [Tauride #234](https://github.com/xpqz/tauride/issues/234)
 - `⎕SI` in the status bar is updated when a function is quit in the tracer. † [Ride #1431](https://github.com/Dyalog/ride/issues/1431), [Tauride #317](https://github.com/xpqz/tauride/issues/317)
 - The result of the first line stays in view; the Session no longer scrolls back to the start-up banner. † [Tauride #361](https://github.com/xpqz/tauride/issues/361)
+- Output of another thread no longer clears the line being typed. † [Tauride #312](https://github.com/xpqz/tauride/issues/312)
 
 ## Autocomplete
 
