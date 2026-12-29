@@ -1,5 +1,5 @@
 const test = require('ava');
-const { tfw } = require('./_utils');
+const { tfw, click, parkPointer } = require('./_utils');
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -105,3 +105,81 @@ for (const tracer of [false, true]) {
     }
   });
 }
+
+// Opens a function with a block from line 2 to 4 (of the text, from 1).
+const openBlock = async (c) => {
+  // Room for the lines at the largest font size.
+  if (c.zf) await c.page.setViewportSize({ width: 1200, height: 900 });
+  else await c.setWindowSize(1200, 900);
+  await parkPointer(c); // the tooltip of the language bar would cover the editor
+  await c.execute((id) => {
+    D.prf.floating(0);
+    D.prf.indentOnOpen(0);
+    D.prf.fold(1);
+    D.ide.handlers.OpenWindow({
+      token: id, name: 'foldIcons', text: ['foldIcons', ':If 1', '1', ':EndIf'], entityType: 1, currentRow: 0, stop: [], trace: [], monitor: [],
+    });
+  }, token);
+};
+// Sets the font size. The result has it, the size of the arrow, and the place between the number
+// of line 2 and its text.
+const iconAt = async (c, zoom) => {
+  const read = () => c.execute((id, z) => {
+    if (D.prf.zoom() !== z) D.prf.zoom(z);
+    const me = D.ide.wins[id]?.me;
+    if (!me) return null;
+    me.render(true);
+    const node = me.getDomNode();
+    const number = [...node.querySelectorAll('.margin-view-overlays .line-numbers')].find((x) => /1/.test(x.textContent));
+    if (!number) return null;
+    const icon = number.parentElement.querySelector('.codicon[class*="codicon-folding-"]');
+    const { top, right, height } = number.getBoundingClientRect();
+    return {
+      font: me.getOption(monaco.editor.EditorOption.fontSize),
+      // The arrow is 10/16 of the width of its character.
+      arrow: icon && (parseFloat(getComputedStyle(icon, '::before').width) * 10) / 16,
+      left: right,
+      width: node.getBoundingClientRect().left + me.getLayoutInfo().contentLeft - right,
+      y: top + height / 2,
+    };
+  }, token, zoom);
+  // The rest of the page takes its new size a little later, which moves the editor.
+  let last;
+  await c.waitUntil(async () => {
+    const before = last;
+    last = await read();
+    return last && JSON.stringify(last) === JSON.stringify(before);
+  }, { timeout: 10000, interval: 100, timeoutMsg: `no line number at zoom ${zoom}` });
+  return last;
+};
+
+test('fold icons fit their column, which is as wide as the font size but at least 16px', async (t) => {
+  const c = t.context.app.client;
+  await openBlock(c);
+  await c.waitUntil(async () => (await iconAt(c, 0)).arrow, { timeout: 10000, timeoutMsg: 'no fold icon' });
+  for (const zoom of [0, -10, -5, 5, 8, 12]) {
+    const { font, arrow, width } = await iconAt(c, zoom);
+    t.true(Math.abs(width - Math.max(font, 16)) <= 1, `the column is ${width}px wide with a font of ${font}px`);
+    t.true(arrow <= width && arrow > font / 2, `the arrow is ${arrow}px wide in ${width}px with a font of ${font}px`);
+  }
+  const { width } = await iconAt(c, 12);
+  await c.execute(() => D.prf.fold(0));
+  t.true((await iconAt(c, 12)).width < width, 'the column for the icons goes when folding is off');
+});
+
+test('a click at either side of the column for fold icons closes and opens the block', async (t) => {
+  const c = t.context.app.client;
+  await openBlock(c);
+  for (const zoom of [0, -10, 12]) {
+    for (const closed of [true, false]) {
+      await c.waitUntil(async () => (await iconAt(c, zoom)).arrow, { timeout: 10000, timeoutMsg: 'no fold icon' });
+      const { left, width, y } = await iconAt(c, zoom);
+      await click(c, { x: closed ? left + 1 : left + width - 2, y });
+      await c.waitUntil(
+        async () => (await foldingState(c)).some(([, , collapsed]) => collapsed === closed),
+        { timeout: 5000, timeoutMsg: `the block did not ${closed ? 'close' : 'open'} at zoom ${zoom}` },
+      );
+    }
+  }
+  t.pass();
+});

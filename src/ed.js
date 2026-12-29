@@ -53,7 +53,7 @@ D.Ed = function Ed(ide, opts) { // constructor
     cursorBlinking: D.prf.cursorBlinking(),
     emptySelectionClipboard: false,
     fixedOverflowWidgets: true,
-    folding: ed.isCode && !!D.prf.fold(),
+    ...ed.foldOptions(D.prf.fold()),
     fontFamily: 'apl',
     fontSize: fs,
     formatOnPaste: true,
@@ -514,7 +514,7 @@ D.Ed.prototype = {
       (isAplan || ed.canBeAplan) && ed.dom.classList.add('variable');
     }
     me.updateOptions({
-      folding: ed.isCode && !!D.prf.fold(),
+      ...ed.foldOptions(D.prf.fold()),
       lineNumbers: ed.lineNumFmt(),
       lineNumbersMinChars: ed.lineNumChars(),
     });
@@ -626,7 +626,13 @@ D.Ed.prototype = {
     const sw = D.prf.indent() > 0 ? D.prf.indent() : 4;
     this.me.updateOptions({ indentSize: sw, tabSize: sw });
   },
-  fold(x) { this.me.updateOptions({ folding: this.isCode && !!x }); },
+  // The column for the fold icons is as wide as the font size, but at least 16 px, which Monaco
+  // adds to lineDecorationsWidth.
+  foldOptions(on, zoom = D.prf.zoom()) {
+    const folding = !!(this.isCode && on);
+    return { folding, lineDecorationsWidth: folding ? Math.max(0, D.zoom2fs[zoom + 10] - 16) : 10 };
+  },
+  fold(x) { this.me.updateOptions(this.foldOptions(x)); },
   matchBrackets(x) { this.me.updateOptions({ matchBrackets: x ? 'always' : 'never' }); },
   minimapEnabled(x) { this.me.updateOptions({ minimap: { enabled: !!x } }); },
   minimapRenderCharacters(x) { this.me.updateOptions({ minimap: { renderCharacters: !!x } }); },
@@ -650,7 +656,7 @@ D.Ed.prototype = {
     const { me } = ed;
     const [r] = me.getVisibleRanges();
     const fs = D.zoom2fs[z + 10];
-    me.updateOptions({ fontSize: fs, lineHeight: fs + 2 });
+    me.updateOptions({ fontSize: fs, lineHeight: fs + 2, ...ed.foldOptions(D.prf.fold(), z) });
     me.revealRangeAtTop(r);
   },
   onClose() {

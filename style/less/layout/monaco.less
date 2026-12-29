@@ -13,3 +13,11 @@
     pointer-events: none;
   }
 }
+// Monaco ignores clicks in the first 4px of a fold icon. These lie outside the column, so that a click
+// anywhere in the column works.
+.monaco-editor .margin-view-overlays .codicon[class*='codicon-folding-'] {
+  box-sizing: content-box;
+  font-size: 0.9em;
+  margin-left: -4px;
+  padding-left: 4px;
+}
