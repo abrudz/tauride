@@ -1,8 +1,10 @@
 const test = require('ava');
-const { tfw } = require('./_utils');
+const { Key } = require('webdriverio');
+const { tfw, keys } = require('./_utils');
 const { tauriOnly } = require('./_target');
 
 const tauriTest = tauriOnly(test, 'window geometry');
+const generalInputTest = tauriOnly(test, 'multi-line input outside the function line editor');
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -78,6 +80,37 @@ test('input-state-real-interpreter-busy-ready-text-expression-and-multiline', as
   await waitPrompt(c, 1);
   t.is((await display(c)).text, 'Ready');
 });
+
+const lastLines = (c, n) => c.execute((count) => {
+  const model = D.ide.wins[0].me.getModel();
+  const last = model.getLineCount();
+  return Array.from({ length: count }, (_, i) => model.getLineContent(last - count + 1 + i));
+}, n);
+// Starts multi-line input, types on its next line, leaves it with a command, and runs another line.
+// left is what stays in the log.
+async function abandon(t, command, left) {
+  const c = t.context.app.client;
+  await c.execute(() => D.ide.wins[0].focus());
+  await execute(c, left[0]);
+  await waitPrompt(c, 3);
+  const [, number = ''] = left;
+  await c.waitUntil(async () => (await lastLines(c, 1))[0].startsWith(number), { timeout: 10000, timeoutMsg: 'no further line' });
+  await keys(c, 'abc');
+  await c.waitUntil(async () => (await lastLines(c, 1))[0].endsWith('abc'), { timeout: 10000, timeoutMsg: 'nothing was typed' });
+  await c.execute((x) => D.commands[x](D.ide.wins[0].me), command);
+  await waitPrompt(c, 1);
+  await keys(c, '2 3', Key.Enter);
+  const expected = [...left, '      2 3', '2 3', '      '];
+  await c.waitUntil(
+    async () => (await lastLines(c, expected.length)).join('\n') === expected.join('\n'),
+    { timeout: 10000 },
+  ).catch(() => {}); // the assertion shows what is there
+  t.deepEqual(await lastLines(c, expected.length), expected);
+}
+for (const [name, command] of [['Exit multiline input', 'EMI'], ['Weak interrupt', 'WI']]) {
+  test(`${name} in the function line editor leaves an empty input line`, (t) => abandon(t, command, ['      ∇ auditInputFunction', '[1]  ']));
+  generalInputTest(`${name} in an unfinished array leaves an empty input line`, (t) => abandon(t, command, ['      [1 2 3']));
+}
 
 test('input-state-label-keeps-its-place-when-the-state-changes', async (t) => {
   const c = t.context.app.client;
