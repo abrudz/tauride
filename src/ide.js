@@ -171,6 +171,13 @@ D.IDE = function IDE(opts = {}) {
       I.sb_cc.hidden = !x;
       I.sb_gc.hidden = I.sb_cc.hidden;
     };
+    // A click on the bar leaves the keyboard where it is.
+    I.sb.onmousedown = (e) => { e.preventDefault(); };
+    // The second click of a double-click would undo the first.
+    I.sb_threads.onclick = (e) => { if (e.detail < 2) D.commands.THR(); };
+    I.sb_sis.onclick = (e) => { if (e.detail < 2) D.commands.SIS(); };
+    // Modified assignment changes the ⎕IO in use, although silent execution runs in a dfn.
+    I.sb_io.ondblclick = () => { D.runSilex('⎕IO=←0'); };
     D.prf.showCCGC(ide.showCCGC);
     ide.showCCGC(D.prf.showCCGC());
     ide.wins[0] = new D.Se(ide);
@@ -809,13 +816,24 @@ D.IDE = function IDE(opts = {}) {
   // The status bar shows the size of both.
   const wantStack = () => !!(D.prf.sistack() || D.prf.sbar());
   const wantThreads = () => !!(D.prf.threads() || D.prf.sbar());
+  const wantStatus = () => D.prf.sbar() || /\{TID\}/i.test(D.prf.title());
   const requestStats = () => {
     wantStack() && D.send('GetSIStack', {});
     wantThreads() && D.send('GetThreads', {});
   };
+  // The interpreter reports its status after a line has run, not when Ride subscribes. One that
+  // was idle when Ride connected gets an empty line to run.
+  const askStatus = () => {
+    if (ide.statusKnown || !ide.hasSubscribe || !wantStatus()) return;
+    if (!ide.connected || !ide.promptReceived || ide.promptType !== 1) return;
+    if (!silex.run || !D.silexCore.supports(D.remoteIdentification)) return;
+    ide.statusKnown = true; // one line at most
+    silex.run('', { raw: true }).catch(() => {});
+  };
   ide.getStats = $.debounce(100, () => {
     if (ide.floating) ide.ipc.emit('getStats');
     else if (statsTid) requestStats();
+    else askStatus();
   });
   // Asks even an interpreter that reports status changes itself: it reports
   // none when a function is quit from the tracer, for example.
@@ -824,7 +842,8 @@ D.IDE = function IDE(opts = {}) {
   });
   const toggleStats = () => {
     if (ide.floating) return;
-    const statusFields = D.prf.sbar() || /\{TID\}/i.test(D.prf.title());
+    const statusFields = wantStatus();
+    if (!statusFields) ide.statusKnown = false; // it will be out of date when it is wanted again
     if ((!statusFields || !ide.hasSubscribe) && ide.threadId !== undefined) {
       ide.threadId = undefined;
       ide.updTitle();
@@ -839,6 +858,7 @@ D.IDE = function IDE(opts = {}) {
       ];
       const sbarReq = { status: sbarFields }; // Heartbeat not currently used.
       D.send('Subscribe', sbarReq);
+      ide.getStats();
     } else if (wantStack() || wantThreads()) { // Fallback code
       statsTid = statsTid || setInterval(ide.getStats, 5000);
       ide.getStats();
