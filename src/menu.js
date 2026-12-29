@@ -170,7 +170,9 @@ D.installMenu = function Menu(mx, noKeys) {
     };
     $m = $('div[class=menu]');
     $m.length || ($m = $('<div class=menu>').prependTo('body'));
-    $m.empty()
+    // The element stays when the menu is built again. Handlers of an earlier menu would open an
+    // item before those of this one, which would then give the focus back to the menu.
+    $m.off().empty()
       .addClass('menu')
       .append(arg.map(render));
     $m.find('>.m-sub>.m-opener').addClass('m-top');
@@ -194,7 +196,9 @@ D.installMenu = function Menu(mx, noKeys) {
       }
       return !0;
     });
-    $(document).mousedown((e) => { $(e.target).closest('.menu').length || mFocus(null); });
+    $(document).off('.htmlmenu').on('mousedown.htmlmenu', (e) => {
+      $(e.target).closest('.menu').length || mFocus(null);
+    });
     const updShcs = (h) => {
       const keys = D.effectiveKeys(h);
       const k = {};

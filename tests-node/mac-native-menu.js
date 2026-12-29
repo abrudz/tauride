@@ -231,6 +231,8 @@ test('HTML shortcut labels use resolved bindings including an explicitly disable
 
     empty() { return this; }
 
+    off() { return this; }
+
     addClass() { return this; }
 
     append() { return this; }

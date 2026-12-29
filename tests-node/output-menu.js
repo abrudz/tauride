@@ -118,6 +118,8 @@ function htmlMenuDOM() {
 
     empty() { return this; }
 
+    off() { return this; }
+
     addClass() { return this; }
 
     removeClass() { return this; }
