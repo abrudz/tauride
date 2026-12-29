@@ -138,6 +138,16 @@ async function columnFrom(t, c, text) {
   return from;
 }
 const items = async (t, c, text) => (await columnFrom(t, c, text)).map((x) => x.item);
+// Checks that they are these. Monaco draws a change in a later animation frame.
+async function drawn(t, c, text, expected) {
+  await c.waitUntil(async () => {
+    const all = (await column(c)).map((x) => x.item);
+    return all.slice(all.lastIndexOf(text)).join('\n') === expected.join('\n');
+  }, { timeout: 10000 }).catch(() => {}); // the comparison below says what is there instead
+  const shown = await columnFrom(t, c, text);
+  t.deepEqual(shown.map((x) => x.item), expected);
+  return shown;
+}
 
 // Waits until the boxes in view have the height of their pages.
 const measured = (c) => wait(c, () => {
@@ -336,7 +346,7 @@ test('the pane opens right of the Session, half as wide, and leaves the keyboard
   t.true(Math.abs(pane.width - before.width / 2) < 30, `the pane is ${pane.width} of ${before.width} wide`);
   t.true(pane.top < session.top + 40 && pane.bottom > session.bottom - 5, 'the page fills the pane below its tab');
   await keys(c, 'abc');
-  t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().at(-1).trim()), 'abc');
+  await typed(t, c, 'abc');
 });
 
 test('the pane opens left of SI Stack', async (t) => {
@@ -423,11 +433,10 @@ test('a box appears below the output so far and keeps its place when more follow
   await run(c, `⎕←'aa' ⋄ ${page(block('40px'))} ⋄ ⎕←'bb' ⋄ ${page(block('90px'))} ⋄ ⎕←'cc'`);
   await wait(c, () => document.querySelectorAll('.html_box').length === 2, 'Two boxes did not appear');
   await measured(c);
-  const shown = await columnFrom(t, c, 'aa');
-  t.deepEqual(shown.map((x) => x.item), ['aa', 'BOX', 'bb', 'BOX', 'cc', '']);
+  const shown = await drawn(t, c, 'aa', ['aa', 'BOX', 'bb', 'BOX', 'cc', '']);
   t.true(shown[1].height < shown[3].height, 'the boxes are in the order of the pages');
   await run(c, "⎕←'dd'");
-  t.deepEqual(await items(t, c, 'aa'), ['aa', 'BOX', 'bb', 'BOX', 'cc', "⎕←'dd'", 'dd', '']);
+  await drawn(t, c, 'aa', ['aa', 'BOX', 'bb', 'BOX', 'cc', "⎕←'dd'", 'dd', '']);
 });
 
 test('a box that appears while a line is being typed goes above that line', async (t) => {
@@ -439,10 +448,10 @@ test('a box that appears while a line is being typed goes above that line', asyn
   await keys(c, 'abc');
   t.is(await count(c, FRAME.session), 0, 'the line is typed before the page arrives');
   await measured(c);
-  t.deepEqual(await items(t, c, line), [line, 'BOX', 'abc']);
+  await drawn(t, c, line, [line, 'BOX', 'abc']);
   await keys(c, 'def');
   await wait(c, () => D.ide.wins[0].dom.querySelector('.view-lines').textContent.includes('abcdef'), 'The text is not shown');
-  t.deepEqual(await items(t, c, line), [line, 'BOX', 'abcdef']);
+  await drawn(t, c, line, [line, 'BOX', 'abcdef']);
 });
 
 test('Clear Visible History removes the boxes, with or without text above them', async (t) => {

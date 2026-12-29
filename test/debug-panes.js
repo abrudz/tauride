@@ -47,6 +47,7 @@ const tabs = (c) => c.execute(() => [...document.querySelectorAll('.lm_tab .lm_t
 
 const ready = (c) => c.waitUntil(() => c.execute(
   () => D.ide.promptReceived && D.ide.promptType === 1
+    && !D.ide.inputOperation // a line that was sent and that the interpreter has not started on
     && !D.ide.pending.length && D.ide.quiescent(),
 ), { timeout, timeoutMsg: 'the Session is not at a prompt' });
 const run = async (c, text) => {
