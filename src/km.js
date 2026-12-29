@@ -133,16 +133,18 @@
       ide.clearingStops = true;
       const operation = {};
       ide.clearStopsOperation = operation;
-      const counts = Object.keys(ide.wins).filter((x) => +x)
-        .map((x) => ide.wins[x].countUnsavedStops());
-      return Promise.all(counts).then((values) => {
+      const pending = Object.keys(ide.wins).filter((x) => +x)
+        .map((x) => ide.wins[x].countUnsavedMarks());
+      return Promise.all(pending).then((values) => {
         if (ide.clearStopsOperation !== operation || !ide.clearingStops
           || ide.connected === 0) return;
         if (!ide.promptType) {
           ide.clearingStops = false;
           return;
         }
-        ide.unsavedStops = values.reduce((sum, count) => sum + count, 0);
+        ide.unsavedMarks = ['stops', 'traces', 'monitors'].reduce((sum, kind) => ({
+          ...sum, [kind]: values.reduce((n, counts) => n + counts[kind], 0),
+        }), {});
         D.send('ClearTraceStopMonitor', { token: 0 });
       }).catch((err) => {
         if (ide.clearStopsOperation !== operation || !ide.clearingStops) return;

@@ -221,7 +221,8 @@ D.IDE = function IDE(opts = {}) {
     filter: () => false,
     handled() {},
     busy: () => false,
-    shown: () => false,
+    running: () => false,
+    holds: () => false,
     cancel() {},
   };
   ide.silex = silex;
@@ -233,6 +234,14 @@ D.IDE = function IDE(opts = {}) {
   // Run an APL expression without trace in the session; resolves its value
   // (as ⎕JSON sees it), rejects with the APL error (#185).
   D.silex = silex.run;
+  // Runs an expression silently for an editor or a tracer, and gives the result to its method, or
+  // null if there is none.
+  ide.silexFor = (id, method, expr) => {
+    if (ide.floating) { D.ipc.of.ride_master.emit('silexFor', [id, method, expr]); return; }
+    const reply = (x) => { const w = ide.wins[id]; w && w[method](x); };
+    if (silex.run) silex.run(expr, { background: true }).then(reply, () => reply(null));
+    else reply(null);
+  };
   // A menu's =SILEX(expr): floating editors hand it to the main window,
   // which owns the session traffic.
   D.runSilex = (expr) => {
@@ -292,7 +301,7 @@ D.IDE = function IDE(opts = {}) {
             const s = [{ text: so.result, group: so.group || 0, type: so.type || 0 }];
             const nq = Math.min(mq.length, 256);
             let i;
-            for (i = 0; i < nq && mq[i][0] === 'AppendSessionOutput' && !silex.busy(); i++) {
+            for (i = 0; i < nq && mq[i][0] === 'AppendSessionOutput' && !silex.running(); i++) {
               const r = mq[i][1];
               s.push({ text: r.result, group: r.group || 0, type: r.type || 0 });
             }
@@ -1519,11 +1528,14 @@ D.IDE.prototype = {
         && (h.lineEnd > h.lineStart || h.colEnd > h.colStart);
     });
   },
+  // During a background query, the unhandled messages are its own, and the command is held until
+  // it ends.
   canRunOutputCommand() {
     if (this.floating) return !!(this.connected && !this.dead && this.outputCommandAvailable);
     return !!(this.connected && !this.dead && this.promptReceived && this.promptType === 1
-      && !this.inputOperation && !this.inlineInspection && !this.pending.length && this.quiescent()
-      && !(this.silex && this.silex.shown()));
+      && !this.inputOperation && !this.inlineInspection && !this.pending.length
+      && (this.quiescent() || !!(this.silex && this.silex.holds()))
+      && !(this.silex && this.silex.busy()));
   },
   refreshOutputCommandState() {
     const available = this.canRunOutputCommand();
@@ -1601,7 +1613,7 @@ D.IDE.prototype = {
         ['Multiline input', 'circle-ellipsis-vertical'],
         ['Enter text', 'circle-quote-quad'],
         ['Awaiting input', 'circle-question'],
-      ][ide.silex && ide.silex.shown() ? 0 : ide.promptType] || ['Input status unknown', 'circle'];
+      ][ide.silex && ide.silex.busy() ? 0 : ide.promptType] || ['Input status unknown', 'circle'];
     }
     I.sb_input_state.textContent = text;
     I.sb_busy.title = text;
@@ -1660,7 +1672,7 @@ D.IDE.prototype = {
     if (!ide.floating) ide.updTitle();
     ide.updateInputState();
     ide.clearingStops = false;
-    ide.unsavedStops = 0;
+    ide.unsavedMarks = null;
     ide.saveRequests.clear();
     ide.inputOperation = null;
     ide.inlineInspection = null;
@@ -1812,7 +1824,7 @@ D.IDE.prototype = {
       Object.keys(ide.wins).forEach((k) => {
         const ed = ide.wins[k];
         const { me } = ed;
-        if (ed.tc || (me.getValue() === ed.oText && `${ed.getStops()}` === `${ed.oStop}`)) {
+        if (ed.tc || ed.isSaved()) {
           ed.EP(me);
         } else {
           ed.onClose();

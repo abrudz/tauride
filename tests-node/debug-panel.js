@@ -232,7 +232,7 @@ const listed = async (pool) => {
 test('the token pool lists how many tokens there are of each type', async () => {
   assert.match(tokenPool().I.tokens.innerHTML, /&lt;no tokens&gt;/);
   const { rows, runs } = await listed([[1.1, 10], [2, 1], [-2, 1]]);
-  assert.deepEqual(JSON.parse(JSON.stringify(runs)), [['{⍺,≢⍵}⌸,⎕TPOOL', { quiet: true }]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(runs)), [['{⍺,≢⍵}⌸,⎕TPOOL', { background: true }]]);
   assert.deepEqual(rows, [[' 1.1', '10 tokens'], [' 2', '1 token'], ['¯2', '1 token']]);
 });
 

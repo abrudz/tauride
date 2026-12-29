@@ -121,7 +121,7 @@
         this.show([]);
       } else if (!D.ide.canRunOutputCommand()) say('warning', 'The Session is not at its prompt.');
       else {
-        D.silex('{⍺,≢⍵}⌸,⎕TPOOL', { quiet: true }).then(
+        D.silex('{⍺,≢⍵}⌸,⎕TPOOL', { background: true }).then(
           (pool) => this.show(pool),
           (e) => say('error', e.message),
         );

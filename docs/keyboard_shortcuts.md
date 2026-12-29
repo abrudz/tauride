@@ -35,7 +35,7 @@ The Dyalog keyboard shortcuts that are supported by the Ride are listed below; t
 | BT* | Back <kbd>Tab</kbd> between windows | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | Move to previous window in loop |
 | CAM* | Clear all trace/ stop/monitor |  | Remove any trace/stop/monitor flags (as set by `⎕TRACE` , `⎕STOP` and `⎕MONITOR` ) from all functions in the workspace |
 | CAW* | Close all windows |  | Close all open Edit and Trace windows |
-| CBP* | Clear stops for active object |  | Edit / Trace : Clear all breakpoints (resets `⎕STOP` ) on the function(s). |
+| CBP* | Clear trace/ stop/monitor for active object |  | Trace/Edit : Remove any trace/stop/monitor flags (as set by `⎕TRACE` , `⎕STOP` and `⎕MONITOR` ) from the function(s). This takes effect at once, without saving other changes |
 | CLS* | Close window | macOS: <kbd>⌘</kbd> + <kbd>W</kbd> | Close the window or pane that was used last, as the × of its tab does: an Edit or Trace window, Workspace Explorer, Threads, SI Stack, Getting Started, HTML output or a notebook. In the Session, it does nothing except on macOS, where it closes the Session |
 | CNC* | Connect |  | Display the [New Session screen](starting_a_dyalog_session.md/#new-session-screen) |
 | CP | Copy | Linux: <kbd>Ctrl</kbd> + <kbd>C</kbd> macOS: <kbd>⌘</kbd> + <kbd>C</kbd> Windows: <kbd>Ctrl</kbd> + <kbd>C</kbd> | Session / Edit : Copy highlighted block of text to the clipboard |

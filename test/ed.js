@@ -3,10 +3,12 @@ const { Key } = require('webdriverio');
 const {
   sessionLastLines, tfw, keys, readClipboard,
 } = require('./_utils');
-const { tauriOnly } = require('./_target');
+const { target, tauriOnly } = require('./_target');
 
 const clipboardTest = tauriOnly(test, 'OS clipboard');
 const floatingTest = tauriOnly(test, 'floating windows');
+// The desktop app shows messages in native dialogs, which do not stop the page.
+const browserTest = target === 'zf' ? test : test.skip;
 
 tfw.init({ src: 'ed', interpreter: true });
 
@@ -723,6 +725,444 @@ for (const [what, expression, hasColumn] of [
     },
   );
 }
+
+const sessionValue = async (c, expression) => {
+  const mark = `=${Math.random().toString(36).slice(2)}`;
+  await c.waitUntil(
+    () => c.execute(() => D.ide.promptType === 1 && D.ide.quiescent()),
+    { timeout: 10000 },
+  );
+  await c.execute((x, m) => D.ide.exec([`      ⎕←'${m}',⎕JSON ${x}`], 0), expression, mark);
+  let line;
+  await c.waitUntil(async () => {
+    line = await c.execute((m) => D.ide.wins[0].me.getModel().getLinesContent()
+      .find((x) => x.startsWith(m)), mark);
+    return line;
+  }, { timeout: 10000, timeoutMsg: `no value of ${expression}` });
+  return JSON.parse(line.slice(mark.length));
+};
+
+// The first column of ⎕MONITOR has the lines.
+const marksOf = (c, name) => sessionValue(
+  c,
+  `(,⎕STOP'${name}')(,⎕TRACE'${name}')(,(⎕MONITOR'${name}')[;,⎕IO])`,
+);
+
+const shownMarks = (c, token) => c.execute((k) => {
+  const { stop, trace, monitor } = D.ide.wins[k].getMarks();
+  return [stop, trace, monitor];
+}, token);
+
+const editMarked = async (c, name) => {
+  await c.execute((n) => D.ide.exec([
+    `      ⎕FX '${n}' 'a←1' 'b←2' 'c←3' ⋄ 1 ⎕STOP'${n}' ⋄ 2 ⎕TRACE'${n}' ⋄ 3 ⎕MONITOR'${n}' ⋄ ⎕ED'${n}'`,
+  ], 0), name);
+  await waitForEditor(c);
+  let token;
+  await c.waitUntil(async () => {
+    token = await c.execute((n) => Object.keys(D.ide.wins)
+      .find((k) => D.ide.wins[k].name === n && D.ide.wins[k].entityType), name);
+    return token;
+  }, { timeout: 10000, timeoutMsg: `no editor on ${name}` });
+  return token;
+};
+
+// Runs Clear trace/stop/monitor for active object, and resolves the messages it shows.
+const clearActive = async (c, token) => {
+  await c.execute((k) => {
+    window.messages = [];
+    $.alert = (x) => { window.messages.push(x); };
+    D.ide.wins[k].execCommand('CBP');
+  }, token);
+  await c.waitUntil(
+    () => c.execute(() => !D.ide.silex.running()),
+    { timeout: 10000, timeoutMsg: 'the interpreter did not reply' },
+  );
+  return c.execute(() => window.messages
+    .concat($('.toast-message').toArray().map((x) => x.textContent)));
+};
+
+// Runs a line in the Session and goes back to the editor or tracer.
+const runAndReturn = async (c, token, line) => {
+  await c.execute(() => D.ide.wins[0].focus());
+  await sessionValue(c, line);
+  await c.waitUntil(() => c.execute(() => D.ide.promptType === 1 && !D.ide.silex.running()));
+  await c.execute((k) => D.ide.wins[k].focus(), token);
+};
+
+const waitForMarks = async (c, token, marks) => {
+  let shown;
+  await c.waitUntil(async () => {
+    shown = await shownMarks(c, token);
+    return JSON.stringify(shown) === JSON.stringify(marks);
+  }, { timeout: 5000 }).catch(() => {});
+  return shown;
+};
+
+const saveAndClose = async (c, token) => {
+  await c.execute((k) => D.ide.wins[k].execCommand('EP'), token);
+  await c.waitUntil(
+    () => c.execute((k) => !D.ide.wins[k], token),
+    { timeout: 10000, timeoutMsg: 'the editor is still open' },
+  );
+};
+
+test(
+  'Clear trace/stop/monitor for active object removes all three at once in an editor',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await editMarked(c, 'cbpEd');
+    t.deepEqual(await shownMarks(c, token), [[1], [2], [3]]);
+    await clearActive(c, token);
+    t.deepEqual(await shownMarks(c, token), [[], [], []]);
+    t.deepEqual(await marksOf(c, 'cbpEd'), [[], [], []]);
+    t.true(await c.execute((k) => D.ide.wins[k].isSaved(), token), 'there is nothing left to save');
+  },
+);
+
+test(
+  'Clear trace/stop/monitor for active object leaves the changes to the text unsaved',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await editMarked(c, 'cbpText');
+    await c.execute((k) => {
+      const { me } = D.ide.wins[k];
+      me.setPosition({ lineNumber: 1, column: me.getModel().getLineMaxColumn(1) });
+      me.trigger('test', 'type', { text: 'X' });
+    }, token);
+    await clearActive(c, token);
+    t.deepEqual(await marksOf(c, 'cbpText'), [[], [], []]);
+    t.deepEqual(await sessionValue(c, "(⎕NC'cbpText'),⎕NC'cbpTextX'"), [3, 0], 'the changed text is not fixed');
+    t.false(await c.execute((k) => D.ide.wins[k].isSaved(), token), 'the change is still to be saved');
+    await saveAndClose(c, token);
+    t.deepEqual(await sessionValue(c, "(⎕NC'cbpText'),⎕NC'cbpTextX'"), [3, 3]);
+  },
+);
+
+test(
+  'Clear trace/stop/monitor for active object keeps the time when the function was last changed',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await editMarked(c, 'cbpAt');
+    await sessionValue(c, "(0 0 0)(2001 2 3 4 5 6 0)0 'tester'(1159⌶)'cbpAt'");
+    await clearActive(c, token);
+    t.deepEqual(await marksOf(c, 'cbpAt'), [[], [], []]);
+    t.deepEqual(await sessionValue(c, "2⊃⎕AT'cbpAt'"), [2001, 2, 3, 4, 5, 6, 0]);
+  },
+);
+
+test(
+  'Clear trace/stop/monitor for active object clears at once in a script, without running it again',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec([
+      "      ⎕FIX ':Namespace cbpScr' 'v←1' '∇ f' 'a←1' '∇' ':Namespace in' '∇ g' 'a←1' '∇' ':EndNamespace' ':EndNamespace'",
+      "      cbpScr.v←99 ⋄ 1 cbpScr.⎕STOP'f' ⋄ 1 cbpScr.in.⎕TRACE'g' ⋄ ⎕ED'cbpScr'",
+    ], 0));
+    await waitForEditor(c);
+    const token = await c.execute(() => Object.keys(D.ide.wins).find((k) => D.ide.wins[k].name === 'cbpScr'));
+    await clearActive(c, token);
+    t.deepEqual(await sessionValue(c, "(,cbpScr.⎕STOP'f')(,cbpScr.in.⎕TRACE'g')cbpScr.v"), [[], [], 99]);
+    t.true(await c.execute((k) => D.ide.wins[k].isSaved(), token), 'there is nothing left to save');
+  },
+);
+
+test(
+  'Clear trace/stop/monitor for active object clears in a script that has functions only in a namespace within it',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec([
+      "      ⎕FIX ':Namespace cbpOuter' ':Namespace in' '∇ g' 'a←1' '∇' ':EndNamespace' ':EndNamespace'",
+      "      1 cbpOuter.in.⎕STOP'g' ⋄ ⎕ED'cbpOuter'",
+    ], 0));
+    await waitForEditor(c);
+    const token = await c.execute(() => Object.keys(D.ide.wins).find((k) => D.ide.wins[k].name === 'cbpOuter'));
+    await clearActive(c, token);
+    t.deepEqual(await sessionValue(c, "(,cbpOuter.in.⎕STOP'g')(,cbpOuter.in.⎕TRACE'g')"), [[], []]);
+  },
+);
+
+test(
+  'Clear trace/stop/monitor for active object also clears what was set in the Session since the editor opened',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec(["      ⎕FX 'cbpLate' 'a←1' ⋄ ⎕ED'cbpLate'"], 0));
+    await waitForEditor(c);
+    const token = await c.execute(() => Object.keys(D.ide.wins).find((k) => D.ide.wins[k].name === 'cbpLate'));
+    await sessionValue(c, "1 ⎕STOP'cbpLate'");
+    await clearActive(c, token);
+    t.deepEqual(await marksOf(c, 'cbpLate'), [[], [], []]);
+  },
+);
+
+test(
+  'Clear trace/stop/monitor for active object leaves a function of the same name elsewhere',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec([
+      "      'cbpNs'⎕NS'' ⋄ cbpNs.⎕FX'cbpName' 'z←1' ⋄ 1 cbpNs.⎕STOP'cbpName'",
+    ], 0));
+    const token = await editMarked(c, 'cbpName');
+    await clearActive(c, token);
+    t.deepEqual(await marksOf(c, 'cbpName'), [[], [], []]);
+    t.deepEqual(await sessionValue(c, ",cbpNs.⎕STOP'cbpName'"), [1]);
+  },
+);
+
+test(
+  'Clear trace/stop/monitor for active object says that it takes effect on saving if Ride cannot tell which object it is',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec([
+      "      'cbpNs'⎕NS'' ⋄ cbpNs.⎕FX'cbpTwin' 'a←1' 'b←2' 'c←3' ⋄ 1 cbpNs.⎕STOP'cbpTwin'",
+    ], 0));
+    const token = await editMarked(c, 'cbpTwin');
+    t.deepEqual(await clearActive(c, token), ['This takes effect when you save.']);
+    t.deepEqual(await marksOf(c, 'cbpTwin'), [[1], [2], [3]]);
+    await saveAndClose(c, token);
+    t.deepEqual(await marksOf(c, 'cbpTwin'), [[], [], []]);
+    t.deepEqual(await sessionValue(c, ",cbpNs.⎕STOP'cbpTwin'"), [1]);
+  },
+);
+
+floatingTest(
+  'Clear trace/stop/monitor for active object clears at once from a floating editor',
+  async (t) => {
+    const c = t.context.app.client;
+    const main = await c.getWindowHandle();
+    await c.execute(() => {
+      D.prf.floating(1);
+      D.ide.exec(["      ⎕FX 'cbpFlt' 'a←1' ⋄ 1 ⎕STOP'cbpFlt' ⋄ ⎕ED'cbpFlt'"], 0);
+    });
+    let token;
+    await c.waitUntil(async () => {
+      for (const handle of (await c.getWindowHandles()).filter((h) => h !== main)) {
+        await c.switchToWindow(handle);
+        token = await c.execute(() => typeof D !== 'undefined' && D.ide && Object.keys(D.ide.wins)
+          .find((k) => D.ide.wins[k].name === 'cbpFlt' && D.ide.wins[k].stop.size));
+        if (token) return true;
+      }
+      return false;
+    }, { timeout: 10000, timeoutMsg: 'the floating editor did not open' });
+    await c.execute((k) => D.ide.wins[k].execCommand('CBP'), token);
+    t.deepEqual(await shownMarks(c, token), [[], [], []]);
+    await c.waitUntil(
+      () => c.execute((k) => D.ide.wins[k].isSaved(), token),
+      { timeout: 10000, timeoutMsg: 'the floating editor got no reply' },
+    );
+    await c.switchToWindow(main);
+    t.deepEqual(await sessionValue(c, ",⎕STOP'cbpFlt'"), []);
+  },
+);
+
+test(
+  'Clear trace/stop/monitor for active object removes all three at once in a tracer',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec([
+      "      ⎕FX 'cbpTc' 'a←1' 'b←2' 'c←3' ⋄ 1 ⎕STOP'cbpTc' ⋄ 2 ⎕TRACE'cbpTc' ⋄ 3 ⎕MONITOR'cbpTc'",
+      '      cbpTc',
+    ], 0));
+    let token;
+    await c.waitUntil(async () => {
+      token = await c.execute(() => Object.keys(D.ide.wins)
+        .find((k) => D.ide.wins[k].tc && D.ide.wins[k].entityType));
+      return token;
+    }, { timeout: 10000, timeoutMsg: 'no tracer' });
+    await c.waitUntil(async () => (await shownMarks(c, token))[0].length, { timeout: 10000 });
+    await clearActive(c, token);
+    t.deepEqual(await marksOf(c, 'cbpTc'), [[], [], []]);
+  },
+);
+
+test('Clear trace/stop/monitor for active object shows no message', async (t) => {
+  const c = t.context.app.client;
+  const token = await editMarked(c, 'cbpQuiet');
+  t.deepEqual(await clearActive(c, token), []);
+});
+
+test(
+  'Clear all trace/stop/monitor removes all three from an open editor and reports how many',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await editMarked(c, 'camEd');
+    await c.execute((k) => {
+      window.cleared = null;
+      $.alert = (x) => { window.cleared = x; };
+      D.ide.wins[k].toggleTrace(3);
+      D.commands.CAM();
+    }, token);
+    let cleared;
+    await c.waitUntil(async () => {
+      cleared = await c.execute(() => window.cleared);
+      return cleared;
+    }, { timeout: 10000, timeoutMsg: 'nothing was reported' });
+    t.regex(cleared, /2 traces\s+1 stop\s+1 monitor$/);
+    t.deepEqual(await shownMarks(c, token), [[], [], []]);
+    await saveAndClose(c, token);
+    t.deepEqual(await marksOf(c, 'camEd'), [[], [], []]);
+  },
+);
+
+browserTest(
+  'Clear all trace/stop/monitor shows the editor without marks before its message',
+  async (t) => {
+    const c = t.context.app.client;
+    await editMarked(c, 'camShown');
+    t.is(await c.execute(() => $('.breakpoint, .tracepoint, .monitorpoint').length), 3);
+    await c.execute(() => {
+      window.drawnMarks = null;
+      window.alert = () => { window.drawnMarks = $('.breakpoint, .tracepoint, .monitorpoint').length; };
+      D.commands.CAM();
+    });
+    await c.waitUntil(
+      () => c.execute(() => window.drawnMarks !== null),
+      { timeout: 10000, timeoutMsg: 'nothing was reported' },
+    );
+    t.is(await c.execute(() => window.drawnMarks), 0);
+  },
+);
+
+test(
+  'an editor that gets the focus shows the marks that were set and cleared in the Session',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await editMarked(c, 'polled');
+    await runAndReturn(c, token, "(2 3⎕STOP'polled')(⍬⎕TRACE'polled')(1⎕MONITOR'polled')");
+    t.deepEqual(await waitForMarks(c, token, [[2, 3], [], [1]]), [[2, 3], [], [1]]);
+  },
+);
+
+test(
+  'an editor that has the focus shows the marks that are set after it opened',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec([
+      "      ⎕FX 'behind' 'a←1' 'b←2'", '      )ED behind', "      ⎕DL 0.5 ⋄ 1 ⎕STOP 'behind'",
+    ], 0));
+    await waitForEditor(c);
+    const token = await c.execute(() => Object.keys(D.ide.wins).find((k) => D.ide.wins[k].name === 'behind'));
+    t.deepEqual(await waitForMarks(c, token, [[1], [], []]), [[1], [], []]);
+  },
+);
+
+test(
+  'a tracer that gets the focus shows the marks that were set in the Session',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec([
+      "      ⎕FX 'polledTc' 'a←1' 'b←2' 'c←3' ⋄ 1 ⎕STOP'polledTc'", '      polledTc',
+    ], 0));
+    let token;
+    await c.waitUntil(async () => {
+      token = await c.execute(() => Object.keys(D.ide.wins)
+        .find((k) => D.ide.wins[k].tc && D.ide.wins[k].entityType));
+      return token;
+    }, { timeout: 10000, timeoutMsg: 'no tracer' });
+    await runAndReturn(c, token, "(1 3⎕STOP'polledTc')(2⎕TRACE'polledTc')");
+    t.deepEqual(await waitForMarks(c, token, [[1, 3], [2], []]), [[1, 3], [2], []]);
+  },
+);
+
+test(
+  'an editor on a script that gets the focus shows the marks at the lines of the script',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec([
+      "      ⎕FIX ':Namespace polledScr' '∇ r←f x' 'r←x' '∇' ':Namespace in' '  g←{' '    ⍵' '  }' ':EndNamespace' ':EndNamespace' ⋄ ⎕ED'polledScr'",
+    ], 0));
+    await waitForEditor(c);
+    const token = await c.execute(() => Object.keys(D.ide.wins).find((k) => D.ide.wins[k].name === 'polledScr'));
+    await runAndReturn(c, token, "(1 polledScr.⎕TRACE'f')(1 polledScr.in.⎕STOP'g')");
+    t.deepEqual(await waitForMarks(c, token, [[6], [2], []]), [[6], [2], []]);
+  },
+);
+
+test(
+  'an editor on a script with one function shows the mark of that function',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => D.ide.exec([
+      "      ⎕FIX ':Namespace single' '∇ r←f x' 'r←x' '∇' ':EndNamespace' ⋄ ⎕ED'single'",
+    ], 0));
+    await waitForEditor(c);
+    const token = await c.execute(() => Object.keys(D.ide.wins).find((k) => D.ide.wins[k].name === 'single'));
+    await runAndReturn(c, token, "1 single.⎕STOP'f'");
+    t.deepEqual(await waitForMarks(c, token, [[2], [], []]), [[2], [], []]);
+  },
+);
+
+test(
+  'the marks from the Session leave what the editor has not saved, and go to the right lines',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await editMarked(c, 'merged');
+    await c.execute((k) => {
+      const ed = D.ide.wins[k];
+      ed.toggleTrace(3);
+      ed.me.executeEdits('test', [{ range: new monaco.Range(2, 1, 2, 1), text: 'new←0\n' }]);
+    }, token);
+    await runAndReturn(c, token, "2⎕STOP'merged'");
+    const marks = [[3], [3, 4], [4]];
+    t.deepEqual(await waitForMarks(c, token, marks), marks);
+    await saveAndClose(c, token);
+    t.deepEqual(await marksOf(c, 'merged'), marks);
+  },
+);
+
+floatingTest(
+  'a floating editor that gets the focus shows the marks that were set in the Session',
+  async (t) => {
+    const c = t.context.app.client;
+    const main = await c.getWindowHandle();
+    await c.execute(() => {
+      D.prf.floating(1);
+      D.ide.exec(["      ⎕FX 'polledFlt' 'a←1' ⋄ ⎕ED'polledFlt'"], 0);
+    });
+    let token;
+    let floating;
+    await c.waitUntil(async () => {
+      for (const handle of (await c.getWindowHandles()).filter((h) => h !== main)) {
+        await c.switchToWindow(handle);
+        token = await c.execute(() => typeof D !== 'undefined' && D.ide && Object.keys(D.ide.wins)
+          .find((k) => D.ide.wins[k].name === 'polledFlt' && D.ide.wins[k].oText));
+        if (token) { floating = handle; return true; }
+      }
+      return false;
+    }, { timeout: 10000, timeoutMsg: 'the floating editor did not open' });
+    await c.switchToWindow(main);
+    await runAndReturn(c, token, "1⎕STOP'polledFlt'");
+    await c.switchToWindow(floating);
+    t.deepEqual(await waitForMarks(c, token, [[1], [], []]), [[1], [], []]);
+  },
+);
+
+test(
+  'a trace and a monitor set in the editor are saved without another change',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await editMarked(c, 'onlyMarks');
+    await c.execute((k) => {
+      D.ide.wins[k].toggleTrace(3);
+      D.ide.wins[k].toggleMonitor(1);
+    }, token);
+    await saveAndClose(c, token);
+    t.deepEqual(await marksOf(c, 'onlyMarks'), [[1], [2, 3], [1, 3]]);
+  },
+);
+
+test(
+  'traces and monitors stay with their lines when a line is inserted above them',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await editMarked(c, 'movedMarks');
+    await c.execute((k) => D.ide.wins[k].me.executeEdits('test', [{
+      range: new monaco.Range(2, 1, 2, 1), text: 'new←0\n',
+    }]), token);
+    await saveAndClose(c, token);
+    t.deepEqual(await marksOf(c, 'movedMarks'), [[2], [3], [4]]);
+  },
+);
 
 test(
   'an editor opened by New item and saved while open leaves the Session free (#264)',
