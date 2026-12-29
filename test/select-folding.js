@@ -143,13 +143,15 @@ const iconAt = async (c, zoom) => {
       y: top + height / 2,
     };
   }, token, zoom);
-  // The rest of the page takes its new size a little later, which moves the editor.
+  // The rest of the page takes its new size in steps, each of which moves the editor.
   let last;
+  let same = 0;
   await c.waitUntil(async () => {
     const before = last;
     last = await read();
-    return last && JSON.stringify(last) === JSON.stringify(before);
-  }, { timeout: 10000, interval: 100, timeoutMsg: `no line number at zoom ${zoom}` });
+    same = last && JSON.stringify(last) === JSON.stringify(before) ? same + 1 : 0;
+    return same === 4;
+  }, { timeout: 10000, interval: 100, timeoutMsg: `the editor kept moving at zoom ${zoom}` });
   return last;
 };
 
