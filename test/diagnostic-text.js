@@ -561,6 +561,7 @@ findTest('Status Output has the same Find as the other windows', async (t) => {
   await openStatus(c, [
     ['An Error here', ERROR], ...Array.from({ length: 60 }, (_, i) => [`message ${i}`, INFO]), ['error there', ERROR],
   ]);
+  await focusNativeWindow(c); // the selection to copy is shown only in the active window
   await (await button(c, 'Find')).click();
   const query = await c.$('input[type=search]');
   await setFieldValue(c, query, 'eRRor');
