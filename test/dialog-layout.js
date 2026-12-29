@@ -1,12 +1,13 @@
 // The dialog helper window (dialog.html) and the New item command that uses
-// it for the name and the kind. The window sizes itself to its content while hidden, so these
+// it for the name and the type. The window sizes itself to its content while hidden, so these
 // tests check what the user sees once it is shown, not only that a reply
 // arrives.
 const test = require('ava');
 const { tfw } = require('./_utils');
-const { tauriOnly } = require('./_target');
+const { tauriOnly, target } = require('./_target');
 
 const tauriTest = tauriOnly(test, 'helper windows');
+const zfTest = target === 'zf' ? test : test.skip;
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -109,7 +110,7 @@ tauriTest('string dialog is laid out across its window, first and reused', async
   ]);
 });
 
-async function kindLayout(c) {
+async function typeLayout(c) {
   return c.execute(async () => {
     const w = window.__TAURI__.window.getCurrentWindow();
     const rect = (node) => {
@@ -132,7 +133,9 @@ async function kindLayout(c) {
       viewportHeight: window.innerHeight,
       text: document.getElementById('gd_content').innerText.trim(),
       pageText: document.body.innerText,
-      kinds: [...document.querySelectorAll('#gd_btns button.task')].map(rect),
+      types: [...document.querySelectorAll('#gd_btns button.task')].map((b) => ({
+        ...rect(b), label: b.lastElementChild.textContent.trim(),
+      })),
       footer: [...document.querySelectorAll('#gd_footer_btns button')].map(rect),
       checkbox: shown(document.getElementById('gd_footer_qn')) || shown(document.getElementById('gd_footer_qn_lbl')),
       footerShown: shown(footer),
@@ -140,11 +143,11 @@ async function kindLayout(c) {
   });
 }
 
-tauriTest('New item asks for a name and a kind and opens the editor on the new item', async (t) => {
+tauriTest('New item asks for a name and a type and opens the editor on the new item', async (t) => {
   const c = t.context.app.client;
   const main = await c.getWindowHandle();
-  const kinds = ['Function/Operator', 'Character vector', 'Vector of character vectors',
-    'Character matrix', 'Array notation', 'Namespace', 'Class'];
+  const types = ['Function/Operator', 'Character vector', 'Vector of character vectors',
+    'Character matrix', 'Array notation', 'Namespace', 'Class', 'Interface'];
   await c.execute(() => D.commands.NWI());
   const dialog = await dialogWindow(c);
   await c.switchToWindow(dialog);
@@ -156,35 +159,90 @@ tauriTest('New item asks for a name and a kind and opens the editor on the new i
     input.value = 'newItemProbe';
     document.querySelector('#gd_btns button').click();
   });
-  // The kind is chosen in the same dialog window: a column of buttons, not
+  // The type is chosen in the same dialog window: a column of buttons, not
   // one wide row.
-  let kind;
+  let type;
   let previous;
   let since;
   await c.waitUntil(async () => {
-    kind = await kindLayout(c);
-    const s = JSON.stringify(kind);
+    type = await typeLayout(c);
+    const s = JSON.stringify(type);
     if (s !== previous) { previous = s; since = Date.now(); }
-    return kind.visible && kind.text === 'Kind of newItemProbe:' && Date.now() - since >= 400;
-  }, { timeout: 10000, interval: 100, timeoutMsg: 'New item did not ask for the kind' });
-  t.deepEqual(kind.kinds.map((b) => b.label), kinds);
-  t.deepEqual(kind.footer.map((b) => b.label), ['Cancel']);
-  t.false(kind.checkbox, 'no remember-this-answer box');
-  t.false(kind.pageText.includes('undefined'), 'no undefined text');
-  t.true(kind.viewportWidth <= 500, `kind dialog stays narrow: ${kind.viewportWidth}px`);
-  for (const [i, b] of kind.kinds.entries()) {
-    t.true(b.width > kind.viewportWidth / 2, `${b.label} spans the dialog`);
-    t.true(b.x >= -1 && b.right <= kind.viewportWidth + 1 && b.bottom <= kind.viewportHeight + 1, `${b.label} is inside the dialog`);
-    if (i) t.true(b.y >= kind.kinds[i - 1].bottom, `${b.label} is below ${kind.kinds[i - 1].label}`);
+    return type.visible && type.text === 'Choose type for newItemProbe' && Date.now() - since >= 400;
+  }, { timeout: 10000, interval: 100, timeoutMsg: 'New item did not ask for the type' });
+  t.deepEqual(type.types.map((b) => b.label), types);
+  t.deepEqual(type.footer.map((b) => b.label), ['Cancel']);
+  t.false(type.checkbox, 'no remember-this-answer box');
+  t.false(type.pageText.includes('undefined'), 'no undefined text');
+  t.true(type.viewportWidth <= 500, `type dialog stays narrow: ${type.viewportWidth}px`);
+  for (const [i, b] of type.types.entries()) {
+    t.true(b.width > type.viewportWidth / 2, `${b.label} spans the dialog`);
+    t.true(b.x >= -1 && b.right <= type.viewportWidth + 1 && b.bottom <= type.viewportHeight + 1, `${b.label} is inside the dialog`);
+    if (i) t.true(b.y >= type.types[i - 1].bottom, `${b.label} is below ${type.types[i - 1].label}`);
   }
-  const [cancel] = kind.footer;
-  t.true(cancel.bottom <= kind.viewportHeight + 1 && cancel.right <= kind.viewportWidth + 1, 'Cancel is inside the dialog');
+  const [cancel] = type.footer;
+  t.true(cancel.bottom <= type.viewportHeight + 1 && cancel.right <= type.viewportWidth + 1, 'Cancel is inside the dialog');
   await c.execute(() => document.querySelector('#gd_btns button.task').click());
   await c.switchToWindow(main);
   await c.waitUntil(
     () => c.execute(() => Object.values(D.ide.wins).some((w) => w !== D.ide.wins[0] && w.name === 'newItemProbe')),
     { timeout: 10000, timeoutMsg: 'New item did not open an editor on newItemProbe' },
   );
+});
+
+// The desktop app has the dialog in a window of its own, the browser version has it in the page.
+test('New item shows names in the code font and each type with its character', async (t) => {
+  const c = t.context.app.client;
+  const main = target === 'zf' ? null : await c.getWindowHandle();
+  await c.waitUntil(() => c.execute(() => D.ide.canRunOutputCommand()), { timeout: 10000 });
+  await c.execute(() => D.commands.NWI());
+  if (main) await c.switchToWindow(await dialogWindow(c));
+  const asks = (text) => c.waitUntil(() => c.execute(
+    (x) => document.getElementById('gd_content').innerText.trim() === x,
+    text,
+  ), { timeout: 10000, timeoutMsg: `the dialog does not say "${text}"` });
+  const inCode = () => c.execute(() => [...document.querySelectorAll('#gd_content span, #gd_content input')]
+    .filter((x) => /^apl\b/.test(getComputedStyle(x).fontFamily)).map((x) => x.value || x.textContent));
+  const answer = (name) => c.execute((x) => {
+    document.querySelector('#gd_content input').value = x;
+    document.querySelector('#gd_btns button').click();
+  }, name);
+  await asks('Name:');
+  await answer('1<b>');
+  await asks('1<b> is not a valid name.\nName:');
+  t.deepEqual(await inCode(), ['1<b>', '1<b>'], 'the name in the message and in the field');
+  await answer('nwiFont');
+  await asks('Choose type for nwiFont');
+  t.deepEqual(await inCode(), ['nwiFont']);
+  const types = await c.execute(() => [...document.querySelectorAll('#gd_btns button.task')].map((b) => {
+    const middle = (x) => {
+      const r = x.getBoundingClientRect();
+      return r.y + r.height / 2;
+    };
+    const [icon, label] = b.children;
+    return {
+      icon: icon.textContent,
+      label: label.textContent,
+      off: Math.abs(middle(icon) - middle(label)),
+    };
+  }));
+  t.deepEqual(types.map((x) => `${x.icon} ${x.label}`), ['∇ Function/Operator', '→ Character vector',
+    '∊ Vector of character vectors', '- Character matrix', '⋄ Array notation', '⍟ Namespace', '○ Class', '∘ Interface']);
+  t.true(types.every((x) => x.off <= 1), `icons are level with their labels: ${JSON.stringify(types)}`);
+  t.false(await c.execute(() => !!document.getElementById('gd_footer_qn').offsetWidth), 'no box without a text');
+  await c.execute(() => document.querySelector('#gd_footer_btns button').click());
+  if (main) await c.switchToWindow(main);
+});
+
+zfTest('a dialog that does not offer to remember the answer always asks', async (t) => {
+  const c = t.context.app.client;
+  await c.execute(() => {
+    D.prf.confirmations({ undefined: 101 });
+    D.util.taskDialog({ text: 'Which?', buttonText: ['One', 'Two'], options: ['Cancel'] }, (x) => { window.answer = x; });
+  });
+  t.is(await c.execute(() => window.answer), undefined);
+  await c.execute(() => document.querySelector('#gd_btns button.task').click());
+  t.is(await c.execute(() => window.answer), 100);
 });
 
 // Under native Wayland GTK reports window positions as (0, 0) and ignores moves, so the

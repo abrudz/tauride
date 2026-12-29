@@ -109,6 +109,12 @@ async function resizeEditors(t, c, ids) {
   t.is(layouts[2].height, before.height, 'Restored viewport height');
 }
 
+// Native input returns before the editor has received the keys.
+const hasText = (c, id, text, timeoutMsg) => c.waitUntil(
+  () => c.execute((token, x) => D.ide.wins[token].me.getModel().getValue().includes(x), id, text),
+  { timeout: 10000, timeoutMsg },
+);
+
 async function openEditor(c, name, floating) {
   const main = await c.getWindowHandle();
   await c.execute((value) => { D.prf.floating(value); D.prf.indentOnOpen(0); }, +floating);
@@ -128,6 +134,7 @@ async function openEditor(c, name, floating) {
     return false;
   }, { timeout: 10000, timeoutMsg: `${name} editor did not open` });
   await keys(c, Key.Enter, 'resize marker');
+  await hasText(c, id, 'resize marker', `${name} did not take the marker`);
   await c.execute(
     (token) => D.ide.wins[token].me.setSelection(new monaco.Selection(2, 1, 2, 5)),
     id,
@@ -142,10 +149,7 @@ for (const floating of [false, true]) {
     await resizeEditors(t, c, floating ? [id] : [0, id]);
     await c.execute((token) => D.ide.wins[token].focus(), id);
     await keys(c, 'usable');
-    t.true(
-      await c.execute((token) => D.ide.wins[token].me.getModel().getValue().includes('usable'), id),
-      'Native typing still edits the resized editor',
-    );
+    await hasText(c, id, 'usable', 'Native typing did not edit the resized editor');
     await keys(c, Key.Escape);
     await c.switchToWindow(main);
     await c.waitUntil(
