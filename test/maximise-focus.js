@@ -9,7 +9,9 @@ tfw.init({ src: 'se', interpreter: true });
 const WAIT = { timeout: 10000, interval: 50 };
 
 const ready = (c) => c.waitUntil(() => c.execute(
-  () => D.ide.promptType === 1 && !D.ide.pending.length && D.ide.quiescent(),
+  () => D.ide.promptType === 1
+    && !D.ide.inputOperation // a line that was sent and that the interpreter has not started on
+    && !D.ide.pending.length && D.ide.quiescent(),
 ), { ...WAIT, timeoutMsg: 'no prompt' });
 const exec = async (c, line) => {
   await ready(c);
