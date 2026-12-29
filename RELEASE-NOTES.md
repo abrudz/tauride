@@ -87,6 +87,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - One message, with the reason, when a function cannot be fixed. [Ride #1251](https://github.com/Dyalog/ride/issues/1251), [Tauride #15](https://github.com/xpqz/tauride/issues/15)
 - Line breaks inside a character literal no longer split the line. [Ride #1406](https://github.com/Dyalog/ride/issues/1406) *(partly)*, [Tauride #34](https://github.com/xpqz/tauride/issues/34)
 - Show Value Tip shows the tip at the cursor. † [Tauride #272](https://github.com/xpqz/tauride/issues/272)
+- Outlining chevrons are smaller, in a narrower column, and are shown whole at large font sizes. † [Tauride #382](https://github.com/xpqz/tauride/issues/382)
 
 ## Syntax colouring
 
