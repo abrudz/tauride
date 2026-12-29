@@ -51,16 +51,22 @@ const cursor = (c, line, column = 1) => c.execute((lineNumber, x) => {
 }, line, column);
 const line = (c) => c.execute(() => D.ide.focusedWin.me.getPosition().lineNumber - 1);
 const command = (c, code) => c.execute((x) => D.commands[x](D.ide.focusedWin.me), code);
+// A click of the real mouse can reach the page after the call that makes it has returned, so this
+// waits for it.
 const press = async (c, code) => {
   const selector = `.tb_${code}`;
   const element = await c.execute((x) => {
     const button = D.ide.focusedWin.dom.querySelector(x);
     button.id = 'pressed_button';
+    button.addEventListener('mouseup', () => { button.removeAttribute('id'); }, { once: true });
     return !!button.offsetWidth;
   }, selector);
   if (!element) throw new Error(`the button ${code} is not shown`);
   await click(c, await c.$('#pressed_button'));
-  await c.execute(() => document.getElementById('pressed_button').removeAttribute('id'));
+  await c.waitUntil(
+    () => c.execute(() => !document.getElementById('pressed_button')),
+    { timeout, timeoutMsg: `the click on ${code} did not arrive` },
+  );
 };
 // The buttons shown, with | for a separator.
 const buttons = (c) => c.execute(() => [...D.ide.focusedWin.dom.querySelectorAll('.toolbar > *')]
@@ -313,6 +319,7 @@ test('the menu enables what applies to the text', async (t) => {
     await command(c, 'MNU');
     const labels = enabled(await menu(c));
     await keys(c, Key.Escape);
+    await c.waitUntil(async () => !await menu(c), { timeout, timeoutMsg: 'the menu did not close' });
     return labels;
   };
   const outlines = ['Outlining', 'Expand All Outlines', 'Collapse All Outlines', 'Expand All Outlines Below Here'];
