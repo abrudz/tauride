@@ -267,12 +267,18 @@
       }
     },
     DK(me) { me.trigger('editor', 'editor.action.deleteLines'); },
+    GL(me) {
+      if (!me.trigger) { me.dyalogCmds.execCommand('GL'); return; } // in a floating window
+      me.focus();
+      me.trigger('editor', 'editor.action.gotoLine');
+    },
     QCP(me) { me.trigger('editor', 'editor.action.quickCommand'); },
     QIT() { D.quit(); },
     ASW: D.prf.autoStatus.toggle,
     LBR: D.prf.lbar.toggle,
     RBN: D.prf.ribbon.toggle,
     TTB: D.prf.showEditorToolbar.toggle,
+    TVF: D.prf.fnLineNums.toggle,
     SBR: D.prf.sbar.toggle,
     SSW: D.prf.statusWindow.toggle,
     WI() { D.send('WeakInterrupt', {}); },
@@ -508,11 +514,12 @@
     const c = D.commands;
     c[x] || (c[x] = (me) => {
       const h = me.dyalogCmds;
-      (h && h[x]) ? h.execCommand(x) : $.alert(`Command ${x} not implemented.`);
+      const isFloating = !me.trigger; // the window that has the editor knows its commands
+      (h && (h[x] || isFloating)) ? h.execCommand(x) : $.alert(`Command ${x} not implemented.`);
     });
   };
   ('CLS CBP EMI MA AC IT VAL indentOrComplete indentMoreOrAutocomplete STL TVO TVB'
-  + ' TGC JBK JSC LOG WSE').split(' ').forEach(defCmd);
+  + ' TGC JBK JSC LOG WSE TCP MTP OXA OCA OXB MNU').split(' ').forEach(defCmd);
   for (let i = 0; i < C.length; i++) {
     if (C[i]) {
       defCmd(C[i]);
@@ -657,6 +664,7 @@
       { command: '-editor.action.insertCursorAtEndOfEachLineSelected', keybinding: 0 },
       { command: '-editor.action.blockComment', keybinding: 0 },
       { command: '-editor.action.formatDocument', keybinding: 0 },
+      { command: '-editor.action.gotoLine', keybinding: 0 },
       ...(D.mac ? ['actions.find', 'editor.action.startFindReplaceAction',
         'editor.action.commentLine', 'editor.action.quickCommand']
         .map((command) => ({ command: `-${command}`, keybinding: 0 })) : []),

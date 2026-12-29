@@ -87,12 +87,17 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - One message, with the reason, when a function cannot be fixed. [Ride #1251](https://github.com/Dyalog/ride/issues/1251), [Tauride #15](https://github.com/xpqz/tauride/issues/15)
 - Line breaks inside a character literal no longer split the line. [Ride #1406](https://github.com/Dyalog/ride/issues/1406) *(partly)*, [Tauride #34](https://github.com/xpqz/tauride/issues/34)
 - Show Value Tip shows the tip at the cursor. † [Tauride #272](https://github.com/xpqz/tauride/issues/272)
+- The toolbar of the editor and the tracer has a menu, which floating editors have too, and buttons for Previous Location, Toggle Local Name, and trace, stop and monitor points, which show the state of the current line. Line Numbers has moved to the menu, and Save changes and close is on Esc only. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
+- Go to Line takes the number shown beside the line, and Previous Location goes back. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
+- The numbers of lines within the functions of a script can be shown without the other line numbers, or hidden. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
+- Toggle fold opens a closed block again, and there are commands to expand and collapse all outlines. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
 
 ## Syntax colouring
 
 - Idioms keep their colour after a primitive. [Ride #1313](https://github.com/Dyalog/ride/issues/1313), [Tauride #17](https://github.com/xpqz/tauride/issues/17)
 - Array notation: `(a)[]` followed by `⋄` is no longer coloured as array notation. [Ride #1382](https://github.com/Dyalog/ride/issues/1382), [Tauride #20](https://github.com/xpqz/tauride/issues/20)
 - Array notation: names and values around `:` are coloured correctly. [Ride #1390](https://github.com/Dyalog/ride/issues/1390), [Tauride #23](https://github.com/xpqz/tauride/issues/23), [Tauride #129](https://github.com/xpqz/tauride/issues/129)
+- Array notation: Toggle Local Name no longer adds the name to the first line. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
 - Indented labels are coloured in full. [Ride #1391](https://github.com/Dyalog/ride/issues/1391), [Tauride #40](https://github.com/xpqz/tauride/issues/40)
 - Text after `:Section` is coloured as a comment. [Ride #1403](https://github.com/Dyalog/ride/issues/1403), [Tauride #27](https://github.com/xpqz/tauride/issues/27)
 - Namespace value tips no longer show a red bracket. [Ride #1366](https://github.com/Dyalog/ride/issues/1366), [Tauride #19](https://github.com/xpqz/tauride/issues/19)
@@ -102,6 +107,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Edit in column 1, or a double-click on the line numbers, turns a tracer into an editor. [Ride #977](https://github.com/Dyalog/ride/issues/977), [Ride #1363](https://github.com/Dyalog/ride/issues/1363), [Tauride #10](https://github.com/xpqz/tauride/issues/10), [Tauride #38](https://github.com/xpqz/tauride/issues/38)
 - Tracing into a dfn while another thread runs no longer fails. [Ride #1355](https://github.com/Dyalog/ride/issues/1355), [Tauride #18](https://github.com/xpqz/tauride/issues/18)
 - Clear all trace/stop/monitor counts stops in unsaved editors. [Ride #914](https://github.com/Dyalog/ride/issues/914), [Tauride #6](https://github.com/xpqz/tauride/issues/6)
+- Traces and monitors set in the editor are saved also when nothing else has changed, and stay with their lines when lines are inserted above them. † [Tauride #366](https://github.com/xpqz/tauride/issues/366)
 - A key pressed while the tracer opens is no longer lost. [Tauride #233](https://github.com/xpqz/tauride/issues/233)
 - Tracer tabs name their thread, and clicking one asks the interpreter to switch to it. The switch itself waits for an interpreter fix. † [Tauride #307](https://github.com/xpqz/tauride/issues/307)
 

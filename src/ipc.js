@@ -1,5 +1,5 @@
 {
-  const pm = ('clearAllStops die execCommand enclose focus insert open processAutocompleteReply prompt saved setTC stateChanged'
+  const pm = ('clearAllStops die execCommand enclose focus gotMarks insert marksCleared open processAutocompleteReply prompt saved setTC stateChanged'
     + ' update zoom ReplyFormatCode SetHighlightLine ValueTip').split(' ');
   D.IPC_Client = function IPCClient(winId) {
     // start IPC client
@@ -269,6 +269,7 @@
         w && (w.focusTS = +new Date());
       });
       srv.on('runSilex', (expr) => { D.runSilex(expr); });
+      srv.on('silexFor', (data) => D.ide.silexFor(...data));
       srv.on('runOutputCommand', ([code, id]) => {
         const w = D.ide.wins[id];
         w && D.ide.runOutputCommand(code, w.me);
