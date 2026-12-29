@@ -12,7 +12,7 @@ const source = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 function load(timers = {}) {
   const sent = []; const errors = []; const server = {}; const client = {};
   const prefs = {
-    lineNums: 1, indent: 4, indentMethods: 2, indentComments: true, prefixKey: '`',
+    lineNums: 1, fnLineNums: 1, indent: 4, indentMethods: 2, indentComments: true, prefixKey: '`',
   };
   const D = {
     informal: [],
@@ -68,7 +68,9 @@ function editor(D, stops = [], saved = [], tc = 0) {
   return Object.assign(Object.create(D.Ed.prototype), {
     tc,
     stop: new Set(stops),
-    oStop: saved,
+    trace: new Set(),
+    monitor: new Set(),
+    oMarks: { stop: saved, trace: [], monitor: [] },
     updStops() {},
     setStop() {},
     setLineAttributes() { D.send('SetLineAttributes', {}); },
@@ -108,10 +110,10 @@ test('global clear counts docked unsaved stops and resets the saved baseline', a
   assert.equal(sent.at(-1)[0], 'ClearTraceStopMonitor');
   assert.equal(sent.length, 1);
   assert.equal(ed.stop.size, 2);
-  assert.equal(ed.oStop[0], 1);
+  assert.equal(ed.oMarks.stop[0], 1);
   clearReply({ stops: 1, traces: 0, monitors: 0 });
   assert.equal(ed.stop.size, 0);
-  assert.equal(ed.oStop.length, 0);
+  assert.equal(ed.oMarks.stop.length, 0);
   D.ide.clearingStops = false;
   ed.stop.add(1);
   await D.commands.CAM();
@@ -136,7 +138,7 @@ test('global clear collects multiple floating editors through the real IPC handl
   assert.equal(floating.wins[2].stop.size, 2);
   api.clearReply({ stops: 1, traces: 0, monitors: 0 });
   assert.equal(floating.wins[2].stop.size, 0);
-  assert.equal(floating.wins[2].oStop.length, 0);
+  assert.equal(floating.wins[2].oMarks.stop.length, 0);
 });
 
 test('a floating editor closing during collection completes the clear without stale replies', async () => {
@@ -173,7 +175,7 @@ test('an unreachable floating editor reports an error and allows a new clear att
   assert.equal(sent.length, 0);
   assert.match(errors[0], /editor did not respond/);
   assert.equal(docked.stop.size, 1);
-  assert.equal(docked.oStop[0], 3);
+  assert.equal(docked.oMarks.stop[0], 3);
   const retry = D.commands.CAM();
   proxy.finishClearStops(1, 99);
   assert.equal(sent.length, 0);
@@ -190,7 +192,7 @@ test('unsupported interpreter clear preserves editor stops and the saved baselin
   assert.equal(sent.at(-1)[0], 'ClearTraceStopMonitor');
   unknown({ name: 'ClearTraceStopMonitor' });
   assert.equal(ed.stop.size, 2);
-  assert.equal(ed.oStop[0], 1);
+  assert.equal(ed.oMarks.stop[0], 1);
   assert.equal(D.ide.clearingStops, false);
   assert.equal(D.ide.unsavedStops, 0);
 });
@@ -209,7 +211,7 @@ test('busy interpreter prevents clear both before and during count collection', 
   assert.equal(D.ide.clearingStops, false);
   assert.equal(sent.length, 0);
   assert.equal(ed.stop.size, 1);
-  assert.equal(ed.oStop[0], 1);
+  assert.equal(ed.oMarks.stop[0], 1);
 });
 
 test('disconnect during stop collection prevents a delayed clear request', async () => {
@@ -244,10 +246,105 @@ test('save failures preserve generic fallback and carry explained state into flo
   assert.equal(errors.length, 1);
   ed.saved(1);
   assert.equal(errors.length, 2);
-  ed.me = { getValue: () => 'f' }; ed.id = 1; ed.isClosing = 1;
+  ed.me = { getValue: () => 'f', getModel: () => ({ getEOL: () => '\n' }) }; ed.id = 1;
+  ed.updateTitle = () => {}; ed.EP(ed.me);
   proxy.saved(0, false);
   assert.equal(ed.oText, 'f');
   assert.equal(api.sent.at(-1)[0], 'CloseWindow');
+});
+
+test('text typed and marks set while a save is under way are not taken as saved', () => {
+  const { D, sent } = load();
+  const ed = editor(D, [1]);
+  let text = 'f\na←1';
+  ed.me = { getValue: () => text, getModel: () => ({ getEOL: () => '\n' }) };
+  ed.updateTitle = () => {}; ed.FX(ed.me);
+  assert.deepEqual([...sent.at(-1)[1].text], ['f', 'a←1']);
+  text = 'f\na←12'; ed.stop.add(2);
+  ed.saved(0);
+  assert.equal(ed.oText, 'f\na←1');
+  assert.deepEqual([...ed.oMarks.stop], [1]);
+  assert.equal(ed.isSaved(), false);
+});
+
+function asking(saved, now = saved) {
+  const { D } = load();
+  const asked = [];
+  D.ideCore = ideCore;
+  return Object.assign(editor(D), {
+    id: 1,
+    name: 'f',
+    isCode: true,
+    oText: saved.join('\n'),
+    ide: { silexFor: (id, method, expr) => asked.push(expr) },
+    asked,
+    me: { getModel: () => ({ getEOL: () => '\n', getLinesContent: () => now }) },
+    setRO() {},
+    setPendent() {},
+    focused: false,
+    hasFocus() { return this.focused; },
+  });
+}
+
+test('an editor asks for its marks only if something has run since it last did', () => {
+  const ed = asking(['f', 'a←1']);
+  ed.askMarks();
+  assert.equal(ed.asked.length, 0);
+  ed.prompt(0); ed.prompt(1);
+  ed.askMarks(); ed.askMarks();
+  assert.equal(ed.asked.length, 1);
+});
+
+test('an editor with the focus asks for its marks when the interpreter is ready, a tracer does not', () => {
+  const ed = Object.assign(asking(['f', 'a←1']), { focused: true });
+  ed.prompt(0);
+  assert.equal(ed.asked.length, 0);
+  ed.prompt(1);
+  assert.equal(ed.asked.length, 1);
+  ed.tc = 1; ed.prompt(1);
+  assert.equal(ed.asked.length, 1);
+});
+
+test('a reply about marks is ignored if the user has changed marks since the question', () => {
+  const ed = asking(['f', 'a←1']);
+  ed.prompt(1); ed.askMarks();
+  ed.stop.add(1); ed.oMarks = ed.getMarks(); // as a tracer does
+  ed.gotMarks([[[], [], []]]);
+  assert.deepEqual([...ed.stop], [1]);
+  assert.equal(ed.asked.length, 2, 'it asks again');
+});
+
+test('the last reply about marks counts when an editor has asked twice', () => {
+  const ed = asking(['f', 'a←1', 'b←2']);
+  ed.prompt(1); ed.askMarks();
+  ed.prompt(1); ed.askMarks();
+  ed.gotMarks([[[1], [], []]]);
+  ed.gotMarks([[[1, 2], [], []]]);
+  assert.deepEqual([...ed.stop], [1, 2]);
+});
+
+test('the marks of a script are at the lines where its functions are', () => {
+  const reply = [[[1, 3], [], [0], [8]], [[2], [1], [], [4]], [[1], [], [], []]];
+  assert.deepEqual(ideCore.marksFrom(reply, true), [[6, 9, 11], [5], [8]]);
+  assert.deepEqual(ideCore.marksFrom([], true), [[], [], []]);
+});
+
+test('marks are unknown if Ride cannot tell which function has them', () => {
+  assert.deepEqual(ideCore.marksFrom([[[2, 1], [], []]], false), [[1, 2], [], []]);
+  assert.equal(ideCore.marksFrom([[[1], [], []], [[], [], []]], false), null, 'two functions differ');
+  assert.equal(ideCore.marksFrom([[[1], [], [], [1, 5]]], true), null, 'a script has the text twice');
+  assert.equal(ideCore.marksFrom(null, false), null, 'not found');
+});
+
+test('an editor finds the lines of the saved text after changes', () => {
+  const saved = ['f', 'a', 'b', 'c'];
+  const lines = (now) => saved.map((_, l) => asking(saved, now).lineNow(l));
+  assert.deepEqual(lines(saved), [0, 1, 2, 3]);
+  assert.deepEqual(lines(['f', 'x', 'b', 'c']), [0, 1, 2, 3], 'a changed line stays the same line');
+  assert.deepEqual(lines(['f', 'new', 'a', 'b', 'c']), [0, 2, 3, 4]);
+  assert.deepEqual(lines(['f', 'b', 'c']), [0, null, 1, 2]);
+  assert.deepEqual(lines(['f', 'a', 'b', 'c', 'new']), [0, 1, 2, 3]);
+  assert.deepEqual(lines([]), [null, null, null, null]);
 });
 
 function model(lines, version = 1) {
@@ -267,6 +364,22 @@ test('script numbering uses lexical tradfn boundaries, including recursive dfns'
   const nested = [':Namespace N', '∇ f', 'd←{', ' ∇ ⍵', '}', '⍝ ∇', '∇', '∇ g', '1', '∇', ':EndNamespace'];
   ed.me.getModel = () => model(nested);
   assert.deepEqual(nested.map((_, i) => fmt(i + 1)), ['[0]', '[1] [0]', '[2] [1]', '[3] [2]', '[4] [3]', '[5] [4]', '[6] [5]', '[7] [0]', '[8] [1]', '[9] [2]', '[10]']);
+});
+
+test('line numbers and those within functions are shown independently of each other', () => {
+  const { D } = load();
+  const lines = [':Namespace N', '∇ f', '1', '∇', ':EndNamespace'];
+  const ed = { isScript: true, me: { getModel: () => model(lines) } };
+  const shown = (lineNums, fnLineNums) => {
+    D.prf = { lineNums: () => lineNums, fnLineNums: () => fnLineNums };
+    const fmt = D.Ed.prototype.lineNumFmt.call(ed);
+    return fmt === 'off' ? fmt : lines.map((_, i) => fmt(i + 1));
+  };
+  assert.deepEqual(shown(0, 1), ['', '[0]', '[1]', '[2]', '']);
+  assert.deepEqual(shown(1, 0), ['[0]', '[1]', '[2]', '[3]', '[4]']);
+  assert.equal(shown(0, 0), 'off');
+  ed.isScript = false;
+  assert.equal(shown(0, 1), 'off', 'an object that is not a script has none');
 });
 
 test('script numbering refreshes after model edits and replacement with the same version', () => {

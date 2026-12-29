@@ -221,6 +221,12 @@ fn special_key(value: char) -> Option<(Key, bool)> {
         '\u{e03c}' => (Key::F12, false),
         '\u{e003}' => (Key::Backspace, false),
         '\u{e004}' => (Key::Tab, false),
+        '\u{e010}' => (Key::End, false),
+        '\u{e011}' => (Key::Home, false),
+        '\u{e012}' => (Key::LeftArrow, false),
+        '\u{e013}' => (Key::UpArrow, false),
+        '\u{e014}' => (Key::RightArrow, false),
+        '\u{e015}' => (Key::DownArrow, false),
         _ => return None,
     })
 }
