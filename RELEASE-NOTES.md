@@ -24,6 +24,8 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - An icon for each input state. † [Ride #1339](https://github.com/Dyalog/ride/issues/1339), [Tauride PR #330](https://github.com/xpqz/tauride/pull/330)
 - `{TID}` in window captions shows the current thread. [Ride #1386](https://github.com/Dyalog/ride/issues/1386), [Tauride #46](https://github.com/xpqz/tauride/issues/46)
 - Copy and Find in the Protocol Log and About. [Ride #1295](https://github.com/Dyalog/ride/issues/1295), [Ride #1296](https://github.com/Dyalog/ride/issues/1296), [Ride #1297](https://github.com/Dyalog/ride/issues/1297), [Tauride #43](https://github.com/xpqz/tauride/issues/43)
+- Copy, Copy All and Find in Status Output. † [Tauride #360](https://github.com/xpqz/tauride/issues/360)
+- Find in About, the Protocol Log and Status Output uses the Find bar of WebView2 on Windows, and opens on F3 everywhere in the desktop app. † [Tauride #360](https://github.com/xpqz/tauride/issues/360)
 - Fold a whole `:Select` block. [Ride #1275](https://github.com/Dyalog/ride/issues/1275), [Tauride #103](https://github.com/xpqz/tauride/issues/103)
 - Function-relative line numbers in scripts. [Ride #1388](https://github.com/Dyalog/ride/issues/1388), [Tauride #22](https://github.com/xpqz/tauride/issues/22)
 - F1 opens locally installed Dyalog documentation when there is any. [Tauride PR #170](https://github.com/xpqz/tauride/pull/170)

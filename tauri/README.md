@@ -731,6 +731,12 @@ Ride's frontend changes:
 - `dialog.html`, `status.html`: a top-level `ipc` renamed `nodeIpc`; on
   Linux wry defines `window.ipc`, and the duplicate declaration rejected the
   whole script.
+- `about.html`, `log.html` and `status.html` share the text controls of
+  `src/diagnostic.js`. On Windows its Find button opens the Find bar of
+  WebView2 through the command `find_bar`, as F3 and Ctrl+F do by themselves.
+  WKWebView and WebKitGTK have no such bar, and a page in a browser cannot open
+  the browser's, so the page has a Find of its own there. It also serves where
+  the WebView2 runtime is too old to open its bar on request.
 - `dialog.html` sizes its hidden window to its content before showing it. A
   hidden WebKitGTK view reports `innerWidth` 1, so the page is laid out at the
   window's inner width rather than its own, and the window follows later
