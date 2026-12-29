@@ -617,6 +617,24 @@ findTest('F3 opens Find in each of the windows, and goes to the next match', asy
   await works('About', 'textarea', 'version');
 });
 
+findTest('the count of Find has the font of its label in each of the windows', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  const hasLabelFont = async (name) => {
+    const [label, count] = await c.execute(() => ['label', '[data-diagnostic=count]']
+      .map((x) => getComputedStyle(document.querySelector(`[data-diagnostic=find-bar] ${x}`)))
+      .map((x) => x.fontFamily.split(',')[0]));
+    t.is(count, label, name);
+    await c.switchToWindow(main);
+  };
+  await openStatus(c, [['a message', INFO]]);
+  await hasLabelFont('Status Output');
+  await openWindow(c, 'LOG');
+  await hasLabelFont('Protocol Log');
+  await openWindow(c, 'ABT');
+  await hasLabelFont('About');
+});
+
 if (process.platform === 'darwin') {
   tauriTest('native Edit menu targets the active diagnostic window and still reaches the main editor', async (t) => {
     const c = t.context.app.client;
