@@ -41,6 +41,14 @@
         else window.addEventListener('load', watch);
         // Another page takes its place, whose height is not known.
         window.addEventListener('pagehide', () => say({ gone: true }));
+        // The session page does not see the keys that are pressed here.
+        window.addEventListener('keydown', ({
+          keyCode, code, ctrlKey, shiftKey, altKey, metaKey,
+        }) => say({
+          key: {
+            keyCode, code, ctrlKey, shiftKey, altKey, metaKey,
+          },
+        }), true);
       };
       window.addEventListener('message', (e) => {
         if (e.source === window.parent && typeof e.data.html === 'string') show(e.data.html);

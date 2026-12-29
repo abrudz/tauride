@@ -460,6 +460,7 @@
       D.ide.toggleMaximise(w.container.parent);
       setTimeout(() => { me && me.focus(); }, 100);
     },
+    CLS(me) { D.ide.closePane() || me.dyalogCmds.execCommand('CLS'); },
     ZMI() { D.prf.zoom(Math.min(12, D.prf.zoom() + 1)); },
     ZMO() { D.prf.zoom(Math.max(-10, D.prf.zoom() - 1)); },
     ZMR() { D.prf.zoom(0); },
@@ -552,7 +553,7 @@
       (h && h[x]) ? h.execCommand(x) : $.alert(`Command ${x} not implemented.`);
     });
   };
-  ('CLS CBP EMI MA AC IT VAL indentOrComplete indentMoreOrAutocomplete STL TVO TVB'
+  ('CBP EMI MA AC IT VAL indentOrComplete indentMoreOrAutocomplete STL TVO TVB'
   + ' TGC JBK JSC LOG WSE').split(' ').forEach(defCmd);
   for (let i = 0; i < C.length; i++) {
     if (C[i]) {
@@ -835,4 +836,16 @@
   Object.keys(l).forEach((k) => { l[l[k]] = k; });
   l['§'] = 'Backquote'; // ISO Mac layouts: the key left of 1 reports the Backquote key code but types §
   D.keyMap.labels = l;
+  // The keystroke of a DOM event, named as in Preferences > Shortcuts, or undefined for a key that
+  // has no name there. As in Monaco, a letter or digit is the one that the keyboard layout gives.
+  D.strokeOf = (e) => {
+    const char = /^[A-Z0-9]$/.test(String.fromCharCode(e.keyCode)) && String.fromCharCode(e.keyCode);
+    const name = char ? `${/\d/.test(char) ? 'Digit' : 'Key'}${char}` : e.code.replace(/^Arrow(.*)/, '$1Arrow');
+    const alt = D.mac ? 'Option' : 'Alt';
+    const other = D.win ? 'Win' : 'Meta';
+    return l[name] && D.canonicalShortcut([
+      e.ctrlKey && 'Ctrl', e.shiftKey && 'Shift', e.altKey && alt,
+      e.metaKey && (D.mac ? 'Cmd' : other), l[name],
+    ].filter(Boolean).join('+'));
+  };
 }
