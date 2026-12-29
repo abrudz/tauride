@@ -39,16 +39,20 @@ test('the cursor position has room for three digits in each number, and no more'
   t.true(Math.abs(room - needed) < 1.5, `${room}px of room for ${needed}px of text`);
 });
 
+// Positions can differ by a fraction of a pixel, as widths are rounded.
+const samePlaces = (t, places) => places.forEach(({ left }) => {
+  t.true(Math.abs(left - places[0].left) < 0.5, `${left}px, not ${places[0].left}px`);
+});
 test('the other status fields keep their places up to line 999', async (t) => {
   const c = t.context.app.client;
   const places = await placesAt(c, [[1, 1, 1], [10, 10, 7], [100, 100, 7], [999, 999, 1000]]);
-  t.deepEqual([...new Set(places.map((x) => x.left))], [places[0].left]);
+  samePlaces(t, places);
 });
 
 test('the other status fields keep their places after a window with more lines', async (t) => {
   const c = t.context.app.client;
   const places = await placesAt(c, [[12345, 12345, 1], [2, 4, 1], [12345, 12345, 1000]]);
-  t.deepEqual([...new Set(places.map((x) => x.left))], [places[0].left]);
+  samePlaces(t, places);
 });
 
 // Opens an editor on a new function, and resolves its token.
@@ -77,9 +81,15 @@ const positions = (c, token) => c.execute((k) => {
 test('the cursor position is that of the pane that has the focus, also if its cursor has not moved', async (t) => {
   const c = t.context.app.client;
   const token = await openEditor(c, 'posFocus');
+  // The editor takes the focus again when it has formatted its text.
+  await c.waitUntil(() => c.execute((x) => !D.ide.wins[x].firstOpen, token), { timeout: 10000 });
   for (const k of ['0', token, '0', token]) {
     // As a click at the place of the cursor does.
-    await c.execute((x) => D.ide.wins[x].me.focus(), k);
+    await c.waitUntil(() => c.execute((x) => {
+      const { me } = D.ide.wins[x];
+      if (!me.hasTextFocus()) me.focus();
+      return me.hasTextFocus();
+    }, k), { timeout: 10000, timeoutMsg: 'the pane does not get the focus' });
     let seen;
     await c.waitUntil(async () => {
       seen = await positions(c, k);
