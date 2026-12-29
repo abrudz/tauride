@@ -1189,6 +1189,7 @@
       for (let j = 0; j < l.length; j++) l[j](msg);
     };
     module.exports.getLog = () => a.slice(i).concat(a.slice(0, i));
+    module.exports.clearLog = () => { a.fill(undefined); };
     module.exports.addLogListener = (x) => { l.push(x); };
     module.exports.rmLogListener = (x) => { const li = l.indexOf(x); li >= 0 && l.splice(li, 1); };
   }

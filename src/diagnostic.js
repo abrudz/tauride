@@ -35,6 +35,7 @@
       });
     };
     const matchPosition = (match) => {
+      if (field.partPosition) return field.partPosition(match.start, match.end);
       const style = getComputedStyle(field);
       const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
       const before = field.value.slice(0, match.start);
@@ -178,6 +179,17 @@
     if (document.activeElement === document.body) field.focus();
     return {
       append,
+      // Changes the whole text, and searches it for what Find has.
+      replace(text) {
+        field.value = text;
+        field.setSelectionRange(0, 0);
+        current = -1;
+        scan();
+        updateCount();
+        updateMarker();
+        updateCopy();
+      },
+      layoutChanged: updateMarker,
       find,
       copyAll: () => copy(true),
       setText(text) {
