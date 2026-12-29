@@ -50,8 +50,13 @@
   padding:8px;
 }
 
+.dlg_code {
+  font-family: @APL_FONT;
+}
+
 .dlg_btns button.task{
-  display:block;
+  display:flex;
+  align-items:center;
   margin:10px 5px;
   width: 100%;
   width: -moz-available;          /* WebKit-based browsers will ignore this. */
@@ -64,9 +69,18 @@
     font-size: smaller;
   }
   .btn_icon {
-    float:left;
+    display:flex;
     font-size: 20px;
     padding:0 10px;
+  }
+  .btn_char {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font: 24px/1 @APL_FONT;
   }
 }
 
