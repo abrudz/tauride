@@ -104,6 +104,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Clear all trace/stop/monitor counts stops in unsaved editors. [Ride #914](https://github.com/Dyalog/ride/issues/914), [Tauride #6](https://github.com/xpqz/tauride/issues/6)
 - A key pressed while the tracer opens is no longer lost. [Tauride #233](https://github.com/xpqz/tauride/issues/233)
 - Tracer tabs name their thread, and clicking one asks the interpreter to switch to it. The switch itself waits for an interpreter fix. † [Tauride #307](https://github.com/xpqz/tauride/issues/307)
+- Stop, trace and monitor points, and the marks in the margin of the Session, scale with the font size. † [Tauride #379](https://github.com/xpqz/tauride/issues/379)
 
 ## Panes, focus and windows
 
