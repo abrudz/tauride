@@ -1201,10 +1201,12 @@ D.IDE = function IDE(opts = {}) {
     const w = focused && ide.wins[focused.id] === focused ? focused : ide.getMRUWin();
     w && w.focus();
   }, 500);
-  D.prf.lineNums((x) => {
-    eachWin((w) => w.setLN && w.setLN(x));
+  const updLineNumbers = () => {
+    eachWin((w) => w.setLN && w.setLN());
     updMenu();
-  });
+  };
+  D.prf.lineNums(updLineNumbers);
+  D.prf.fnLineNums(updLineNumbers);
   D.prf.breakPts((x) => {
     eachWin((w) => w.setBP && w.setBP(x));
     updMenu();
@@ -1768,6 +1770,7 @@ D.IDE.prototype = {
   WRP: D.prf.wrap.toggle,
   TVB: D.prf.breakPts.toggle,
   LN: D.prf.lineNums.toggle,
+  TVF: D.prf.fnLineNums.toggle,
   TVO: D.prf.fold.toggle,
   CVH() {
     if (this.floating) this.ipc.emit('CVH');

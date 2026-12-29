@@ -101,12 +101,17 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Show Value Tip shows the tip at the cursor. † [Tauride #272](https://github.com/xpqz/tauride/issues/272)
 - Go to Line and the command palette: Escape no longer closes the editor too, and the arrow keys, Home, End, Tab, Select All and Undo work in the box, not in the editor behind it. † [Tauride #363](https://github.com/xpqz/tauride/issues/363)
 - Array notation is edited without a column for stops, traces and monitors. † [Tauride #365](https://github.com/xpqz/tauride/issues/365)
+- The toolbar of the editor and the tracer has a menu, which floating editors have too, and buttons for Previous Location, Toggle Local Name, and trace, stop and monitor points, which show the state of the current line. Line Numbers has moved to the menu, and Save changes and close is on Esc only. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
+- Go to Line takes the number shown beside the line, and Previous Location goes back. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
+- The numbers of lines within the functions of a script can be shown without the other line numbers, or hidden. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
+- Toggle fold opens a closed block again, and there are commands to expand and collapse all outlines. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
 
 ## Syntax colouring
 
 - Idioms keep their colour after a primitive. [Ride #1313](https://github.com/Dyalog/ride/issues/1313), [Tauride #17](https://github.com/xpqz/tauride/issues/17)
 - Array notation: `(a)[]` followed by `⋄` is no longer coloured as array notation. [Ride #1382](https://github.com/Dyalog/ride/issues/1382), [Tauride #20](https://github.com/xpqz/tauride/issues/20)
 - Array notation: names and values around `:` are coloured correctly. [Ride #1390](https://github.com/Dyalog/ride/issues/1390), [Tauride #23](https://github.com/xpqz/tauride/issues/23), [Tauride #129](https://github.com/xpqz/tauride/issues/129)
+- Array notation: Toggle Local Name no longer adds the name to the first line. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
 - Indented labels are coloured in full. [Ride #1391](https://github.com/Dyalog/ride/issues/1391), [Tauride #40](https://github.com/xpqz/tauride/issues/40)
 - Text after `:Section` is coloured as a comment. [Ride #1403](https://github.com/Dyalog/ride/issues/1403), [Tauride #27](https://github.com/xpqz/tauride/issues/27)
 - Namespace value tips no longer show a red bracket. [Ride #1366](https://github.com/Dyalog/ride/issues/1366), [Tauride #19](https://github.com/xpqz/tauride/issues/19)
