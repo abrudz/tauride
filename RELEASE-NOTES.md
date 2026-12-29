@@ -130,6 +130,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Preferences tabs no longer cover or misplace their controls. † [Ride #1422](https://github.com/Dyalog/ride/issues/1422), [Ride #1425](https://github.com/Dyalog/ride/issues/1425), [Ride #1429](https://github.com/Dyalog/ride/issues/1429), [Tauride #335](https://github.com/xpqz/tauride/issues/335)
 - Enter presses the default button in Preferences and on the connection screen. † [Tauride #315](https://github.com/xpqz/tauride/issues/315)
 - Taller keys on the Keyboard tab, and "OK" in capitals. † [Tauride #310](https://github.com/xpqz/tauride/issues/310)
+- The button that Enter presses has the colours of the other buttons and a line inside its edge. It was orange. † [Tauride #310](https://github.com/xpqz/tauride/issues/310)
 - The § key is shown correctly in shortcuts. [Ride #809](https://github.com/Dyalog/ride/issues/809), [Tauride #29](https://github.com/xpqz/tauride/issues/29)
 - Increase Font Size also works with the plus key. [Ride #1380](https://github.com/Dyalog/ride/issues/1380), [Tauride #32](https://github.com/xpqz/tauride/issues/32)
 - The scrollbar is visible in dark colour schemes. [Ride #1192](https://github.com/Dyalog/ride/issues/1192), [Tauride #12](https://github.com/xpqz/tauride/issues/12)
