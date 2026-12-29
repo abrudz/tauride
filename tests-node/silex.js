@@ -31,6 +31,15 @@ test('a tag has eight characters whatever the random number', (t) => {
   });
 });
 
+test('a tag has eight characters whatever the random number', (t) => {
+  [0, 0.5, 0.123456789].forEach((x) => {
+    t.mock.method(Math, 'random', () => x);
+    const sent = [];
+    silex.create({ send: (n, { text }) => sent.push(text), prompt: () => 1 }).run('1');
+    assert.match(sent[0], /^ {6}\{⍞←'[a-z0-9]{8}-RIDE:'/, `${x}`);
+  });
+});
+
 test('swallows the echo, output and busy prompt and resolves the value', async () => {
   const { s, sent } = fake();
   const p = s.run('⎕XSI');
