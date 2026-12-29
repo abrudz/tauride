@@ -59,6 +59,11 @@ const openEditor = async (c) => {
 };
 const rows = (c, id) => c.execute((x) => [...I[x].querySelectorAll('.ctl_listview_item')]
   .map((r) => r.textContent.trim()), id);
+// Waits until the SI Stack pane has these functions, the innermost first.
+const stack = (c, ...names) => c.waitUntil(
+  async () => (await rows(c, 'sistack')).map((x) => /^#\.(\w+)/.exec(x)[1]).join() === names.join(),
+  { timeout, timeoutMsg: `the stack is not ${names.join() || 'empty'}` },
+);
 
 // The middle of the splitter below or right of a pane.
 const below = (p) => ({ x: p.left + p.width / 2, y: p.bottom + 3 });
@@ -254,6 +259,184 @@ test('an interpreter without subscriptions is polled only for what is shown', as
   t.deepEqual(await asked({ sbar: 0, sistack: 1 }, 'GetSIStack'), ['GetSIStack']);
   t.deepEqual(await asked({ threads: 1 }, 'GetThreads'), ['GetSIStack', 'GetThreads']);
   t.deepEqual(await asked({ sistack: 0 }, 'GetThreads'), ['GetThreads']);
+});
+
+// The Session with h, which calls g, which calls f, which stops with an error.
+const suspend = async (c) => {
+  await show(c, { sistack: 1, threads: 1 });
+  await has(c, 'threads', 'sistack');
+  await run(c, "⎕FX 'h' 'g' ⋄ ⎕FX 'g' 'f' ⋄ ⎕FX 'f' '∘'");
+  await run(c, 'h');
+  await stack(c, 'f', 'g', 'h');
+  await ready(c);
+};
+// Clicks the button with this tooltip.
+const press = async (c, title) => click(c, await c.$(`#sistack_pane [title="${title}"]`));
+const busy = (c) => c.waitUntil(
+  () => c.execute(() => D.ide.promptType === 0),
+  { timeout, timeoutMsg: 'nothing runs' },
+);
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+test('Clear stack empties the stack and closes its tracer without a line in the Session', async (t) => {
+  const c = t.context.app.client;
+  await suspend(c);
+  const text = await c.execute(() => D.ide.wins[0].me.getValue());
+  await press(c, 'Clear stack');
+  await stack(c);
+  await c.waitUntil(
+    () => c.execute(() => !Object.values(D.ide.wins).some((w) => w.tc)),
+    { timeout, timeoutMsg: 'the tracer is still open' },
+  );
+  await ready(c);
+  t.is(await c.execute(() => D.ide.wins[0].me.getValue()), text);
+});
+
+const tracer = (c) => c.execute(() => {
+  const w = Object.values(D.ide.wins).find((x) => x.tc);
+  return w ? { name: w.name, focus: w.hasFocus() } : null;
+});
+const inTracer = (c, name) => c.waitUntil(async () => {
+  const w = await tracer(c);
+  return name ? w && w.name === name && w.focus : !w;
+}, { timeout, timeoutMsg: name ? `${name} is not in a tracer with the focus` : 'the tracer is still open' });
+
+test('Quit top function gives the tracer the focus and quits one function at a time', async (t) => {
+  const c = t.context.app.client;
+  await suspend(c);
+  await c.waitUntil(async () => !!(await tracer(c)), { timeout, timeoutMsg: 'no tracer opened' });
+  await c.execute(() => D.ide.wins[0].focus());
+  for (const names of [['g', 'h'], ['h']]) {
+    await press(c, 'Quit top function');
+    await stack(c, ...names);
+    await inTracer(c, names[0]);
+  }
+  await press(c, 'Quit top function');
+  await stack(c);
+  await inTracer(c);
+  t.pass();
+});
+
+test('Quit top function opens the tracer if there is none, and quits one function', async (t) => {
+  const c = t.context.app.client;
+  await suspend(c);
+  await c.waitUntil(async () => !!(await tracer(c)), { timeout, timeoutMsg: 'no tracer opened' });
+  await c.execute(() => D.send('CloseAllWindows', {})); // leaves the stack as it is
+  await inTracer(c);
+  await stack(c, 'f', 'g', 'h');
+  const text = await c.execute(() => D.ide.wins[0].me.getValue());
+  await press(c, 'Quit top function');
+  await stack(c, 'g', 'h');
+  await inTracer(c, 'g');
+  await c.execute(() => D.send('CloseAllWindows', {}));
+  await inTracer(c);
+  await run(c, '⎕←⎕SI');
+  await c.waitUntil(
+    () => c.execute(() => / g {2}h *\n/.test(D.ide.wins[0].me.getValue())),
+    { timeout, timeoutMsg: 'the Session does not run lines any more' },
+  );
+  t.true((await c.execute(() => D.ide.wins[0].me.getValue())).startsWith(text.trimEnd()));
+});
+
+test('Weak interrupt in the SI Stack pane stops a function before its next line', async (t) => {
+  const c = t.context.app.client;
+  await show(c, { sistack: 1 });
+  await has(c, 'sistack');
+  await run(c, "⎕FX 'loop' ':While 1' 'a←1' ':EndWhile'");
+  await run(c, 'loop');
+  await busy(c);
+  await press(c, 'Weak interrupt');
+  await ready(c);
+  await stack(c, 'loop');
+  t.pass();
+});
+
+test('Clear stack works after a line was skipped in the tracer', async (t) => {
+  const c = t.context.app.client;
+  await suspend(c);
+  await c.waitUntil(async () => !!(await tracer(c)), { timeout, timeoutMsg: 'no tracer opened' });
+  await c.execute(() => Object.values(D.ide.wins).find((w) => w.tc).execCommand('FD'));
+  await press(c, 'Clear stack');
+  await stack(c);
+  t.pass();
+});
+
+for (const [state, prompt, lines] of [
+  ['runs', 0, "⎕FX 'waits' '-⍣≡1'"],
+  ['waits for ⎕ input', 2, "⎕FX 'waits' 'x←⎕'"],
+  ['waits for ⍞ input', 4, "⎕FX 'waits' 'x←⍞'"],
+]) {
+  test(`Clear stack ends a function that ${state}`, async (t) => {
+    const c = t.context.app.client;
+    await show(c, { sistack: 1 });
+    await has(c, 'sistack');
+    await run(c, lines);
+    await run(c, 'waits');
+    await c.waitUntil(
+      () => c.execute((x) => D.ide.promptType === x, prompt),
+      { timeout, timeoutMsg: `waits is not in state ${prompt}` },
+    );
+    await press(c, 'Clear stack');
+    await ready(c);
+    await stack(c);
+    await run(c, "⌽'neddih si'");
+    await c.waitUntil(
+      () => c.execute(() => D.ide.wins[0].me.getValue().includes('is hidden')),
+      { timeout, timeoutMsg: 'the Session does not run lines any more' },
+    );
+    const text = await c.execute(() => D.ide.wins[0].me.getValue());
+    t.false(text.includes(')SIC'));
+  });
+}
+
+test('Clear stack abandons multi-line input', async (t) => {
+  const c = t.context.app.client;
+  await suspend(c);
+  await run(c, '∇ unfinished');
+  await c.waitUntil(
+    () => c.execute(() => D.ide.promptType === 3),
+    { timeout, timeoutMsg: 'the Session is not in multi-line input' },
+  );
+  await press(c, 'Clear stack');
+  await stack(c);
+  await ready(c);
+  const input = await c.execute(() => D.ide.wins[0].me.getValue().split('\n').pop());
+  t.is(input.trim(), '', 'the number of the unfinished line is still on the input line');
+});
+
+for (const title of ['Weak interrupt', 'Strong interrupt']) {
+  test(`${title} in the toolbar of the tracer stops the line that it runs`, async (t) => {
+    const c = t.context.app.client;
+    await show(c, { sistack: 1 });
+    await run(c, "⎕FX 'waits' '∘' '⎕DL 60' 'a←1' ⋄ waits");
+    await c.waitUntil(async () => !!(await tracer(c)), { timeout, timeoutMsg: 'no tracer opened' });
+    await ready(c);
+    await c.execute(() => {
+      const w = Object.values(D.ide.wins).find((x) => x.tc);
+      w.focus();
+      w.execCommand('FD');
+      w.execCommand('ER');
+    });
+    await busy(c);
+    await pause(500); // the toolbar changes 0.1 s after the line has started
+    await click(c, await c.$(`.tracer [title="${title}"]`));
+    await ready(c);
+    t.pass();
+  });
+}
+
+test('Strong interrupt in the SI Stack pane stops a line that a weak one does not', async (t) => {
+  const c = t.context.app.client;
+  await show(c, { sistack: 1 });
+  await has(c, 'sistack');
+  await run(c, '-⍣≡1');
+  await busy(c);
+  await press(c, 'Weak interrupt');
+  await pause(1000);
+  t.is(await c.execute(() => D.ide.promptType), 0);
+  await press(c, 'Strong interrupt');
+  await ready(c);
+  t.pass();
 });
 
 test('the command for the former pane opens both panes, and closes what is open', async (t) => {
