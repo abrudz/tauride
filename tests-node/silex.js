@@ -19,7 +19,7 @@ const fake = (prompt = 1) => {
 const echo = (sent) => ({ result: sent.at(-1)[1].text, type: 14 });
 
 test('wraps the expression and doubles its quotes', () => {
-  assert.equal(silex.wrap('T:', "⍴'a'"), "{⍞←'T:',({0 1000::⎕JSON 1 ⎕DMX.EM ⎕DMX.Message⋄85::⎕JSON,2⋄⎕JSON⍠'HighRank' 'Split'⊢0(1(85⌶)⍵)}⍵),⎕UCS 10}'⍴''a'''");
+  assert.equal(silex.wrap('T:', "⍴'a'"), "{⍞←'T:',({0 1E3::⎕JSON⎕DMX.(1 EM Message)⋄85::'[2]'⋄⎕JSON⍠'HighRank' 'Split'⊢0(1(85⌶)⍵)}⍵),⎕UCS 10}'⍴''a'''");
 });
 
 test('swallows the echo, output and busy prompt and resolves the value', async () => {
@@ -132,6 +132,22 @@ test('cancel rejects the query in flight and those queued, and drops held sends'
   assert.equal(s.busy(), false);
   s.filter('SetPromptType', { type: 1 });
   assert.equal(sent.length, 1);
+});
+
+test('a background query does not count as busy, and holds what the user sends', async () => {
+  const { s, sent, busy } = fake();
+  const p = s.run('1', { background: true });
+  assert.equal(s.running(), true);
+  assert.equal(s.holds(), true);
+  assert.equal(s.busy(), false);
+  s.send('Execute', { text: '      ]box on\n' });
+  assert.equal(sent.length, 1, 'held until the query ends');
+  s.filter('AppendSessionOutput', { result: 'T1-RIDE:[0,1]\n' });
+  s.filter('SetPromptType', { type: 1 });
+  assert.equal(await p, 1);
+  assert.equal(sent[1][1].text, '      ]box on\n');
+  assert.equal(s.running(), false);
+  assert.deepEqual(busy, [], 'nothing was reported');
 });
 
 test('reports when it starts and stops being busy', async () => {

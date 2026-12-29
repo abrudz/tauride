@@ -10,7 +10,7 @@ const ideCore = require(path.resolve(root, 'src', 'ide_core.js'));
 const source = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 function load(timers = {}) {
-  const sent = []; const errors = []; const server = {}; const client = {};
+  const sent = []; const errors = []; const alerts = []; const server = {}; const client = {};
   const prefs = {
     lineNums: 1, indent: 4, indentMethods: 2, indentComments: true, prefixKey: '`',
   };
@@ -42,7 +42,7 @@ function load(timers = {}) {
   }, { get: (obj, key) => obj[key] || (() => {}) });
   const context = vm.createContext({
     D,
-    $: { extend: Object.assign, err: (x) => errors.push(x), alert() {} },
+    $: { extend: Object.assign, err: (x) => errors.push(x), alert: (x) => alerts.push(x) },
     console,
     toastr: { warning() {} },
     setTimeout: timers.setTimeout || setTimeout,
@@ -60,7 +60,7 @@ function load(timers = {}) {
     ide: D.ide, D, I: {}, toggleStats() {}, updMenu() {}, toastr: context.toastr,
   });
   return {
-    D, sent, errors, server, client, clearReply, unknown,
+    D, sent, errors, alerts, server, client, clearReply, unknown,
   };
 }
 
@@ -68,12 +68,16 @@ function editor(D, stops = [], saved = [], tc = 0) {
   return Object.assign(Object.create(D.Ed.prototype), {
     tc,
     stop: new Set(stops),
-    oStop: saved,
+    trace: new Set(),
+    monitor: new Set(),
+    oMarks: { stop: saved, trace: [], monitor: [] },
     updStops() {},
     setStop() {},
     setLineAttributes() { D.send('SetLineAttributes', {}); },
   });
 }
+
+const unsavedStops = (D) => (D.ide.unsavedMarks ? D.ide.unsavedMarks.stops : 0);
 
 function setupIPC(api) {
   const { D, server, client } = api;
@@ -104,21 +108,21 @@ test('global clear counts docked unsaved stops and resets the saved baseline', a
   const ed = editor(D, [1, 2], [1]);
   D.ide.wins = { 0: {}, 1: ed, 2: editor(D, [4], [], 1) };
   await D.commands.CAM();
-  assert.equal(D.ide.unsavedStops, 1);
+  assert.equal(unsavedStops(D), 1);
   assert.equal(sent.at(-1)[0], 'ClearTraceStopMonitor');
   assert.equal(sent.length, 1);
   assert.equal(ed.stop.size, 2);
-  assert.equal(ed.oStop[0], 1);
+  assert.equal(ed.oMarks.stop[0], 1);
   clearReply({ stops: 1, traces: 0, monitors: 0 });
   assert.equal(ed.stop.size, 0);
-  assert.equal(ed.oStop.length, 0);
+  assert.equal(ed.oMarks.stop.length, 0);
   D.ide.clearingStops = false;
   ed.stop.add(1);
   await D.commands.CAM();
-  assert.equal(D.ide.unsavedStops, 1);
+  assert.equal(unsavedStops(D), 1);
   clearReply({ stops: 0, traces: 0, monitors: 0 });
   await D.commands.CAM();
-  assert.equal(D.ide.unsavedStops, 0);
+  assert.equal(unsavedStops(D), 0);
 });
 
 test('global clear collects multiple floating editors through the real IPC handlers', async () => {
@@ -131,12 +135,35 @@ test('global clear collects multiple floating editors through the real IPC handl
     proxy.id = id; D.ide.wins[id] = proxy;
   });
   await D.commands.CAM();
-  assert.equal(D.ide.unsavedStops, 3);
+  assert.equal(unsavedStops(D), 3);
   assert.equal(sent.filter((x) => x[0] === 'ClearTraceStopMonitor').length, 1);
   assert.equal(floating.wins[2].stop.size, 2);
   api.clearReply({ stops: 1, traces: 0, monitors: 0 });
   assert.equal(floating.wins[2].stop.size, 0);
-  assert.equal(floating.wins[2].oStop.length, 0);
+  assert.equal(floating.wins[2].oMarks.stop.length, 0);
+});
+
+test('global clear counts and removes unsaved traces and monitors, docked and floating', async () => {
+  const api = load(); const { D } = api;
+  const floating = setupIPC(api);
+  const marked = (trace, monitor) => Object.assign(editor(D), {
+    trace: new Set(trace), monitor: new Set(monitor),
+  });
+  const docked = marked([1, 2], [3]);
+  docked.oMarks.trace = [1];
+  const other = marked([4], [5, 6]);
+  floating.wins = { 1: other };
+  const proxy = new D.IPC_WindowProxy(7, {});
+  proxy.id = 1;
+  D.ide.wins = { 0: {}, 1: proxy, 2: docked };
+  await D.commands.CAM();
+  assert.deepEqual({ ...D.ide.unsavedMarks }, { stops: 0, traces: 2, monitors: 3 });
+  api.clearReply({ stops: 0, traces: 1, monitors: 0 });
+  assert.match(api.alerts.at(-1), /3 traces\s+0 stops\s+3 monitors/);
+  for (const ed of [docked, other]) {
+    assert.equal(ed.trace.size + ed.monitor.size, 0);
+    assert.equal(ed.oMarks.trace.length, 0);
+  }
 });
 
 test('a floating editor closing during collection completes the clear without stale replies', async () => {
@@ -152,8 +179,8 @@ test('a floating editor closing during collection completes the clear without st
   delete D.ide.wins[1];
   await pending;
   assert.equal(sent.at(-1)[0], 'ClearTraceStopMonitor');
-  proxy.finishClearStops(1, 99);
-  assert.equal(D.ide.unsavedStops, 0);
+  proxy.finishClearStops(1, { stops: 99, traces: 0, monitors: 0 });
+  assert.equal(unsavedStops(D), 0);
 });
 
 test('an unreachable floating editor reports an error and allows a new clear attempt', async () => {
@@ -173,13 +200,13 @@ test('an unreachable floating editor reports an error and allows a new clear att
   assert.equal(sent.length, 0);
   assert.match(errors[0], /editor did not respond/);
   assert.equal(docked.stop.size, 1);
-  assert.equal(docked.oStop[0], 3);
+  assert.equal(docked.oMarks.stop[0], 3);
   const retry = D.commands.CAM();
-  proxy.finishClearStops(1, 99);
+  proxy.finishClearStops(1, { stops: 99, traces: 0, monitors: 0 });
   assert.equal(sent.length, 0);
-  proxy.finishClearStops(2, 1);
+  proxy.finishClearStops(2, { stops: 1, traces: 0, monitors: 0 });
   await retry;
-  assert.equal(D.ide.unsavedStops, 1);
+  assert.equal(unsavedStops(D), 1);
 });
 
 test('unsupported interpreter clear preserves editor stops and the saved baseline', async () => {
@@ -190,9 +217,9 @@ test('unsupported interpreter clear preserves editor stops and the saved baselin
   assert.equal(sent.at(-1)[0], 'ClearTraceStopMonitor');
   unknown({ name: 'ClearTraceStopMonitor' });
   assert.equal(ed.stop.size, 2);
-  assert.equal(ed.oStop[0], 1);
+  assert.equal(ed.oMarks.stop[0], 1);
   assert.equal(D.ide.clearingStops, false);
-  assert.equal(D.ide.unsavedStops, 0);
+  assert.equal(unsavedStops(D), 0);
 });
 
 test('busy interpreter prevents clear both before and during count collection', async () => {
@@ -209,7 +236,7 @@ test('busy interpreter prevents clear both before and during count collection', 
   assert.equal(D.ide.clearingStops, false);
   assert.equal(sent.length, 0);
   assert.equal(ed.stop.size, 1);
-  assert.equal(ed.oStop[0], 1);
+  assert.equal(ed.oMarks.stop[0], 1);
 });
 
 test('disconnect during stop collection prevents a delayed clear request', async () => {
@@ -244,10 +271,105 @@ test('save failures preserve generic fallback and carry explained state into flo
   assert.equal(errors.length, 1);
   ed.saved(1);
   assert.equal(errors.length, 2);
-  ed.me = { getValue: () => 'f' }; ed.id = 1; ed.isClosing = 1;
+  ed.me = { getValue: () => 'f', getModel: () => ({ getEOL: () => '\n' }) }; ed.id = 1;
+  ed.updateTitle = () => {}; ed.EP(ed.me);
   proxy.saved(0, false);
   assert.equal(ed.oText, 'f');
   assert.equal(api.sent.at(-1)[0], 'CloseWindow');
+});
+
+test('text typed and marks set while a save is under way are not taken as saved', () => {
+  const { D, sent } = load();
+  const ed = editor(D, [1]);
+  let text = 'f\na←1';
+  ed.me = { getValue: () => text, getModel: () => ({ getEOL: () => '\n' }) };
+  ed.updateTitle = () => {}; ed.FX(ed.me);
+  assert.deepEqual([...sent.at(-1)[1].text], ['f', 'a←1']);
+  text = 'f\na←12'; ed.stop.add(2);
+  ed.saved(0);
+  assert.equal(ed.oText, 'f\na←1');
+  assert.deepEqual([...ed.oMarks.stop], [1]);
+  assert.equal(ed.isSaved(), false);
+});
+
+function asking(saved, now = saved) {
+  const { D } = load();
+  const asked = [];
+  D.ideCore = ideCore;
+  return Object.assign(editor(D), {
+    id: 1,
+    name: 'f',
+    isCode: true,
+    oText: saved.join('\n'),
+    ide: { silexFor: (id, method, expr) => asked.push(expr) },
+    asked,
+    me: { getModel: () => ({ getEOL: () => '\n', getLinesContent: () => now }) },
+    setRO() {},
+    setPendent() {},
+    focused: false,
+    hasFocus() { return this.focused; },
+  });
+}
+
+test('an editor asks for its marks only if something has run since it last did', () => {
+  const ed = asking(['f', 'a←1']);
+  ed.askMarks();
+  assert.equal(ed.asked.length, 0);
+  ed.prompt(0); ed.prompt(1);
+  ed.askMarks(); ed.askMarks();
+  assert.equal(ed.asked.length, 1);
+});
+
+test('an editor with the focus asks for its marks when the interpreter is ready, a tracer does not', () => {
+  const ed = Object.assign(asking(['f', 'a←1']), { focused: true });
+  ed.prompt(0);
+  assert.equal(ed.asked.length, 0);
+  ed.prompt(1);
+  assert.equal(ed.asked.length, 1);
+  ed.tc = 1; ed.prompt(1);
+  assert.equal(ed.asked.length, 1);
+});
+
+test('a reply about marks is ignored if the user has changed marks since the question', () => {
+  const ed = asking(['f', 'a←1']);
+  ed.prompt(1); ed.askMarks();
+  ed.stop.add(1); ed.oMarks = ed.getMarks(); // as a tracer does
+  ed.gotMarks([[[], [], []]]);
+  assert.deepEqual([...ed.stop], [1]);
+  assert.equal(ed.asked.length, 2, 'it asks again');
+});
+
+test('the last reply about marks counts when an editor has asked twice', () => {
+  const ed = asking(['f', 'a←1', 'b←2']);
+  ed.prompt(1); ed.askMarks();
+  ed.prompt(1); ed.askMarks();
+  ed.gotMarks([[[1], [], []]]);
+  ed.gotMarks([[[1, 2], [], []]]);
+  assert.deepEqual([...ed.stop], [1, 2]);
+});
+
+test('the marks of a script are at the lines where its functions are', () => {
+  const reply = [[[1, 3], [], [0], [8]], [[2], [1], [], [4]], [[1], [], [], []]];
+  assert.deepEqual(ideCore.marksFrom(reply, true), [[6, 9, 11], [5], [8]]);
+  assert.deepEqual(ideCore.marksFrom([], true), [[], [], []]);
+});
+
+test('marks are unknown if Ride cannot tell which function has them', () => {
+  assert.deepEqual(ideCore.marksFrom([[[2, 1], [], []]], false), [[1, 2], [], []]);
+  assert.equal(ideCore.marksFrom([[[1], [], []], [[], [], []]], false), null, 'two functions differ');
+  assert.equal(ideCore.marksFrom([[[1], [], [], [1, 5]]], true), null, 'a script has the text twice');
+  assert.equal(ideCore.marksFrom(null, false), null, 'not found');
+});
+
+test('an editor finds the lines of the saved text after changes', () => {
+  const saved = ['f', 'a', 'b', 'c'];
+  const lines = (now) => saved.map((_, l) => asking(saved, now).lineNow(l));
+  assert.deepEqual(lines(saved), [0, 1, 2, 3]);
+  assert.deepEqual(lines(['f', 'x', 'b', 'c']), [0, 1, 2, 3], 'a changed line stays the same line');
+  assert.deepEqual(lines(['f', 'new', 'a', 'b', 'c']), [0, 2, 3, 4]);
+  assert.deepEqual(lines(['f', 'b', 'c']), [0, null, 1, 2]);
+  assert.deepEqual(lines(['f', 'a', 'b', 'c', 'new']), [0, 1, 2, 3]);
+  assert.deepEqual(lines([]), [null, null, null, null]);
 });
 
 function model(lines, version = 1) {
