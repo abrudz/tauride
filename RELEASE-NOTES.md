@@ -106,6 +106,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - A key pressed while the tracer opens is no longer lost. [Tauride #233](https://github.com/xpqz/tauride/issues/233)
 - Tracer tabs name their thread, and clicking one asks the interpreter to switch to it. The switch itself waits for an interpreter fix. † [Tauride #307](https://github.com/xpqz/tauride/issues/307)
 - Interrupt in the toolbar of the tracer works while something runs, and there is a button for a strong interrupt too. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
+- Strong interrupt at `⍞` input asks for an answer if the interpreter is on Windows, where an interrupt cannot end the input. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
 
 ## Panes, focus and windows
 

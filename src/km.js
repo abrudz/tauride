@@ -276,7 +276,17 @@
     SBR: D.prf.sbar.toggle,
     SSW: D.prf.statusWindow.toggle,
     WI() { D.send('WeakInterrupt', {}); },
-    SI() { D.send('StrongInterrupt', {}); },
+    // The result is false if the interpreter cannot be interrupted. That is so at ⍞ input on
+    // Windows, where the interrupt would make it drop the answer.
+    SI() {
+      const { platform } = D.remoteIdentification || {};
+      if (D.ide.promptType === 4 && /^Windows/.test(platform)) {
+        toastr.warning('Dyalog cannot interrupt it on Windows. Enter an answer first.', '⍞ input');
+        return false;
+      }
+      D.send('StrongInterrupt', {});
+      return true;
+    },
     FUL() {
       const d = document;
       const e = d.body;

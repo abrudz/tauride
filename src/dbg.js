@@ -83,7 +83,7 @@
         return;
       }
       if (promptType === 3) D.commands.WI(); // multi-line input ignores a strong interrupt
-      else if (promptType !== 1 && promptType !== 2) D.commands.SI();
+      else if (promptType !== 1 && promptType !== 2 && D.commands.SI() === false) return;
       if (this.clearing) return;
       this.clearing = true;
       D.silex(')SIC', { raw: true, atQuad: true })
