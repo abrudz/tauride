@@ -23,7 +23,7 @@
     return major >= 18 && /^U/.test((id && id.arch) || '');
   };
 
-  const randomTag = () => `${Math.random().toString(36).slice(2, 10)}-RIDE:`;
+  const randomTag = () => `${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-RIDE:`;
 
   // io: { send(name, args) for our Execute, forward(name, args) for the IDE's
   // own sends (defaults to send), prompt() -> current prompt type, tag?() }
@@ -36,8 +36,9 @@
     const changed = io.changed || (() => {});
     let was = false;
     let sending = false; // inside our own io.send
+    const shown = () => [cur, ...queue].some((x) => x && !x.quiet);
     const report = () => {
-      const b = !!cur || queue.length > 0;
+      const b = shown();
       if (b !== was) { was = b; changed(b); }
     };
 
@@ -163,6 +164,8 @@
 
     // opts.raw: send expr as typed, for system commands that cannot run in
     // the wrapper; it resolves undefined, or rejects with its first error line.
+    // opts.quiet: Ride runs expr by itself, so that the status bar and the menus
+    // do not show it. What the user runs meanwhile waits, as always.
     function run(expr, opts = {}) {
       if (io.supported && !io.supported()) {
         return Promise.reject(new Error('silex: needs a Dyalog 18.0 or later Unicode interpreter'));
@@ -170,7 +173,7 @@
       if (/[\r\n]/.test(expr)) return Promise.reject(new Error('silex: expression must be one line'));
       return new Promise((resolve, reject) => {
         queue.push({
-          tag: (io.tag || randomTag)(), expr, raw: !!opts.raw, resolve, reject,
+          tag: (io.tag || randomTag)(), expr, raw: !!opts.raw, quiet: !!opts.quiet, resolve, reject,
         });
         report();
         pump();
@@ -195,9 +198,31 @@
     }
 
     return {
-      run, filter, handled, send, cancel, claims, busy: () => !!cur || queue.length > 0,
+      run, filter, handled, send, cancel, claims, shown, busy: () => !!cur || queue.length > 0,
     };
   }
+
+  // The lines of the interpreter's log without silent ones. The log holds each of them whole, as a
+  // line of input (type 14), and then its answer (type 8, or 0 in the log of an older interpreter),
+  // folded at ⎕PW.
+  const SILENT = /^\s*\{⍞←'[a-z0-9]{8}-RIDE:',\(/;
+  const ANSWER = /^[a-z0-9]{8}-RIDE:(\[.*)/;
+  const complete = (s) => {
+    try { return s.endsWith(']') && !!JSON.parse(s); } catch (_) { return false; }
+  };
+  const withoutSilent = (lines) => {
+    let answer = null; // as much of it as has come, while it goes on
+    return lines.filter(({ type, text }) => {
+      const s = text.replace(/\n$/, '');
+      if (type === 14) answer = null;
+      if (type !== 8 && type !== 0) return !SILENT.test(s);
+      const start = ANSWER.exec(s);
+      if (!start && answer == null) return !SILENT.test(s);
+      answer = start ? start[1] : answer + s;
+      if (complete(answer)) answer = null;
+      return false;
+    });
+  };
 
   // A PF key definition: text to type, <CODE> commands and <SILEX(expr)>,
   // whose expression runs to the first ")>" and may contain < and >.
@@ -212,7 +237,7 @@
   };
 
   const api = {
-    create, wrap, supports, pfKeySteps,
+    create, wrap, supports, withoutSilent, pfKeySteps,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
