@@ -191,6 +191,7 @@
         if (!matches('status', socket)) return;
         D.prf.statusWindow(0);
       });
+      srv.on('logClear', () => nodeRequire(`${__dirname}/src/cn`).clearLog());
       srv.on('dialogCreated', (data, socket) => {
         if (!matches('dialog', socket)) return;
         srv.emit(socket, 'setTheme', D.theme);

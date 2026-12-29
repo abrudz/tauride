@@ -473,10 +473,7 @@ findTest('Log retains an active match and selection as protocol messages arrive'
     0,
     'browsing earlier log text without a selection does not jump',
   );
-  await c.execute(() => {
-    const field = document.querySelector('textarea[readonly]');
-    field.scrollTop = field.scrollHeight;
-  });
+  await c.execute(() => document.getElementById('log_auto_scroll').click());
   await c.switchToWindow(main);
   await c.waitUntil(async () => c.execute(() => D.ide.promptType === 1));
   await c.execute(() => D.ide.exec(['45+45'], 0));
@@ -488,7 +485,7 @@ findTest('Log retains an active match and selection as protocol messages arrive'
   t.true(await c.execute(() => {
     const field = document.querySelector('textarea[readonly]');
     return field.scrollHeight - field.clientHeight - field.scrollTop < 3;
-  }), 'Log follows new output while already at the bottom');
+  }), 'Log follows new output once Auto-scroll is ticked again');
 });
 
 // The types of a status message give it its colour.

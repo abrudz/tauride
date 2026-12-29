@@ -1,5 +1,8 @@
 const test = require('ava');
-const { tfw, openPreferences, setPageSize } = require('./_utils');
+const { Key } = require('webdriverio');
+const {
+  tfw, keys, openPreferences, setPageSize,
+} = require('./_utils');
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -342,4 +345,17 @@ test('an empty shortcut search says so right under the search field (#335)', asy
   );
   const r = await measure(c, 'shc', ['shc_ctrls', 'shc_no_res']);
   t.true(Math.abs(r.shc_no_res.top - r.shc_ctrls.bottom) <= 1);
+});
+
+test('a check box shows that Tab gave it the focus', async (t) => {
+  const c = t.context.app.client;
+  await openPreferences(c, 'code');
+  await c.execute(() => { I.code_mb.focus(); });
+  await keys(c, Key.Tab);
+  const next = await c.execute(() => {
+    const box = document.activeElement;
+    const { outlineStyle, outlineWidth } = getComputedStyle(box);
+    return { type: box.type, moved: box !== I.code_mb, outline: `${outlineWidth} ${outlineStyle}` };
+  });
+  t.deepEqual(next, { type: 'checkbox', moved: true, outline: '2px solid' });
 });

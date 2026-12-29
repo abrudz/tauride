@@ -34,6 +34,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Copy and Find in the Protocol Log and About. [Ride #1295](https://github.com/Dyalog/ride/issues/1295), [Ride #1296](https://github.com/Dyalog/ride/issues/1296), [Ride #1297](https://github.com/Dyalog/ride/issues/1297), [Tauride #43](https://github.com/xpqz/tauride/issues/43)
 - Copy, Copy All and Find in Status Output. † [Tauride #360](https://github.com/xpqz/tauride/issues/360)
 - Find in About, the Protocol Log and Status Output uses the Find bar of WebView2 on Windows, and opens on F3 everywhere in the desktop app. † [Tauride #360](https://github.com/xpqz/tauride/issues/360)
+- The Protocol Log can be filtered by message, cleared, scrolled automatically and wrapped. † [Tauride #374](https://github.com/xpqz/tauride/issues/374)
 - Fold a whole `:Select` block. [Ride #1275](https://github.com/Dyalog/ride/issues/1275), [Tauride #103](https://github.com/xpqz/tauride/issues/103)
 - Function-relative line numbers in scripts. [Ride #1388](https://github.com/Dyalog/ride/issues/1388), [Tauride #22](https://github.com/xpqz/tauride/issues/22)
 - F1 opens locally installed Dyalog documentation when there is any. [Tauride PR #170](https://github.com/xpqz/tauride/pull/170)
@@ -166,6 +167,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Cloning a configuration fills in its name. [Ride #1215](https://github.com/Dyalog/ride/issues/1215), [Tauride #14](https://github.com/xpqz/tauride/issues/14)
 - New puts the cursor in the name field. † [Tauride #320](https://github.com/xpqz/tauride/issues/320)
 - Browser-only Ride: the page gets all its colours when the scheme changes between light and dark. † [Tauride #380](https://github.com/xpqz/tauride/issues/380)
+- A check box shows when Tab gives it the focus. † [Tauride #374](https://github.com/xpqz/tauride/issues/374)
 
 ## Fixes to Tauride itself
 
