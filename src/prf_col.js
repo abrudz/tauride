@@ -13,7 +13,33 @@
   let lscm; // the scheme for a light system theme
   let dscm; // the scheme for a dark system theme
   let me; //   Monaco editor instance for displaying sample code
-  let fonts = []; // installed APL fonts: {family, fullName, postscript}
+  // The APL fonts that come with Ride. The style sheet makes the first one the default.
+  const BUNDLED = [
+    ['APL387 Unicode', 'APL387', 'APL387.woff'],
+    ['APL385 Unicode', 'APL385', 'Apl385.woff'],
+  ].map(([name, postscript, file]) => ({
+    family: name, fullName: name, postscript, file,
+  }));
+  let fonts = BUNDLED; // and the installed ones: {family, fullName, postscript}
+  // The font of a list that has one of the names in v, which are separated by commas.
+  const fontNamed = (v, list) => {
+    const names = v.split(',').map((x) => x.trim().toLowerCase()).filter((x) => x);
+    const named = (n) => names.includes(n.toLowerCase());
+    return list.find((f) => [f.family, f.fullName, f.postscript].some(named));
+  };
+  // The chosen font takes the place of the default one, which also stands in for a missing
+  // font. A bundled font never comes from local(): an installed font of that name can be
+  // another version of it, and WebKitGTK (Tauri) answers the name of a missing font with a
+  // near match.
+  const aplFace = () => {
+    const names = D.prf.customAplFont().split(',').map((x) => x.trim()).filter((x) => x);
+    if (!names.length) return '';
+    const src = [...names, BUNDLED[0].fullName].map((x) => {
+      const f = fontNamed(x, BUNDLED);
+      return f ? `url('./style/fonts/${f.file}') format('woff')` : `local('${x}')`;
+    });
+    return `@font-face {font-family:'apl'; src: ${src.join()};}`;
+  };
   let sel; //  the selected group's token type (.t)
   // RGB() expands the hex representation of a colour, rgb() shrinks it
   const RGB = (x) => {
@@ -172,14 +198,7 @@
       return cls;
     }).join('')
       .concat(D.mac ? 'u{text-decoration:none;}' : '')
-      // WebKitGTK (Tauri) resolves local() through fontconfig, which answers
-      // a missing family with a near match, so the default local APL385
-      // would shadow the bundled file with a proportional font there.
-      .concat(`@font-face {font-family:'apl'; src: ${
-        [...D.prf.customAplFont().split(','), ...(window.__RIDE__ ? [] : ['APL385 Unicode'])]
-          .map((x) => x && `local('${x.trim()}'),`).join('')}
-        url('./style/fonts/Apl385.woff') format('woff'), url('./style/fonts/Apl385.ttf') format('truetype');
-      }`)
+      .concat(aplFace())
   );
   const setMonacoTheme = (schema) => {
     const rules = [];
@@ -434,38 +453,33 @@
   };
   // The font list stores a font by the names CSS local() matches. A value
   // typed or saved earlier selects the font it names by any of its names.
-  const fontValue = (f) => `${f.fullName},${f.postscript}`;
-  const fontNamed = (v) => {
-    const names = v.split(',').map((x) => x.trim().toLowerCase()).filter((x) => x);
-    const named = (n) => names.includes(n.toLowerCase());
-    return fonts.find((f) => [f.family, f.fullName, f.postscript].some(named));
-  };
+  const fontValue = (f) => (f === BUNDLED[0] ? '' : `${f.fullName},${f.postscript}`);
   const showFont = () => {
     const v = q.fnt.value.trim();
-    const f = v && fontNamed(v);
+    const f = v ? fontNamed(v, fonts) : BUNDLED[0];
     if (f) q.fnt.value = fontValue(f);
-    if (!v) q.fnt_sel.value = '';
-    else q.fnt_sel.value = f ? `${fonts.indexOf(f)}` : 'other';
+    q.fnt_sel.value = f ? `${fonts.indexOf(f)}` : 'other';
     q.fnt.hidden = !q.fnt_sel.hidden && q.fnt_sel.value !== 'other';
-    const missing = !q.fnt_sel.hidden && !!v && !f;
+    // A browser does not tell which fonts are installed.
+    const missing = !!window.__RIDE__ && !q.fnt_sel.hidden && !f;
     q.fnt.classList.toggle('missing', missing);
-    q.fnt.title = missing ? 'No installed monospaced APL font has this name; the bundled APL385 Unicode is used.' : '';
+    q.fnt.title = missing ? 'No installed monospaced APL font has this name; the bundled APL387 Unicode is used.' : '';
   };
   let fontTicket = 0;
+  const fillFonts = (installed) => {
+    fonts = BUNDLED.concat(installed.filter((f) => !fontNamed(fontValue(f), BUNDLED)));
+    const names = fonts.map((f) => D.util.esc(f.family) + (f.file ? ' (bundled)' : ''));
+    q.fnt_sel.innerHTML = `${names.map((x, i) => `<option value=${i}>${x}`).join('')}<option value=other>Other…`;
+    q.fnt_sel.hidden = false;
+    showFont();
+  };
   const listFonts = () => {
-    if (!window.__RIDE__) return;
+    if (!window.__RIDE__) { fillFonts([]); return; }
     fontTicket += 1;
     const ticket = fontTicket;
     const glyphs = [...D.lb.order].filter((c) => c.codePointAt(0) > 0x7f).join('');
     window.__TAURI_INTERNALS__.invoke('list_apl_fonts', { glyphs }).then((a) => {
-      if (ticket !== fontTicket) return;
-      fonts = a;
-      const { esc } = D.util;
-      q.fnt_sel.innerHTML = `<option value="">APL385 Unicode (bundled)${
-        a.map((f, i) => `<option value=${i}>${esc(f.family)}`).join('')
-      }<option value=other>Other…`;
-      q.fnt_sel.hidden = false;
-      showFont();
+      if (ticket === fontTicket) fillFonts(a);
     }, (e) => {
       // eslint-disable-next-line no-console -- reported in the webview log
       console.error('list_apl_fonts', e);
@@ -533,7 +547,7 @@
       q = J.col;
       q.fnt_sel.onchange = () => {
         const x = q.fnt_sel.value;
-        if (x !== 'other') q.fnt.value = x ? fontValue(fonts[+x]) : '';
+        if (x !== 'other') q.fnt.value = fontValue(fonts[+x]);
         q.fnt.hidden = x !== 'other';
         q.fnt.classList.remove('missing');
         if (x === 'other') q.fnt.focus();
