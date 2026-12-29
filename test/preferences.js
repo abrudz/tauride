@@ -220,7 +220,7 @@ test('a setting takes effect when it is changed', async (t) => {
   await press(c, 'code_mb');
   t.is(await c.execute(pref, 'matchBrackets'), 0);
   t.is(await c.execute(bracket), 'never');
-  await choose(c, 'code_rlh', 'all');
+  await press(c, 'code_rlh_all');
   await becomes(c, pref, 'all', 'renderLineHighlight');
   await openPreferences(c, 'wins');
   await press(c, 'wins_io');

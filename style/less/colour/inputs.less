@@ -86,3 +86,23 @@ select{
   &:disabled { color: @CN_INPUT_DIS_FG; background-color: @CN_INPUT_DIS_BG; }
   option, optgroup { background-color: @CN_INPUT_BG; color: @CN_SELECT_FG; }
 }
+[type=radio]{
+    cursor: pointer;
+    background-color: @CHECKBOX_BG;
+    border: 1px solid @CHECKBOX_BORDER;
+    &:hover{
+      border-color: @CHECKBOX_COL;
+    }
+    // The thick border leaves a dot in the middle.
+    &:checked{
+      background-color: white;
+      border: 5px solid @CHECKBOX_COL;
+    }
+    &:disabled, &:disabled:checked{
+      cursor: default;
+      border-color: @BUTTON_OFF_BG;
+    }
+    &:disabled:not(:checked){
+      background-color: @BUTTON_OFF_BG;
+    }
+}

@@ -173,6 +173,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - New puts the cursor in the name field. † [Tauride #320](https://github.com/xpqz/tauride/issues/320)
 - Browser-only Ride: the page gets all its colours when the scheme changes between light and dark. † [Tauride #380](https://github.com/xpqz/tauride/issues/380)
 - A check box shows when Tab gives it the focus. † [Tauride #374](https://github.com/xpqz/tauride/issues/374)
+- Radio buttons instead of drop-down lists for the settings with few options in Preferences > General. † [Tauride #404](https://github.com/xpqz/tauride/issues/404)
 
 ## Fixes to Tauride itself
 

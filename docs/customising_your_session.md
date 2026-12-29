@@ -140,11 +140,11 @@ Allows customisation of a variety of features.
 
     - Autocompletion
 
-        Select an autocompletion option from the drop-down list (autocompletion makes suggestions when entering the name of, for example, namespaces, variables, functions, operators, user commands and system names). Options include:
+        Select an autocompletion option (autocompletion makes suggestions when entering the name of, for example, namespaces, variables, functions, operators, user commands and system names). Options include:
     
-        - off – disables autocomplete functionality.
-        - classic – displays a pop-up window of suggestions based on the characters already entered and the context in which the name is being used.
-        - shell – resembles the autocomplete functionality of the Linux bash shell in its use of the tab key.
+        - Off – disables autocomplete functionality.
+        - Classic – displays a pop-up window of suggestions based on the characters already entered and the context in which the name is being used.
+        - Shell – resembles the autocomplete functionality of the Linux bash shell in its use of the tab key.
 
     - Autocompletion after `<time>` ms
     
@@ -176,16 +176,16 @@ Allows customisation of a variety of features.
 
     - Cursor blinking
 
-        Select a cursor animation from the drop-down list (for example, blink or solid).
+        Select a cursor animation (for example, Blink or Solid).
 
     - Highlight current line
 
-        Select an option from the drop-down list to indicate how the line that the cursor is currently positioned on should be emphasised (applies to all windows). Options include:
+        Select an option to indicate how the line that the cursor is currently positioned on should be emphasised (applies to all windows). Options include:
         
-        - none – do not indicate the current line.
-        - gutter – display a small grey rectangle in the first column of the line.
-        - line – display a grey rectangle around the entire line except the first column.
-        - all – gutter and line.
+        - None – do not indicate the current line.
+        - Gutter – display a small grey rectangle in the first column of the line.
+        - Line – display a grey rectangle around the entire line except the first column.
+        - All – gutter and line.
 
     - Minimap enabled
 
@@ -197,10 +197,10 @@ Allows customisation of a variety of features.
 
     - Show slider
 
-        Only relevant when Minimap enabled is selected. Select an option from the drop-down list to indicate how the currently-displayed content of the window is highlighted in the minimap. Options include:
+        Only relevant when Minimap enabled is selected. Select an option to indicate how the currently-displayed content of the window is highlighted in the minimap. Options include:
         
-        - always – the current display is always highlighted in the minimap.
-        - mouseover – the current display is only highlighted in the minimap when the mouse is positioned over the minimap.
+        - Always – the current display is always highlighted in the minimap.
+        - Mouseover – the current display is only highlighted in the minimap when the mouse is positioned over the minimap.
 
 
 ---
