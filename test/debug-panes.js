@@ -1,11 +1,15 @@
 const test = require('ava');
-const { tfw, click, drag } = require('./_utils');
+const {
+  tfw, click, drag, parkPointer,
+} = require('./_utils');
 
 // The Threads and SI Stack panes in the running app. tests-node/debug-panel.js covers what the
 // lists show and send.
 // A profile saved with the one pane that held both lists has the preference dbg.
 const profile = (title) => (/older profile/.test(title) ? { sqp: '0', dbg: '1' } : { sqp: '0' });
 tfw.init((t) => ({ src: 'se', interpreter: true, prefs: profile(t.title) }));
+// The tooltip of the language bar would cover the panes.
+test.beforeEach((t) => parkPointer(t.context.app.client));
 
 const timeout = 10000;
 const EDGE = 5; // px, as in test/_layout.js
