@@ -25,6 +25,7 @@
       I.sb_sis.innerText = `⎕SI: ${x.SI}`;
       // I.sb_trap.innerText = `⎕TRAP: ${x.TRAP}`; // TRAP doesn't display a value
       I.sb_dq.innerText = `⎕DQ: ${x.DQ}`;
+      ide.numThreads = x.NumThreads;
       I.sb_threads.innerText = `&: ${x.NumThreads}`;
       I.sb_cc.innerText = `CC: ${x.CompactCount}`;
       I.sb_gc.innerText = `GC: ${x.GarbageCount}`;
@@ -125,6 +126,7 @@
       if (t === 1) {
         ide.getStats();
         ide.wse && ide.wse.refresh();
+        ide.refreshTokens && ide.refreshTokens();
       }
       if (t === 1 && ide.bannerDone === 0) {
         // arrange for the banner to appear at the top of the session window
@@ -172,7 +174,7 @@
       } else {
         lines = x.result.map((l) => ({ text: `${l.text}\n`, group: l.group, type: l.type }));
       }
-      ide.wins[0].add(lines, 2);
+      ide.wins[0].add(D.silexCore.withoutSilent(lines), 2);
       // A line run before the log arrived has set it (see exec in src/ide.js).
       if (ide.bannerDone === undefined) ide.bannerDone = 0;
     },

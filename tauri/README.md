@@ -767,7 +767,9 @@ raised by the query is never shown; the core ends it with a strong interrupt, as
 a weak one does not end `⍞` input. The agent tap sees traffic before the core
 filters it, so it asks `D.silexClaims` and skips the query's messages.
 
-While a query runs the status bar says Busy and output commands are unavailable.
+While a query runs the status bar says Busy and output commands are unavailable,
+unless it is a query of Ride's own with `{ quiet: true }`, such as the one that
+the Token Pool pane repeats.
 On macOS, `=SILEX` items carry `:SILEX` in their native menu ID: `menu.rs` greys
 them with the output commands, but their clicks stay with the window that
 installed the menu, which alone holds the expression. Floating windows hand the

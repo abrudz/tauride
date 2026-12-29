@@ -25,6 +25,7 @@ The View menu includes options that enable the appearance of the Dyalog Session 
 - show/hide the [Workspace Explorer](the_dyalog_development_environment.md/#workspace-explorer)
 - show/hide the [Threads](the_dyalog_development_environment.md/#threads-and-si-stack) pane
 - show/hide the [SI Stack](the_dyalog_development_environment.md/#threads-and-si-stack) pane
+- show/hide the [Token Pool](the_dyalog_development_environment.md/#token-pool) pane
 - change the font size in all windows in the Session
 - choose where the output of `3500⌶` is shown (see [HTML Output](#html-output))
 - configure the display/functionality of the **Trace/Edit** windows
