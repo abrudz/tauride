@@ -11,8 +11,8 @@ tfw.init({ src: 'se', interpreter: true, prefs: null });
 // for helper pages, as the main window sees them.
 async function themeState(c) {
   return c.execute(() => ({
-    dark: !document.getElementById('theme_dark').disabled,
-    light: !document.getElementById('theme_light').disabled,
+    dark: !document.getElementById('theme_dark').sheet.disabled,
+    light: !document.getElementById('theme_light').sheet.disabled,
     theme: D.theme,
     source: D.el.nativeTheme.themeSource,
     winstate: D.el.getGlobal('winstate').theme,
@@ -21,6 +21,22 @@ async function themeState(c) {
     follow: D.prf.colourSchemeFollowSystem(),
   }));
 }
+
+test('the page has the colours of a scheme as soon as it is chosen', async (t) => {
+  const c = t.context.app.client;
+  const seen = await c.execute(() => {
+    D.prf.colourSchemeFollowSystem(0);
+    return ['Dyalog Light', 'Dyalog Dark', 'Dyalog Light', 'Dyalog Dark'].map((name) => {
+      D.prf.colourScheme(name);
+      const { color, backgroundColor } = getComputedStyle(document.querySelector('.lm_header'));
+      return { color, backgroundColor };
+    });
+  });
+  const [light, dark] = seen;
+  t.not(light.backgroundColor, dark.backgroundColor);
+  t.false(seen.some((x) => x.backgroundColor === 'rgba(0, 0, 0, 0)'), 'a background is missing');
+  t.deepEqual(seen, [light, dark, light, dark]);
+});
 
 tauriTest('a new profile follows the system theme with the light or dark scheme', async (t) => {
   const c = t.context.app.client;
