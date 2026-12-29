@@ -449,6 +449,43 @@ floatingTest(
   },
 );
 
+for (const [what, expression, hasColumn] of [
+  ['a function', "⎕FX'stopsOf' '⍝'", true],
+  ['an array in array notation', 'stopsOf←(1 1)(1 2)', false],
+  ['a namespace in array notation', 'stopsOf←⎕NS⍬ ⋄ stopsOf.x←1 2', false],
+]) {
+  test(
+    `the editor of ${what} has ${hasColumn ? 'a' : 'no'} column for stops`,
+    async (t) => {
+      const c = t.context.app.client;
+      await c.execute((x, kind) => {
+        D.prf.breakPts(1);
+        D.ide.exec([`      ${x} ⋄ ${kind}⎕ED'stopsOf'`], 0);
+      }, expression, hasColumn ? '' : "'⋄'");
+      await waitForEditor(c);
+      const column = () => c.execute(() => {
+        const w = Object.values(D.ide.wins).find((x) => x.name === 'stopsOf');
+        return w && w.entityType && {
+          width: w.me.getLayoutInfo().glyphMarginWidth, type: w.entityType, id: w.id,
+        };
+      });
+      let found;
+      await c.waitUntil(async () => { found = await column(); return found; }, { timeout: 10000 });
+      t.is(found.type, hasColumn ? 1 : 262144);
+      t.is(found.width > 0, hasColumn);
+      // Showing the column again and Toggle Breakpoint leave it that way.
+      const stops = await c.execute((id) => {
+        D.prf.breakPts(0); D.prf.breakPts(1);
+        const w = D.ide.wins[id];
+        D.commands.BP(w.me);
+        return w.getStops();
+      }, found.id);
+      t.deepEqual(stops, hasColumn ? [0] : []);
+      t.is((await column()).width > 0, hasColumn);
+    },
+  );
+}
+
 test(
   'an editor opened by New item and saved while open leaves the Session free (#264)',
   async (t) => {
