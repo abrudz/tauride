@@ -46,6 +46,27 @@ test('startInterpreter resolves once the launcher serves and stop ends it', { sk
   await assert.rejects(fetch(apl.base));
 });
 
+test('startInterpreter turns multi-line input on, unless the environment has a setting for it', { skip }, async (t) => {
+  const root = tmp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const launcher = writeLauncher(root);
+  const outer = process.env.DYALOG_LINEEDITOR_MODE;
+  t.after(() => {
+    if (outer === undefined) delete process.env.DYALOG_LINEEDITOR_MODE;
+    else process.env.DYALOG_LINEEDITOR_MODE = outer;
+  });
+  const mode = async (env) => {
+    const apl = await startInterpreter({ launcher }, { port: await freePort(), env });
+    apl.stop();
+    return /^fixture multi-line input (.*)$/m.exec(apl.output())[1];
+  };
+  delete process.env.DYALOG_LINEEDITOR_MODE;
+  assert.equal(await mode({}), '1');
+  assert.equal(await mode({ DYALOG_LINEEDITOR_MODE: '0' }), '0');
+  process.env.DYALOG_LINEEDITOR_MODE = '0';
+  assert.equal(await mode({}), '0');
+});
+
 test('startInterpreter rejects a launcher that cannot be run', { skip }, async (t) => {
   const root = tmp();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
