@@ -27,6 +27,7 @@ D.Ed = function Ed(ide, opts) { // constructor
   ed.stop = new Set();
   ed.trace = new Set();
   ed.isCode = 1;
+  ed.hasStops = true;
   ed.isModified = false;
   ed.isReadOnly = !1;
   ed.isReadOnlyEntity = !1;
@@ -272,7 +273,7 @@ D.Ed.prototype = {
   setBP(x) { // update the display of breakpoints
     const ed = this;
     ed.breakpoints = !!x;
-    ed.me.updateOptions({ glyphMargin: ed.isCode && ed.breakpoints });
+    ed.me.updateOptions({ glyphMargin: ed.hasStops && ed.breakpoints });
   },
   lineNumChars() {
     return this.isScript ? 13 : 5;
@@ -445,6 +446,7 @@ D.Ed.prototype = {
     ed.isScript = [256, 512, 1024].indexOf(ee.entityType) >= 0;
     ed.canBeAplan = [2, 4, 8, 16, 128, 256].indexOf(ee.entityType) >= 0;
     const isAplan = ee.entityType === 262144;
+    ed.hasStops = ed.isCode && !isAplan; // only lines that run can stop, be traced or be monitored
     model.setValue(ed.oText);
     if (/(\.|\\|\/)/.test(ee.name)) {
       me.setModel(monaco.editor.createModel(ed.oText, null, monaco.Uri.file(ee.name)));
@@ -828,6 +830,7 @@ D.Ed.prototype = {
   },
   BP(me) { // toggle breakpoint
     const ed = this;
+    if (!ed.hasStops) return;
     ed.updStops();
     const t = ed.stop.has(me.getSelection().positionLineNumber - 1);
     me.getSelections().forEach((s) => {
