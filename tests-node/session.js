@@ -170,3 +170,17 @@ test('an interrupted transfer retains cleanup until it is sent', () => {
   assert.equal(s.ide.pasteSources.size, 0);
   assert.deepEqual(Array.from(s.ide.pending), ['2+2']);
 });
+
+test('the replayed log leaves out empty input lines, but not those of a multi-line input', () => {
+  const added = [];
+  const ide = { wins: [{ add: (lines) => added.push(...lines.map((l) => l.text)) }] };
+  const { ReplyGetLog: reply } = ideCore.sessionHandlers({ ide, D: {}, eachWin() {} });
+  const line = (text, type, group = 0) => ({ text, type, group });
+  reply({
+    result: [
+      line('      ', 14), line('      1+1', 14), line('2', 2), line('', 2),
+      line('      d←{', 14, 1), line('', 14, 1), line('      }', 14, 1), line('      ', 14),
+    ],
+  });
+  assert.deepEqual(added, ['      1+1\n', '2\n', '\n', '      d←{\n', '\n', '      }\n']);
+});
