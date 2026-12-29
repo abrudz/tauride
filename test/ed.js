@@ -450,6 +450,38 @@ floatingTest(
 );
 
 test(
+  'the line numbers of a script are in one column and those of its functions in another',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => {
+      D.prf.lineNums(1);
+      D.ide.exec(["      ⎕FIX ':Namespace cols' '∇ foo' 'baz' '∇' '' '∇ bar' '∇' '' '⍝' '⍝' '⍝' ':EndNamespace' ⋄ ⎕ED'cols'"], 0);
+    });
+    await waitForEditor(c);
+    // The right edge of each number, from a closing bracket's own box.
+    const edges = await c.execute(() => {
+      const w = Object.values(D.ide.wins).find((x) => x.name === 'cols');
+      return [...w.dom.querySelectorAll('.line-numbers')].map((e) => {
+        const text = e.firstChild;
+        const right = (at) => {
+          const range = document.createRange();
+          range.setStart(text, at); range.setEnd(text, at + 1);
+          return Math.round(range.getBoundingClientRect().right);
+        };
+        return [...text.data.matchAll(/\]/g)].map((m) => right(m.index));
+      });
+    });
+    t.is(edges.length, 12);
+    // Chrome on Linux rounds the width of a digit to whole pixels, but not that of a space.
+    const inColumn = (x) => Math.max(...x) - Math.min(...x) < 4;
+    t.true(inColumn(edges.map((x) => x[0])), `the script's: ${JSON.stringify(edges)}`);
+    const inner = edges.filter((x) => x.length === 2).map((x) => x[1]);
+    t.is(inner.length, 5);
+    t.true(inColumn(inner), `the functions': ${JSON.stringify(edges)}`);
+  },
+);
+
+test(
   'an editor opened by New item and saved while open leaves the Session free (#264)',
   async (t) => {
     const c = t.context.app.client;

@@ -164,6 +164,7 @@ These mostly concern the new desktop shell, the Monaco upgrade or features that 
 - DevTools no longer reopen at every launch. [Tauride #183](https://github.com/xpqz/tauride/issues/183)
 - Toggle DevTools can close DevTools on Windows. [Tauride #220](https://github.com/xpqz/tauride/issues/220)
 - No sticky line under the language bar. [Tauride #188](https://github.com/xpqz/tauride/issues/188)
+- The line numbers of a script and those of its functions are in columns of their own. † [Tauride #364](https://github.com/xpqz/tauride/issues/364)
 - Syntax colours survive theme and indentation changes. [Tauride #131](https://github.com/xpqz/tauride/issues/131)
 - Copy with nothing selected no longer empties the clipboard on Linux. [Tauride #232](https://github.com/xpqz/tauride/issues/232)
 - Typing a bracket in the session no longer logs an error. † [Tauride #308](https://github.com/xpqz/tauride/issues/308)
