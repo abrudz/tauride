@@ -124,6 +124,20 @@ test('the pane of the Protocol Log shows messages as they come', async (t) => {
   t.regex(await text(c, LOG), /^\d+ send \["Execute",.*12\+12/m);
 });
 
+test('the messages in the Protocol Log and Status Output are in the APL font', async (t) => {
+  const c = t.context.app.client;
+  await openLog(c);
+  await output(c, 0, 1);
+  await isOpen(c, STATUS);
+  for (const title of [LOG, STATUS]) {
+    const font = await c.execute(
+      (s) => getComputedStyle(document.querySelector(s)).fontFamily,
+      FIELD[title],
+    );
+    t.regex(font, /^"?apl"?,/, title);
+  }
+});
+
 test('the command that opens the pane of the Protocol Log closes it again', async (t) => {
   const c = t.context.app.client;
   await openLog(c);
