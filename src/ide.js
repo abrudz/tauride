@@ -144,6 +144,19 @@ D.IDE = function IDE(opts = {}) {
       ide.getStats();
     }
   };
+  // Quits the function at the top of the stack when it is not open in a tracer. An empty line that
+  // is traced opens the tracer, and OpenWindow then asks for it to be closed. The interpreter sends
+  // no prompt after that line, so it bypasses what waits for one.
+  ide.openTracerToQuit = () => {
+    const request = {};
+    ide.quitTracer = request;
+    ide.rawSend('Execute', { trace: 1, text: '\n' });
+    setTimeout(() => {
+      if (ide.quitTracer !== request || ide.dead) return;
+      ide.quitTracer = null;
+      toastr.warning('The tracer did not open, so the function was not quit.', 'Quit top function');
+    }, 3000);
+  };
   ide.host = ''; ide.port = ''; ide.wsid = '';
   ide.wins = {};
   if (ide.floating) {
@@ -1390,6 +1403,10 @@ D.IDE = function IDE(opts = {}) {
         ide.hadErr += 2 + (D.prf.ilf() && D.prf.indentOnOpen());
       }
       const w = ee.token;
+      if (ee.debugger && ide.quitTracer) {
+        ide.quitTracer = null;
+        D.send('CloseWindow', { win: w }); // the reply waits until this window is ready
+      }
       let done;
       const editorOpts = {
         id: w,

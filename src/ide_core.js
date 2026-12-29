@@ -105,6 +105,7 @@
     },
     SetPromptType(x) {
       const t = x.type;
+      ide.quitTracer = null; // the next tracer belongs to something else
       if (t) ide.inputOperation = null;
       ide.promptType = t;
       ide.promptReceived = true;
@@ -148,6 +149,7 @@
       }
     },
     HadError() {
+      ide.quitTracer = null;
       // On error interpreter may open a new tracer window within a goldenlayout container
       // and if configured, code formatted by interpretter.
       // Each of these will set the focus on the new window,
