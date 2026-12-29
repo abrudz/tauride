@@ -32,11 +32,11 @@ Below it, you will find the status bar which provides situational awareness. Ite
 
 | Item | Description |
 | --- | --- |
-| `&:<number>` | Number of threads currently running (minimum value is 1).|
+| `&:<number>` | Number of threads currently running (minimum value is 1). Click it to show or hide the Threads pane. |
 | `⎕DQ:<number>` | Number of events in the APL event queue. |
 | `⎕TRAP` | Error trap in effect. |
-| `⎕SI:<number>` | Number of stack frames in the current thread.|
-| `⎕IO:<number>` | Current index origin. |
+| `⎕SI:<number>` | Number of stack frames in the current thread. Click it to show or hide the SI Stack pane. |
+| `⎕IO:<number>` | Current index origin. Double-click it to switch between 0 and 1. |
 | `⎕ML:<number>` | Current migration level.  |
 | `Pos:<n>/<n>,<n>` | Cursor position in active window (line number/total lines, column number). |
 
