@@ -87,6 +87,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - One message, with the reason, when a function cannot be fixed. [Ride #1251](https://github.com/Dyalog/ride/issues/1251), [Tauride #15](https://github.com/xpqz/tauride/issues/15)
 - Line breaks inside a character literal no longer split the line. [Ride #1406](https://github.com/Dyalog/ride/issues/1406) *(partly)*, [Tauride #34](https://github.com/xpqz/tauride/issues/34)
 - Show Value Tip shows the tip at the cursor. † [Tauride #272](https://github.com/xpqz/tauride/issues/272)
+- Go to Line and the command palette: Escape no longer closes the editor too, and the arrow keys, Home, End, Tab, Select All and Undo work in the box, not in the editor behind it. † [Tauride #363](https://github.com/xpqz/tauride/issues/363)
 
 ## Syntax colouring
 

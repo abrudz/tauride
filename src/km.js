@@ -566,9 +566,21 @@
       } else ed.keybindingDisposables.forEach((binding) => binding.dispose());
       ed.keybindingDisposables = [];
     }
+    const kc = monaco.KeyCode;
+    const km = monaco.KeyMod;
+    // Go to Line and the command palette are boxes inside the editor, so its keys apply in them.
+    // Those with which one edits the text of a box, chooses in its list or closes it are the
+    // box's own, with any modifiers.
+    const boxKeys = [kc.Escape, kc.Enter, kc.Tab, kc.UpArrow, kc.DownArrow, kc.LeftArrow,
+      kc.RightArrow, kc.Home, kc.End, kc.PageUp, kc.PageDown, kc.Backspace, kc.Delete];
     // Monaco's dynamic keybinding service is shared by all editors.
     const addCommand = (key, run, when) => {
-      const condition = `editorId == ${me.getId()}${when ? ` && (${when})` : ''}`;
+      const condition = [
+        `editorId == ${me.getId()}`,
+        when && `(${when})`,
+        // Monaco has the modifiers above the lowest eight bits.
+        boxKeys.includes(key & 0xFF) && '!inQuickInput', // eslint-disable-line no-bitwise
+      ].filter(Boolean).join(' && ');
       if (!D.mac) return me.addCommand(key, run, condition);
       const command = `ride-key-${me.getId()}-${ed.keybindingDisposables.length}`;
       ed.keybindingDisposables.push(
@@ -577,8 +589,6 @@
       );
       return command;
     };
-    const kc = monaco.KeyCode;
-    const km = monaco.KeyMod;
     const ctrlcmd = {
       Ctrl: D.mac ? km.WinCtrl : km.CtrlCmd,
       Cmd: D.mac ? km.CtrlCmd : km.WinCtrl,
@@ -608,6 +618,8 @@
           cond = 'tracer';
         } else if (cmd === 'LL' || cmd === 'RL') {
           cond = '!suggestWidgetVisible && !findInputFocussed';
+        } else if (['SA', 'UND', 'RDO'].includes(cmd)) {
+          cond = '!inQuickInput';
         } else if (nkc === kc.Escape) cond = '!suggestWidgetVisible && !editorHasMultipleSelections && !findWidgetVisible && !inSnippetMode';
         if (D.mac && D.focusedShortcutCommands.includes(cmd)) {
           cond = 'editorTextFocus';
