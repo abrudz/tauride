@@ -1,7 +1,9 @@
 // The toolbar of the editor and the tracer, its menu, and the commands that they bring.
 const test = require('ava');
 const { Key } = require('webdriverio');
-const { tfw, click, keys } = require('./_utils');
+const {
+  tfw, click, keys, parkPointer,
+} = require('./_utils');
 const { tauriOnly } = require('./_target');
 
 const tauriTest = tauriOnly(test, 'floating windows');
@@ -11,6 +13,8 @@ tfw.init((t) => ({
   interpreter: true,
   prefs: { sqp: '0', ...(/floating/.test(t.title) && { floating: '1', floatSingle: '0' }) },
 }));
+// The tooltip of the language bar would cover the toolbar.
+test.beforeEach((t) => parkPointer(t.context.app.client));
 
 const timeout = 10000;
 const ready = (c) => c.waitUntil(() => c.execute(
