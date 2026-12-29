@@ -449,6 +449,148 @@ floatingTest(
   },
 );
 
+// Runs New item with the given answers: names in turn, then the type by its place in the list,
+// each a moment after its question, as a person's are. When the names run out, the dialog is
+// cancelled. The page keeps the questions in window.nwiAsked.
+const newItem = async (c, names, type = 0) => {
+  await c.execute((answers, k) => {
+    window.nwiAsked = [];
+    const later = (f, r) => setTimeout(() => f(r), 300);
+    const plain = (text) => [].concat(text).map((x) => (x.code === undefined ? x : x.code)).join('');
+    D.util.stringDialog = (x, f) => {
+      window.nwiAsked.push(plain(x.text));
+      later(f, answers.length ? answers.shift() : null);
+    };
+    D.util.queueDialog = (x, f) => { window.nwiAsked.push(plain(x.text)); later(f, 100 + k); };
+    D.util.taskDialog = D.util.queueDialog;
+    D.commands.NWI();
+  }, names, type);
+};
+
+const itemEditor = async (c, name) => {
+  let token;
+  await c.waitUntil(async () => {
+    token = await c.execute(
+      (n) => Object.keys(D.ide.wins)
+        .find((k) => +k && D.ide.wins[k].name === n && D.ide.wins[k].entityType),
+      name,
+    );
+    return token;
+  }, { timeout: 10000, timeoutMsg: `New item did not open an editor on ${name}` });
+  return token;
+};
+
+const sessionReady = (c) => c.waitUntil(
+  () => c.execute(() => D.ide.promptType === 1 && D.ide.quiescent()),
+  { timeout: 10000, timeoutMsg: 'the Session is not at its prompt' },
+);
+
+const runLine = async (c, line) => {
+  await sessionReady(c);
+  await c.execute((l) => D.ide.exec([`      ${l}`], 0), line);
+  await c.waitUntil(() => c.execute(() => D.ide.promptType !== 1), { timeout: 1000 })
+    .catch(() => {});
+  await sessionReady(c);
+};
+
+test(
+  'New item asks for the type of an undefined name',
+  async (t) => {
+    const c = t.context.app.client;
+    await newItem(c, ['nwiNew'], 1);
+    const token = await itemEditor(c, 'nwiNew');
+    t.deepEqual(await c.execute(() => window.nwiAsked), ['Name:', 'Choose type for nwiNew']);
+    t.is(await c.execute((k) => D.ide.wins[k].entityType, token), 128, 'a character vector');
+  },
+);
+
+test(
+  'New item opens an existing item without asking for a type',
+  async (t) => {
+    const c = t.context.app.client;
+    await runLine(c, "⎕FX'nwiOld' '⍝ here'");
+    await newItem(c, ['nwiOld'], 1);
+    const token = await itemEditor(c, 'nwiOld');
+    t.deepEqual(await c.execute(() => window.nwiAsked), ['Name:']);
+    t.is(await c.execute((k) => D.ide.wins[k].entityType, token), 1, 'the function, not a character vector');
+  },
+);
+
+test(
+  'New item can make an interface',
+  async (t) => {
+    const c = t.context.app.client;
+    await newItem(c, ['nwiFace'], 7);
+    await itemEditor(c, 'nwiFace');
+    t.regex(await c.execute(() => Object.values(D.ide.wins).find((w) => w.name === 'nwiFace').me.getValue()), /:Interface nwiFace/);
+  },
+);
+
+test(
+  'New item accepts accented letters in a name',
+  async (t) => {
+    const c = t.context.app.client;
+    await newItem(c, ['Été']);
+    t.truthy(await itemEditor(c, 'Été'));
+  },
+);
+
+test(
+  'New item says that a name is not valid and asks again',
+  async (t) => {
+    const c = t.context.app.client;
+    await newItem(c, ['1a', "it's", 'nwiGood']);
+    t.truthy(await itemEditor(c, 'nwiGood'));
+    t.deepEqual(await c.execute(() => window.nwiAsked), [
+      'Name:', '1a is not a valid name.\nName:', "it's is not a valid name.\nName:", 'Choose type for nwiGood',
+    ]);
+  },
+);
+
+test(
+  'New item says that the namespace of a name does not exist',
+  async (t) => {
+    const c = t.context.app.client;
+    await newItem(c, ['nwiNo.such.item']);
+    await c.waitUntil(() => c.execute(() => window.nwiAsked.length === 2), { timeout: 10000 });
+    t.is((await c.execute(() => window.nwiAsked))[1], 'There is no namespace nwiNo.such.\nName:');
+  },
+);
+
+test(
+  'New item opens a new item in an existing namespace',
+  async (t) => {
+    const c = t.context.app.client;
+    await runLine(c, "'nwiSpace'⎕NS''");
+    await newItem(c, ['nwiSpace.item']);
+    t.truthy(await itemEditor(c, 'item'));
+  },
+);
+
+test(
+  'New item adds no line to the Session',
+  async (t) => {
+    const c = t.context.app.client;
+    await sessionReady(c);
+    const before = await c.execute(() => D.ide.wins[0].me.getValue());
+    await newItem(c, ['nwiQuiet']);
+    await itemEditor(c, 'nwiQuiet');
+    await sessionReady(c);
+    t.is(await c.execute(() => D.ide.wins[0].me.getValue()), before);
+  },
+);
+
+test(
+  'New item runs ⎕ED in the Session if the interpreter cannot run it silently',
+  async (t) => {
+    const c = t.context.app.client;
+    await c.execute(() => { D.silexCore.supports = () => false; });
+    await newItem(c, ['nwiSeen']);
+    await itemEditor(c, 'nwiSeen');
+    t.true((await c.execute(() => D.ide.wins[0].me.getValue())).includes("'∇'⎕ED'nwiSeen'"));
+  },
+);
+
 test(
   'the line numbers of a script are in one column and those of its functions in another',
   async (t) => {
@@ -485,19 +627,8 @@ test(
   'an editor opened by New item and saved while open leaves the Session free (#264)',
   async (t) => {
     const c = t.context.app.client;
-    // Answer New item's two questions in the page: the name, then Function/Operator.
-    await c.execute(() => {
-      D.util.stringDialog = (x, f) => f('nwiFoo');
-      // A person chooses the kind later, once Ride has handled its messages.
-      D.util.queueDialog = (x, f) => setTimeout(() => f(100), 300);
-      D.util.taskDialog = (x, f) => setTimeout(() => f(100), 300);
-      D.commands.NWI();
-    });
-    let token;
-    await c.waitUntil(async () => {
-      token = await c.execute(() => Object.keys(D.ide.wins).find((k) => +k && D.ide.wins[k].name === 'nwiFoo'));
-      return token;
-    }, { timeout: 10000, timeoutMsg: 'New item did not open an editor on nwiFoo' });
+    await newItem(c, ['nwiFoo']);
+    const token = await itemEditor(c, 'nwiFoo');
     await c.execute((k) => {
       const w = D.ide.wins[k];
       w.me.setValue(' nwiFoo ← {\n    ⍺+⍵\n }');
@@ -523,13 +654,7 @@ test(
     const c = t.context.app.client;
     await c.execute(() => D.ide.exec(['      nwiIn←⍞'], 0));
     await c.waitUntil(() => c.execute(() => D.ide.promptType === 4), { timeout: 10000, timeoutMsg: 'no ⍞ request' });
-    await c.execute(() => {
-      D.util.stringDialog = (x, f) => f('nwiPending');
-      // A person chooses the kind later, once Ride has handled its messages.
-      D.util.queueDialog = (x, f) => setTimeout(() => f(100), 300);
-      D.util.taskDialog = (x, f) => setTimeout(() => f(100), 300);
-      D.commands.NWI();
-    });
+    await newItem(c, ['nwiPending']);
     await new Promise((resolve) => { setTimeout(resolve, 1500); });
     t.false(await c.execute(() => Object.values(D.ide.wins).some((w) => w.name === 'nwiPending')), 'no editor opened');
     t.is(await c.execute(() => D.ide.promptType), 4, 'the ⍞ request is still pending');
