@@ -71,7 +71,7 @@ The Dyalog keyboard shortcuts that are supported by the Ride are listed below; t
 | LC | Left cursor | <kbd>Left Arrow</kbd> | Move cursor left one character |
 | LL | Left limit | Linux: <kbd>Home</kbd> macOS: <kbd>Fn</kbd> + <kbd>Left Arrow</kbd> Windows: <kbd>Home</kbd> | Move cursor to the first non-blank character on the current line. If already there, move cursor to start of line. |
 | LN* | Toggle line numbers |  | Turn line numbers on/off in all windows of the same type as the active window |
-| LOG* | Show Ride protocol log | <kbd>Ctrl</kbd> + <kbd>F12</kbd> | Display the Ride protocol log. Only necessary if requested by Dyalog Ltd when reporting an issue. |
+| LOG* | Show Ride protocol log | <kbd>Ctrl</kbd> + <kbd>F12</kbd> | Display the Ride protocol log, in a window or a pane (see [General Tab](customising_your_session.md/#general-tab)). In a pane, the command also closes it. Only necessary if requested by Dyalog Ltd when reporting an issue. |
 | MA* | Continue execution of all threads |  | Restart execution of any paused or suspended threads. For information on threads, see the Dyalog Programming Reference Guide . |
 | MNU* | Menu of the editor |  | Edit / Trace : Open the [menu](input_windows.md/#toolbar-and-menu) at the right end of the toolbar, also while the toolbar is hidden |
 | MTP* | Toggle monitor |  | Trace/Edit : Set or remove a monitor point on the current line, or on the selected lines |

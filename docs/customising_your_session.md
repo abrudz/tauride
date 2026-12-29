@@ -28,6 +28,7 @@ The View menu includes options that enable the appearance of the Dyalog Session 
 - show/hide the [Token Pool](the_dyalog_development_environment.md/#token-pool) pane
 - change the font size in all windows in the Session
 - choose where the output of `3500⌶` is shown (see [HTML Output](#html-output))
+- show/hide the messages of the interpreter (**Show Status Window**), and choose whether a new message shows them (**Auto Status**); they are in a window, or in a pane (see [General Tab](#general-tab))
 - configure the display/functionality of the **Trace/Edit** windows
 
 ### HTML Output
@@ -120,6 +121,14 @@ Allows customisation of a variety of features.
     - Connect on quit
 
         Select this to be returned to the Ride-Dyalog Session dialog box on exiting a Session.
+
+    - Show Protocol Log as a pane
+
+        Select this to open the protocol log (`<LOG>`) in a pane to the right of the Session rather than in a window. In a browser it is always a pane, and this option is not shown.
+
+    - Show Status Output as a pane
+
+        Select this to show the messages of the interpreter in a pane to the right of the Session rather than in a window. In a browser they are always in a pane, and this option is not shown.
 
     - Highlight matching brackets: `() [] {}`
 

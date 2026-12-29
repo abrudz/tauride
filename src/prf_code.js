@@ -46,6 +46,7 @@
       mmrc: 'minimapRenderCharacters',
       mmss: 'minimapShowSlider',
       ph: 'persistentHistory',
+      plp: 'protocolLogPane',
       phs: {
         pref: 'persistentHistorySize',
         check: whole(1, 'Persistent history size must be a positive integer.'),
@@ -56,6 +57,7 @@
         pref: 'sessionLogSize',
         check: whole(0, 'Session log size must be a non-negative integer.'),
       },
+      sop: 'statusOutputPane',
       sqp: 'sqp',
       sqt: 'squiggleTips',
       ss: 'snippetSuggestions',
@@ -65,6 +67,8 @@
     init(el, f) {
       q = J.code;
       changed = f;
+      // A browser shows both as panes only.
+      q.panes.hidden = !D.el;
       // The integration port (tauri/integration.md) exists in Tauride only.
       q.agent.hidden = !window.__RIDE__;
       q.ac.onchange = () => { this.update(); q.acd.disabled || q.acd.select(); };

@@ -176,22 +176,26 @@ const Console = console;
       let ws;
       const q = [];
       // q:send queue
-      const flush = () => { while (ws && ws.readyState === 1 && q.length) ws.send(q.shift()); };
+      const send = (x) => { D.messageLog.add(`send ${x}`); ws.send(x); };
+      const flush = () => { while (ws && ws.readyState === 1 && q.length) send(q.shift()); };
       D.send = (x, y) => { q.push(JSON.stringify([x, y])); flush(); };
       const ide = new D.IDE();
       D.ide2 = ide;
       const connect = () => {
         ws = new WebSocket((loc.protocol === 'https:' ? 'wss://' : 'ws://') + loc.host);
         ws.onopen = () => {
-          ws.send('SupportedProtocols=2');
-          ws.send('UsingProtocol=2');
-          ws.send('["Identify",{"apiVersion":1,"identity":1}]');
-          ws.send('["Connect",{"remoteId":2}]');
-          ws.send('["GetWindowLayout",{}]');
+          send('SupportedProtocols=2');
+          send('UsingProtocol=2');
+          send('["Identify",{"apiVersion":1,"identity":1}]');
+          send('["Connect",{"remoteId":2}]');
+          send('["GetWindowLayout",{}]');
         };
-        ws.onmessage = (x) => { if (x.data[0] === '[') { const [c, h] = JSON.parse(x.data); D.recv(c, h); } };
+        ws.onmessage = (x) => {
+          D.messageLog.add(`recv ${x.data}`);
+          if (x.data[0] === '[') { const [c, h] = JSON.parse(x.data); D.recv(c, h); }
+        };
         ws.onerror = (x) => { Console.info('ws error:', x); };
-        ws.onclose = () => { ide.die(); };
+        ws.onclose = () => { D.messageLog.add('interpreter disconnected'); ide.die(); };
       };
       // Dyalog stops serving files once the WebSocket opens, so fetch now the
       // fonts and images the stylesheets would otherwise load on first use.

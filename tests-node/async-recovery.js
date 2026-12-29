@@ -278,6 +278,7 @@ function explorer() {
   context.notePanels = () => {};
   context.endsInDebug = () => false;
   context.DEBUG = [];
+  context.COLUMNS = [];
   ide.fitPanels = () => {};
   ide.focusMRUWin = () => {};
   ide.restoreBeforeClose = () => {};

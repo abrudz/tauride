@@ -36,6 +36,8 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Find in About, the Protocol Log and Status Output uses the Find bar of WebView2 on Windows, and opens on F3 everywhere in the desktop app. † [Tauride #360](https://github.com/xpqz/tauride/issues/360)
 - The Protocol Log can be filtered by message, cleared, scrolled automatically and wrapped. † [Tauride #374](https://github.com/xpqz/tauride/issues/374)
 - The Protocol Log and Status Output have the font size of the Session, and the shortcuts and Ctrl+wheel for the font size work in them. † [Tauride #401](https://github.com/xpqz/tauride/issues/401)
+- The Protocol Log and Status Output can be panes of the main window (Preferences > General). In a browser, where neither was available, they are always panes. The Protocol Log has the APL font. † [Ride #980](https://github.com/Dyalog/ride/issues/980) *(partly)*, [Tauride #402](https://github.com/xpqz/tauride/issues/402)
+- Clear in Status Output. † [Tauride #402](https://github.com/xpqz/tauride/issues/402)
 - Fold a whole `:Select` block. [Ride #1275](https://github.com/Dyalog/ride/issues/1275), [Tauride #103](https://github.com/xpqz/tauride/issues/103)
 - Function-relative line numbers in scripts. [Ride #1388](https://github.com/Dyalog/ride/issues/1388), [Tauride #22](https://github.com/xpqz/tauride/issues/22)
 - F1 opens locally installed Dyalog documentation when there is any. [Tauride PR #170](https://github.com/xpqz/tauride/pull/170)
@@ -155,6 +157,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Workspace Explorer replies go to the right item, and values no longer vanish. [Ride #1416](https://github.com/Dyalog/ride/issues/1416), [Tauride #36](https://github.com/xpqz/tauride/issues/36)
 - Browser-only Ride: a dialog opened just after start-up keeps the keyboard on macOS. † [Tauride #362](https://github.com/xpqz/tauride/issues/362)
 - Choosing a menu item gives the keyboard back to the pane that had it. † [Tauride #311](https://github.com/xpqz/tauride/issues/311)
+- Opening a floating editor leaves Status Output open. † [Tauride #402](https://github.com/xpqz/tauride/issues/402)
 
 ## Preferences and connection screen
 

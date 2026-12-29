@@ -65,6 +65,7 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['prefixKey', '`'],
   ['prefixMaps', {}], // per-locale strings of pairs of characters - diffs from the default map for that locale
   ['presetsCreated', []],
+  ['protocolLogPane', 0], // open the protocol log in a pane, as in the browser (D.outputPanes.inPane)
   ['pfkeys', [...Array(49)].map(() => '')], // command strings for pfkeys
   ['renderLineHighlight', 'none'], // highlight current line
   ['ribbon', 0], // show the ribbon instead of the language bar
@@ -76,7 +77,8 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['showEditorToolbar', 1], // show toolbar in editor windows
   ['showSessionMargin', 1], // show session margin
   ['snippetSuggestions', 1], // show snippet suggestions
-  ['statusWindow', 0], // show status window
+  ['statusOutputPane', 0], // show the status output in a pane, as in the browser
+  ['statusWindow', 0], // show the status output
   ['title', '{CAPTION}'], // a.k.a. "caption"
   ['valueTips', 1], // value tips
   ['dbg', 0], // show the one panel that Threads and SI Stack replace (below)

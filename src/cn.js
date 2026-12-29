@@ -1170,27 +1170,15 @@
     } else { D.cn(); }
   };
 
-  {
-    let i = 0;
-    const n = 100;
-    const a = Array(n);
-    const l = [];
-    const t0 = +new Date();
-    log = (x) => {
-      const msg = `${new Date() - t0} ${x}`;
-      if (protocolLogFile) {
-        try {
-          fs.appendFileSync(protocolLogFile, `${new Date().toISOString()} ${x}\n`);
-        // eslint-disable-next-line no-console -- reported in the webview log
-        } catch (e) { console.error(e); }
-      }
-      a[i] = msg;
-      i = (i + 1) % n;
-      for (let j = 0; j < l.length; j++) l[j](msg);
-    };
-    module.exports.getLog = () => a.slice(i).concat(a.slice(0, i));
-    module.exports.clearLog = () => { a.fill(undefined); };
-    module.exports.addLogListener = (x) => { l.push(x); };
-    module.exports.rmLogListener = (x) => { const li = l.indexOf(x); li >= 0 && l.splice(li, 1); };
-  }
+  log = (x) => {
+    if (protocolLogFile) {
+      try {
+        fs.appendFileSync(protocolLogFile, `${new Date().toISOString()} ${x}\n`);
+      // eslint-disable-next-line no-console -- reported in the webview log
+      } catch (e) { console.error(e); }
+    }
+    D.messageLog.add(x);
+  };
+  module.exports.getLog = D.messageLog.get;
+  module.exports.addLogListener = D.messageLog.listen;
 }

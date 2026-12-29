@@ -4,8 +4,31 @@
   // page in a browser cannot open the browser's.
   const WEBVIEW_FIND = !!window.__TAURI__ && /Windows/.test(navigator.userAgent);
 
-  // The field is a text area, or an element that src/status_page.js makes work like one.
-  function createDiagnosticText(root, close, field = root.querySelector('textarea[readonly]')) {
+  // Fills root with what the protocol log and the status output have: a field, a Find bar and
+  // buttons, to which `actions` adds some.
+  window.createDiagnosticView = (root, field, actions = '') => {
+    root.classList.add('diagnostic_view');
+    root.innerHTML = `<div class=diagnostic_text></div>
+      <div class=diagnostic_find data-diagnostic=find-bar hidden>
+        <label>Find <input type=search aria-label="Find text"></label>
+        <button data-diagnostic=previous>Previous</button>
+        <button data-diagnostic=next>Next</button>
+        <span data-diagnostic=count role=status aria-live=polite></span>
+      </div>
+      <div class=diagnostic_actions>
+        <button data-diagnostic=copy>Copy</button>
+        <button data-diagnostic=copy-all>Copy All</button>
+        <button data-diagnostic=find>Find</button>
+        ${actions}
+      </div>`;
+    root.querySelector('.diagnostic_text').append(field);
+  };
+
+  // The field is a text area, or an element that src/status_view.js makes work like one. A pane
+  // shares its window with the Session: it leaves the focus alone, and has a Find bar of its own,
+  // as that of the webview would search the whole window.
+  function createDiagnosticText(root, close, field = root.querySelector('textarea[readonly]'), inPane = false) {
+    const webviewFind = WEBVIEW_FIND && !inPane;
     const copyButton = root.querySelector('[data-diagnostic=copy]');
     const copyAllButton = root.querySelector('[data-diagnostic=copy-all]');
     const findButton = root.querySelector('[data-diagnostic=find]');
@@ -108,7 +131,7 @@
     const ownFind = () => { findBar.hidden = false; root.classList.add('diagnostic-searching'); query.focus(); query.select(); updateMarker(); };
     // A WebView2 runtime that cannot open its Find bar on request refuses the command.
     const find = () => {
-      if (WEBVIEW_FIND) window.__TAURI_INTERNALS__.invoke('find_bar').catch(ownFind);
+      if (webviewFind) window.__TAURI_INTERNALS__.invoke('find_bar').catch(ownFind);
       else ownFind();
     };
     const hideFind = () => { findBar.hidden = true; root.classList.remove('diagnostic-searching'); marker.hidden = true; field.focus(); };
@@ -171,7 +194,7 @@
         event.preventDefault();
         event.stopPropagation();
         if (!findBar.hidden) hideFind(); else if (close) close();
-      } else if (WEBVIEW_FIND) {
+      } else if (webviewFind) {
         // WebView2 handles the keys of its Find bar.
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault();
@@ -183,7 +206,7 @@
         else nextButton.click();
       }
     });
-    if (window.__TAURI__) {
+    if (window.__TAURI__ && !inPane) {
       window.__TAURI__.webviewWindow.getCurrentWebviewWindow().listen('ride-diagnostic-menu', ({ payload }) => {
         if (payload === 'SC') find();
         else if (payload === 'SA') {
@@ -193,18 +216,22 @@
       });
     }
     updateCopy();
-    if (document.activeElement === document.body) field.focus();
+    if (!inPane && document.activeElement === document.body) field.focus();
+    // Searches a text that is new as a whole for what Find has.
+    const replaced = () => {
+      field.setSelectionRange(0, 0);
+      current = -1;
+      scan();
+      updateCount();
+      updateMarker();
+      updateCopy();
+    };
     return {
       append,
-      // Changes the whole text, and searches it for what Find has.
+      replaced,
       replace(text) {
         field.value = text;
-        field.setSelectionRange(0, 0);
-        current = -1;
-        scan();
-        updateCount();
-        updateMarker();
-        updateCopy();
+        replaced();
       },
       layoutChanged: updateMarker,
       find,

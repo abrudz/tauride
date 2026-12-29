@@ -359,7 +359,7 @@ D.IDE = function IDE(opts = {}) {
   // The panels at the sides of the Session keep their widths in pixels: the width wanted for 'wse'
   // is ide.wsew, and so on. GoldenLayout keeps percentages of the row, which stay the same when the
   // window is resized, so fitPanels sets them again after each change of the layout.
-  const PANELS = ['wse', 'threads', 'sistack', 'tokens', 'gst', 'prf', 'htm'];
+  const PANELS = ['wse', 'threads', 'sistack', 'tokens', 'gst', 'prf', 'htm', 'log', 'status'];
   const LEAST_WIDTH = 100; // of the Session, and of the editors beside it
   const fitted = {}; // the widths that fitPanels gave, which can be less than those wanted
   // The row that a panel is at a side of, and the item of that row that holds the panel. A panel
@@ -681,6 +681,13 @@ D.IDE = function IDE(opts = {}) {
     c.on('destroy', pane.unmount);
     c.on('tab', (tab) => { tab.element.click(pane.focus); });
   }
+  const outputPane = (name) => function OutputPane(c) {
+    const pane = D.outputPanes.view(name);
+    pane.container = c;
+    c.getElement().append(pane.dom);
+    c.on('open', pane.restore);
+    return pane;
+  };
   // A maximised item is detached from its parent's layout, but adding or removing a sibling makes
   // the parent resize it to its unmaximised slot. Refit it to the viewport, as GoldenLayout does
   // on a window resize.
@@ -723,6 +730,8 @@ D.IDE = function IDE(opts = {}) {
   gl.registerComponent('gst', GST);
   gl.registerComponent('htm', HTM);
   gl.registerComponent('prf', Preferences);
+  gl.registerComponent('log', outputPane('log'));
+  gl.registerComponent('status', outputPane('status'));
   // A pane drop, a panel toggle or a maximise/restore click re-parents DOM and drops the keyboard
   // focus to body. Put it back on what held it, only if nothing else has taken it since.
   const focusLost = () => {
@@ -752,6 +761,7 @@ D.IDE = function IDE(opts = {}) {
   watch('focusin', () => { maximiseFocus = null; });
   let sctid; // stateChanged timeout id
   gl.on('stateChanged', () => {
+    D.outputPanes.restore();
     const el = maximiseFocus;
     maximiseFocus = null;
     const m = gl._maximisedItem;
@@ -794,6 +804,14 @@ D.IDE = function IDE(opts = {}) {
       case 'htm':
         x.middleClick = ide.closeHtmlPane;
         cls.off('click').click(ide.closeHtmlPane);
+        break;
+      case 'log':
+        x.middleClick = ide.toggleLogPane;
+        cls.off('click').click(ide.toggleLogPane);
+        break;
+      case 'status':
+        x.middleClick = D.prf.statusWindow.toggle;
+        cls.off('click').click(D.prf.statusWindow.toggle);
         break;
       case 'gst':
         x.middleClick = ide.hideGettingStarted;
@@ -970,15 +988,17 @@ D.IDE = function IDE(opts = {}) {
     I.sb.hidden = !x; updTopBtm();
     updMenu();
   });
-  D.prf.statusWindow(0);
+  !ide.floating && D.prf.statusWindow(0);
   D.prf.statusWindow((x) => {
-    // Only the main window owns the status window.
-    if (x && D.ensureHelper) {
+    // Only the main window owns the status window, and has the pane.
+    const inPane = D.outputPanes.inPane('status');
+    !ide.floating && D.ide === ide && ide.showOutputPane('status', !!x && inPane);
+    if (x && !inPane && D.ensureHelper) {
       D.ensureHelper('status').then((helper) => {
         if (D.ide === ide && !ide.dead && D.prf.statusWindow()) helper.win.show();
       }).catch((error) => $.err(error.message, 'Status Output'));
     } else if (D.stw_bw) {
-      x ? D.stw_bw.win.show() : D.stw_bw.win.hide();
+      x && !inPane ? D.stw_bw.win.show() : D.stw_bw.win.hide();
     }
     D.ide && D.ide.focusMRUWin();
     updMenu();
@@ -1014,13 +1034,13 @@ D.IDE = function IDE(opts = {}) {
     const end = p.contentItems[p.contentItems.length - 1];
     return !!end && DEBUG.some((name) => end.getComponentsByName(name).length > 0);
   };
-  // Puts a new one of those panels in a column with those that are open, if they stand alone in a
+  // Puts a new panel of a group in a column with those that are open, if they stand alone in a
   // row, each in a stack of its own. The result is the name of one of the others.
-  const joinPanels = (config) => {
+  const joinPanels = (config, group) => {
     const names = (x) => x.getItemsByType('component').map((y) => y.componentName);
     let [item] = gl.root.getItemsByFilter((x) => x.parent && x.parent.type === 'row'
       && ['stack', 'column'].includes(x.type) && names(x).length > 0
-      && names(x).every((y) => DEBUG.includes(y))
+      && names(x).every((y) => group.includes(y))
       && (x.type === 'stack' ? [x] : x.contentItems)
         .every((y) => y.type === 'stack' && y.contentItems.length === 1));
     if (!item) return null;
@@ -1033,8 +1053,8 @@ D.IDE = function IDE(opts = {}) {
       item.config.height = 100;
       item = column;
     }
-    const place = DEBUG.indexOf(config.componentName);
-    const above = names(item).filter((x) => DEBUG.indexOf(x) < place).length;
+    const place = group.indexOf(config.componentName);
+    const above = names(item).filter((x) => group.indexOf(x) < place).length;
     const n = item.contentItems.length + 1;
     const heights = item.contentItems.map((x) => (x.config.height * (n - 1)) / n);
     item.addChild(config, above, true);
@@ -1044,6 +1064,8 @@ D.IDE = function IDE(opts = {}) {
     item.emitBubblingEvent('stateChanged');
     return mate;
   };
+  // The panels that share a column.
+  const COLUMNS = [DEBUG, ['log', 'status']];
   const openPanel = (compName, compTitle, left, w) => {
     // A maximised stack covers the panel, and is out of the row that the panel goes into.
     gl._maximisedItem && ide.toggleMaximise(gl._maximisedItem);
@@ -1053,7 +1075,8 @@ D.IDE = function IDE(opts = {}) {
     const config = {
       type: 'component', componentName: compName, title: compTitle, fixedSize: true,
     };
-    const mate = DEBUG.includes(compName) && joinPanels(config);
+    const group = COLUMNS.find((x) => x.includes(compName));
+    const mate = group && joinPanels(config, group);
     if (mate) {
       ide[`${compName}w`] = ide[`${mate}w`]; // they share a column
       ide.fitPanels();
@@ -1223,6 +1246,37 @@ D.IDE = function IDE(opts = {}) {
   };
   D.prf.lineNums(updLineNumbers);
   D.prf.fnLineNums(updLineNumbers);
+  const outputPaneOpen = (name) => !!gl.root && gl.root.getComponentsByName(name).length > 0;
+  // The panes of the protocol log and of the status output share a column.
+  ide.showOutputPane = (name, on) => {
+    if (on === outputPaneOpen(name)) return;
+    if (on) {
+      // The width is the unmaximised one.
+      gl._maximisedItem && ide.toggleMaximise(gl._maximisedItem);
+      const w = ide.wins[0].dom.clientWidth / 2;
+      togglePanel(1, name, D.outputPanes.title(name), 0, w);
+    } else togglePanel(0, name);
+  };
+  ide.toggleLogPane = () => {
+    const on = !outputPaneOpen('log');
+    on ? D.outputPanes.startLog() : D.outputPanes.stopLog();
+    ide.showOutputPane('log', on);
+  };
+  if (!ide.floating) {
+    D.outputPanes.stopLog(); // a new session starts without the pane
+    D.prf.protocolLogPane((x) => {
+      if (!D.el || D.ide !== ide || !(x ? D.logw : outputPaneOpen('log'))) return;
+      x ? D.logw.close() : ide.toggleLogPane();
+      D.commands.LOG();
+    });
+    D.prf.statusOutputPane(() => {
+      if (!D.el || D.ide !== ide) return;
+      ide.deliverStatus();
+      const shown = D.prf.statusWindow();
+      D.prf.statusWindow(0);
+      D.prf.statusWindow(shown);
+    });
+  }
   D.prf.breakPts((x) => {
     eachWin((w) => w.setBP && w.setBP(x));
     updMenu();
@@ -1769,7 +1823,9 @@ D.IDE.prototype = {
   },
   zoom(z) {
     const b = this.dom.ownerDocument.body;
-    b.className = `zoom${z} ${b.className.split(/\s+/).filter((s) => !/^zoom-?\d+$/.test(s)).join(' ')}`;
+    D.outputPanes.change(() => {
+      b.className = `zoom${z} ${b.className.split(/\s+/).filter((s) => !/^zoom-?\d+$/.test(s)).join(' ')}`;
+    });
     this.gl.container.resize();
     if (this.floating) {
       D.ipc.of.ride_master.emit('zoom', z);
