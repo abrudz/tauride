@@ -1363,13 +1363,13 @@ D.IDE = function IDE(opts = {}) {
     },
     ReplyGetSIStack(x) {
       const l = x.stack.length;
-      I.sb_sis.innerText = `⎕SI: ${l}`;
+      I.sb_sis.innerText = `⎕SI:${l}`;
       I.sb_sis.classList.toggle('active', l > 0);
       ide.sistack && ide.sistack.list.render(x.stack);
     },
     ReplyGetThreads(x) {
       const l = x.threads.length;
-      I.sb_threads.innerText = `&: ${l}`;
+      I.sb_threads.innerText = `&:${l}`;
       I.sb_threads.classList.toggle('active', l > 1);
       ide.threads && ide.threads.list.render(x.threads);
     },
@@ -1527,8 +1527,20 @@ D.IDE.prototype = {
     ide.profile = z;
     ide.updTitle();
   },
+  // The position shown is that of the pane that last got the focus in this window. The cursor also
+  // moves in others, as when the Session shows output.
+  showPosition(w, focused) {
+    if (focused) this.positionWin = w;
+    const last = this.positionWin;
+    if (last && last !== w && this.wins[last.id] === last) return;
+    this.setCursorPosition(w.me.getPosition(), w.me.getModel().getLineCount());
+  },
+  // The field has room for as many digits as the longest text so far has needed for its line
+  // numbers, so that the fields beside it keep their places.
   setCursorPosition(p, lc) {
-    I.sb_cp.innerText = `Pos: ${p.lineNumber - 1}/${lc},${p.column - 1}`;
+    this.posDigits = Math.max(this.posDigits || 3, `${lc}`.length);
+    I.sb_cp.style.setProperty('--digits', this.posDigits);
+    I.sb_cp.innerText = `Pos:${p.lineNumber - 1}/${lc},${p.column - 1}`;
   },
   cword(me, position) { // apl identifier under cursor
     const p = position || me.getPosition();

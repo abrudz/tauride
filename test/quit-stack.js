@@ -14,7 +14,7 @@ const run = async (c, text) => {
 };
 const shows = (c, depth, when) => c.waitUntil(() => c.execute((n) => {
   const rows = [...I.sistack.querySelectorAll('.stack_desc')].map((x) => x.textContent.trim());
-  return I.sb_sis.textContent === `⎕SI: ${n}` && rows.length === n;
+  return I.sb_sis.textContent === `⎕SI:${n}` && rows.length === n;
 }, depth), { timeoutMsg: `The stack shown ${when} is not ${depth} deep` });
 const quit = (c) => c.execute(() => Object.values(D.ide.wins).find((w) => w.tc).QT());
 
