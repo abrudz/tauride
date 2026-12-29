@@ -327,9 +327,19 @@ D.Se.prototype = {
     if (se.isReadOnly) se.cursorPosition = se.me.getPosition();
     se.setDecorations();
   },
+  isInputBlank() {
+    const model = this.me.getModel();
+    return !/\S/.test(model.getLineContent(model.getLineCount()));
+  },
   add(s, type) { // append text to session
     const se = this;
     const { me } = se;
+    // The interpreter on Linux answers a weak interrupt during multi-line input with a line break,
+    // also if the input line has nothing but what was typed.
+    if (se.abandoned && s.length === 1 && s[0].text === '\n') {
+      se.undoChanges();
+      if (se.isInputBlank()) return;
+    }
     const draft = se.preserveDraft && se.captureDraft();
     se.isReadOnly && me.updateOptions({ readOnly: false });
     se.undoChanges();
@@ -440,6 +450,13 @@ D.Se.prototype = {
     const se = this;
     const { me } = se;
     const model = me.getModel();
+    // Nothing of abandoned multi-line input stays on the input line: what was typed is discarded,
+    // and what the interpreter has put there, as the number of a line, gets a line of its own.
+    if (se.abandoned && x === 1) {
+      se.undoChanges();
+      if (!se.isInputBlank()) se.add([{ text: '\n', type: 3, group: 0 }]);
+    }
+    if (x !== 3) delete se.abandoned;
     const ssp = '      ';
     const line = model.getLineCount();
     const column = model.getLineMaxColumn(line);
