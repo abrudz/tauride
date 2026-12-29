@@ -64,6 +64,9 @@ D.IDE = function IDE(opts = {}) {
         ide.refreshInlineInspectionState();
       }
       if (name === 'SaveChanges') ide.saveRequests.set(payload.win, { explained: false });
+      if (ide.promptType === 3 && /^(ExitMultilineInput|WeakInterrupt|StrongInterrupt)$/.test(name)) {
+        ide.wins[0].abandoned = true;
+      }
       send(name, payload);
     };
     // Commands held before a disconnect are not sent to a later session.
