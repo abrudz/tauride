@@ -279,20 +279,27 @@ D.Ed.prototype = {
   // gutter width in characters (Monaco's default is 5); a script label "[l] [rel]" is wider than
   // "[l]"
   },
-  // gutter formatter; inside a script, lines of a tradfn also get a function-relative number
+  // Gutter formatter. A script has two columns: the line number in the script and, for the lines
+  // of its tradfns, the one in the function. Monaco aligns the text to the right and collapses
+  // ordinary spaces, so no-break spaces keep the columns apart.
   lineNumFmt() {
     const ed = this;
     if (!D.prf.lineNums()) return 'off';
-    let ver; let cachedModel; let rel;
+    let ver; let cachedModel; let rel; let width;
     return (l) => {
       const model = ed.me && ed.me.getModel();
-      if (!ed.isScript || !model) return `[${l - 1}]`;
+      const outer = `[${l - 1}]`;
+      if (!ed.isScript || !model) return outer;
       if (cachedModel !== model || ver !== model.getVersionId()) {
         cachedModel = model;
         ver = model.getVersionId();
         rel = D.aplTradfnLines(model);
+        const last = rel.reduce((x, y) => Math.max(x, y), -1);
+        width = last < 0 ? 0 : `[${last}]`.length;
       }
-      return rel[l] >= 0 ? `[${l - 1}] [${rel[l]}]` : `[${l - 1}]`;
+      if (!width) return outer;
+      const inner = rel[l] >= 0 ? `[${rel[l]}]` : '';
+      return `${outer}\u00a0${inner.padStart(width, '\u00a0')}`;
     };
   },
   setLN(x) { // update the display of line numbers and the state of the "[...]" button
