@@ -702,28 +702,21 @@
     <!--Code-->
     <div id=code hidden>
       <h2>Contextual help</h2>
-      <p><input id=code_mb   type=checkbox><label for=code_mb  >
-        <u>H</u>ighlight matching brackets: <tt>()[]{}</tt></label>
-      </p>
-      <p><input id=code_acbr type=checkbox><label for=code_acbr>Au<u>t</u>o-close brackets</label></p>
-      <p><label>Autocom<u>p</u>letion
-        <select id=code_ac>
-          <option value="off">off</option>
-          <option value="classic">classic</option>
-          <option value="shell">shell</option>
-        </select>
-      </label></p>
-      <p><label>Autocompletion a<u>f</u>ter <input id=code_acd size=5>ms</label></p>
-      <p><label>Make suggestions a<u>f</u>ter <input id=code_acl size=5>characters</label></p>
+      <p><input id=code_mb   type=checkbox><label for=code_mb  ><u>H</u>ighlight matching brackets: <tt>()[]{}</tt></label></p>
+      <p><input id=code_acbr type=checkbox><label for=code_acbr>Au<u>t</u>o-close brackets: <tt>()[]{}</tt></label></p>
+      <p role=radiogroup aria-labelledby=code_ac_l><label id=code_ac_l>Autocom<u>p</u>letion:</label>
+        <span><input id=code_ac_off type=radio name=code_ac><label for=code_ac_off>Off</label></span>
+        <span><input id=code_ac_classic type=radio name=code_ac><label for=code_ac_classic>Classic</label></span>
+        <span><input id=code_ac_shell type=radio name=code_ac><label for=code_ac_shell>Shell</label></span></p>
+      <p><label>Autocompletion a<u>f</u>ter <input id=code_acd size=4> ms</label></p>
+      <p><label>Make suggestions a<u>f</u>ter <input id=code_acl size=1> characters</label></p>
       <p><input id=code_ss  type=checkbox><label for=code_ss >Autocomplete control structures with snippets</label></p>
       <p><input id=code_sh  type=checkbox><label for=code_sh >Highlight matching words</label></p>
       <p><input id=code_vt  type=checkbox><label for=code_vt >Show <u>v</u>alue tips</label></p>
       <p><input id=code_sqt type=checkbox><label for=code_sqt>Show tips for <u>g</u>lyphs</label></p>
       <hr>
       <h2>Session</h2>
-      <p><input id=code_ast type=checkbox><label for=code_ast>
-        Auto-start top-most configuration when Ride starts</label>
-      </p>
+      <p><input id=code_ast type=checkbox><label for=code_ast>Auto-start top-most configuration when Ride starts</label></p>
       <p><input id=code_apw type=checkbox><label for=code_apw>Auto <u>P</u>W</label></p>
       <p><input id=code_ph  type=checkbox><label for=code_ph >Persistent history</label>
         <input id=code_phs size=4><label for=code_phs> lines</label>
@@ -737,43 +730,32 @@
       <div id=code_agent hidden>
         <hr>
         <h2>Integration</h2>
-        <p><input id=code_agl_off type=radio name=code_agl><label for=code_agl_off>Off</label>
-          <input id=code_agl_observe type=radio name=code_agl><label for=code_agl_observe>Read only</label>
-          <input id=code_agl_control type=radio name=code_agl><label for=code_agl_control>Full control</label></p>
+        <p role=radiogroup aria-label=Integration><span><input id=code_agl_off type=radio name=code_agl><label for=code_agl_off>Off</label></span>
+          <span><input id=code_agl_observe type=radio name=code_agl><label for=code_agl_observe>Read only</label></span>
+          <span><input id=code_agl_control type=radio name=code_agl><label for=code_agl_control>Full control</label></span></p>
         <p><input id=code_agk type=checkbox><label for=code_agk>Confirm each action</label></p>
       </div>
       <hr>
       <h2>Cursor</h2>
       <p><input id=code_bc type=checkbox><label for=code_bc><u>B</u>lock cursor</label></p>
-      <p><label>Cursor blinking
-        <select id=code_cb>
-          <option value="blink">blink</option>
-          <option value="smooth">smooth</option>
-          <option value="phase">phase</option>
-          <option value="expand">expand</option>
-          <option value="solid">solid</option>
-        </select>
-      </label></p>
-      <p><label>Highlight current line
-        <select id=code_rlh>
-          <option value="none">none</option>
-          <option value="gutter">gutter</option>
-          <option value="line">line</option>
-          <option value="all">all</option>
-        </select>
-      </label></p>
+      <p role=radiogroup aria-labelledby=code_cb_l><label id=code_cb_l>Cursor blinking:</label>
+        <span><input id=code_cb_blink type=radio name=code_cb><label for=code_cb_blink>Blink</label></span>
+        <span><input id=code_cb_smooth type=radio name=code_cb><label for=code_cb_smooth>Smooth</label></span>
+        <span><input id=code_cb_phase type=radio name=code_cb><label for=code_cb_phase>Phase</label></span>
+        <span><input id=code_cb_expand type=radio name=code_cb><label for=code_cb_expand>Expand</label></span>
+        <span><input id=code_cb_solid type=radio name=code_cb><label for=code_cb_solid>Solid</label></span></p>
+      <p role=radiogroup aria-labelledby=code_rlh_l><label id=code_rlh_l>Highlight current line:</label>
+        <span><input id=code_rlh_none type=radio name=code_rlh><label for=code_rlh_none>None</label></span>
+        <span><input id=code_rlh_gutter type=radio name=code_rlh><label for=code_rlh_gutter>Gutter</label></span>
+        <span><input id=code_rlh_line type=radio name=code_rlh><label for=code_rlh_line>Line</label></span>
+        <span><input id=code_rlh_all type=radio name=code_rlh><label for=code_rlh_all>All</label></span></p>
       <hr>
       <h2>Minimap</h2>
       <p><input id=code_mme  type=checkbox><label for=code_mme>Minimap enabled</label></p>
       <p><input id=code_mmrc type=checkbox class="sub"><label for=code_mmrc>Render characters</label></p>
-      <p>
-        <label class="sub">Show slider
-          <select id=code_mmss>
-            <option value="always">always</option>
-            <option value="mouseover">mouseover</option>
-          </select>
-        </label>
-      </p>
+      <p role=radiogroup aria-labelledby=code_mmss_l><label id=code_mmss_l class=sub>Show slider:</label>
+        <span><input id=code_mmss_always type=radio name=code_mmss><label for=code_mmss_always>Always</label></span>
+        <span><input id=code_mmss_mouseover type=radio name=code_mmss><label for=code_mmss_mouseover>Mouseover</label></span></p>
     </div>
 
     <!--Style-->

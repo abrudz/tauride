@@ -131,6 +131,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - The scrollbar is visible in dark colour schemes. [Ride #1192](https://github.com/Dyalog/ride/issues/1192), [Tauride #12](https://github.com/xpqz/tauride/issues/12)
 - Cloning a configuration fills in its name. [Ride #1215](https://github.com/Dyalog/ride/issues/1215), [Tauride #14](https://github.com/xpqz/tauride/issues/14)
 - New puts the cursor in the name field. † [Tauride #320](https://github.com/xpqz/tauride/issues/320)
+- Radio buttons instead of drop-down lists for the settings with few options in Preferences > General. † [Tauride #404](https://github.com/xpqz/tauride/issues/404)
 
 ## Fixes to Tauride itself
 
