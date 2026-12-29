@@ -145,8 +145,24 @@
 
 /*About dialog*/
 #abt{
+  position:absolute; // .ui-resizable has another
   padding:0;
   margin:0;
+  max-width:100vw;
+  max-height:100vh;
+  &:not([hidden]) {
+    display:flex;
+    flex-direction:column;
+  }
+  .dlg_btns {
+    position:static;
+  }
+  // The handle that the pointer is over when it starts to move says what is resized, so the one in
+  // the corner covers the ends of those at the edges.
+  .ui-resizable-se {
+    right:-5px;
+    bottom:-5px;
+  }
   &.floating {
     top: 0;
     left: 0;
@@ -156,7 +172,9 @@
 }
 
 #abt_logo{
-  position:relative;
+  display:flex;
+  flex:none;
+  justify-content:space-between;
   height:80px;
   line-height:20px;
   cursor:move;
@@ -165,19 +183,16 @@
   cursor:default;
 }
 
-// The wordmark is a mask, so it takes the theme's colour.
+// The wordmark is a mask, so it takes the theme's colour. It shrinks where there is no room.
 #abt_logo::before{
   content:'';
-  position:absolute;
-  left:16px;
-  top:0;
-  bottom:0;
-  width:263px;
-  -webkit-mask:@RIDE_LOGO_IMG no-repeat left center;
-  mask:@RIDE_LOGO_IMG no-repeat left center;
+  flex:0 1 263px;
+  margin-left:16px;
+  -webkit-mask:@RIDE_LOGO_IMG no-repeat left center / contain;
+  mask:@RIDE_LOGO_IMG no-repeat left center / contain;
 }
 #abt_contact{
-  float:right;
+  flex:none;
   text-align:right;
   padding:12px;
   cursor:default
@@ -190,12 +205,9 @@
 }
 
 #abt_ta_wr{
-  position:absolute;
-  left:5px;
-  right:5px;
-  top:86px;
-  bottom:70px;
-  width:auto
+  flex:1;
+  min-height:0;
+  margin:2px 5px 6px;
 }
 
 #abt_ta{
