@@ -885,7 +885,7 @@ D.IDE = function IDE(opts = {}) {
     if (!ide.connected || !ide.promptReceived || ide.promptType !== 1) return;
     if (!silex.run || !D.silexCore.supports(D.remoteIdentification)) return;
     ide.statusKnown = true; // one line at most
-    silex.run('', { raw: true }).catch(() => {});
+    silex.run('', { raw: true, background: true }).catch(() => {});
   };
   ide.getStats = $.debounce(100, () => {
     if (ide.floating) ide.ipc.emit('getStats');

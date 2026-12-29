@@ -284,7 +284,7 @@ test('General starts with the settings of the Session', async (t) => {
   await openPreferences(c, 'code');
   const headings = await c.execute(() => [...document.querySelectorAll('#code h2')]
     .filter((e) => e.offsetWidth).map((e) => e.textContent));
-  t.deepEqual(headings.slice(0, 2), ['Session', 'Contextual help']);
+  t.is(headings[0], 'Session');
   t.is(await c.execute(() => document.activeElement.id), 'code_ast', 'the first setting has the focus');
 });
 

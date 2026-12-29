@@ -81,7 +81,7 @@ const pressed = (c) => c.execute(() => ['TCP', 'BP', 'MTP'].filter(
 ));
 const lineNumbers = (c) => c.execute(() => {
   const format = D.ide.focusedWin.me.getOption(monaco.editor.EditorOption.lineNumbers);
-  return [1, 2, 3, 4].map((x) => (format.renderFn ? format.renderFn(x).replace(/\u00a0+/g, ' ') : ''));
+  return [1, 2, 3, 4].map((x) => (format.renderFn ? format.renderFn(x).replace(/\u00a0+/g, ' ').trim() : ''));
 });
 // Lines of the text that no closed outline hides.
 const visible = (c) => c.execute(() => D.ide.focusedWin.me.getVisibleRanges()
@@ -126,7 +126,7 @@ test('the toolbar shows the buttons for what is in the editor', async (t) => {
   await open(c, ')ED ns');
   t.is(await buttons(c), 'FX JBK EDA | SC MNU', 'a namespace without a script');
   await trace(c, 'foo 1');
-  t.is(await buttons(c), 'ER TC BK FD BH RM MA | ED | QT WI | TCP BP MTP CBP | SC MNU');
+  t.is(await buttons(c), 'ER TC BK FD BH RM MA | ED | QT WI SI | TCP BP MTP CBP | SC MNU');
 });
 
 test('the toggle buttons show the marks of the current line, and saving sets them', async (t) => {

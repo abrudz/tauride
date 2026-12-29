@@ -215,10 +215,9 @@ These mostly concern the new desktop shell, the Monaco upgrade or features that 
 - Browser-only Ride: Enter runs the line in Firefox. † [Tauride #276](https://github.com/xpqz/tauride/issues/276)
 - Browser-only Ride: fonts and images load after the session connects. † [Tauride #278](https://github.com/xpqz/tauride/issues/278)
 - Pages are no longer drawn at a negative zoom on some Wayland desktops. [Tauride PR #171](https://github.com/xpqz/tauride/pull/171)
-- Silent expressions, such as those of menu items, no longer show in the Session after a reconnection. † [Tauride #381](https://github.com/xpqz/tauride/issues/381)
+- Silent expressions, such as those of menu items, no longer show in the Session after a reconnection. † [Tauride #368](https://github.com/xpqz/tauride/issues/368), [Tauride #381](https://github.com/xpqz/tauride/issues/381)
 
 Explain Last Error ([Tauride #145](https://github.com/xpqz/tauride/issues/145)) was added after 4.8.4 and removed before 4.8.5 ([Tauride #228](https://github.com/xpqz/tauride/issues/228)), so no release contains it.
-- Silent expressions, such as those of menu items, no longer show in the Session after a reconnection. † [Tauride #368](https://github.com/xpqz/tauride/issues/368)
 - Silent expressions, such as those of menu items, no longer wait for the next line after a line was skipped in the tracer or the SI Stack was clicked. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
 
 ## Testing

@@ -518,7 +518,7 @@ test('a changed shortcut works at once in the windows that are open, and the for
 // The colours of the Session, and of the rest of Ride.
 const looks = () => [
   getComputedStyle(D.ide.wins[0].dom.querySelector('.monaco-editor-background')).backgroundColor,
-  document.getElementById('theme_dark').disabled ? 'light' : 'dark',
+  document.getElementById('theme_dark').sheet.disabled ? 'light' : 'dark',
 ];
 const NORD = ['rgb(46, 52, 64)', 'dark'];
 const LIGHT = ['rgb(255, 255, 255)', 'light'];
