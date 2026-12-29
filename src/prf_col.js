@@ -329,7 +329,7 @@
       { s: 'Matching bracket', t: 'mtch', e: 'editorBracketMatch.background', bg: 1 },
       { s: 'Search match', t: 'srch', e: 'editor.findMatchBackground', bg: 1 },
       { s: 'Selection', t: 'sel', e: 'editor.selectionBackground', bg: 1 },
-      { s: 'Modified session line', t: 'mod', c: '.modified', bg: 1 }, //in the session - lines queued for execution
+      { s: 'Modified session line', t: 'mod', c: '.ride_win .modified', bg: 1 }, //in the session - lines queued for execution
       { s: 'Value tip', t: 'vtip', c: '/*noprefix*/#vt_bln,/*noprefix*/#vt_tri', bc: 1 }, //the balloon
       { s: 'Value tip target', t: 'vtt', c: '.vt_marker', bc: 1, fg: 0, BIU: 0 }, //the rectangle around the token
       { s: 'Ride disconnected', t: 'dc', c: '.disconnected', bg: 1, fg: 1, BIU: 1 },
