@@ -535,6 +535,13 @@ even when the Status Output window stays hidden. A helper that fails to create
 or connect can be retried on the next request. Closing a session closes its
 helpers. The frontend has no splash overlay.
 
+The protocol log and Status Output are windows or, if Preferences > General says
+so and always in a browser, panes of the session window. `src/log_view.js` and
+`src/status_view.js` fill an element with either, which `log.html`, `status.html`
+and `src/output_panes.js` provide. `src/message_log.js` keeps the latest messages
+for the log on the desktop and in a browser. `ide.deliverStatus` gives the window or
+the pane, whichever is in use, the status messages that it does not have yet.
+
 Floating editors and tracers are child windows of their session window on
 Windows and Linux, which keep them above it. On
 macOS they have no parent window, because macOS delivers the pointer events
@@ -736,7 +743,8 @@ Ride's frontend changes:
   WebView2 through the command `find_bar`, as F3 and Ctrl+F do by themselves.
   WKWebView and WebKitGTK have no such bar, and a page in a browser cannot open
   the browser's, so the page has a Find of its own there. It also serves where
-  the WebView2 runtime is too old to open its bar on request.
+  the WebView2 runtime is too old to open its bar on request, and in the panes
+  (`src/output_panes.js`), as the bar would search the whole session window.
 - `log.html` and `status.html` have the font size of the session.
   `src/font_size.js` in the session window sends it to them, with the shortcuts
   that change it, and runs the commands that keys and the wheel stand for there.

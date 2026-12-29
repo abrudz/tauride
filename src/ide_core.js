@@ -229,17 +229,40 @@
     },
   });
 
-  // Status output, shown in the status helper window.
-  const statusOutputHandlers = ({ ide, D, $ }) => ({
-    StatusOutput(x) {
-      if (!D.el) return;
+  // Status output, shown in the status helper window or in a pane.
+  const statusOutputHandlers = ({ ide, D, $ }) => {
+    const messages = [];
+    const given = { pane: 0, window: 0 }; // how many of the messages each place has
+    const toPane = (x) => D.outputPanes.view('status').add(x);
+    const toWindow = (event, x) => {
       const ready = D.ensureHelper ? D.ensureHelper('status') : Promise.resolve(D.stw_bw);
       ready.then((helper) => {
-        if (D.ide === ide && !ide.dead) D.ipc.server.emit(helper.socket, 'add', x);
+        if (D.ide === ide && !ide.dead) D.ipc.server.emit(helper.socket, event, x);
       }).catch((error) => $.err(error.message, 'Status Output'));
-      !D.prf.statusWindow() && D.prf.autoStatus() && D.prf.statusWindow(1);
-    },
-  });
+    };
+    // Gives the place in use the messages that it does not have.
+    ide.deliverStatus = () => {
+      const place = D.outputPanes.inPane('status') ? 'pane' : 'window';
+      const missing = messages.slice(given[place]);
+      given[place] = messages.length;
+      missing.forEach((x) => (place === 'pane' ? toPane(x) : toWindow('add', x)));
+    };
+    // Empties the pane and the window, which can also have messages of an earlier session.
+    ide.clearStatus = () => {
+      messages.length = 0;
+      given.pane = 0;
+      given.window = 0;
+      D.outputPanes.clearStatus();
+      if (D.stw_bw) toWindow('clear');
+    };
+    return {
+      StatusOutput(x) {
+        messages.push(x);
+        ide.deliverStatus();
+        !D.prf.statusWindow() && D.prf.autoStatus() && D.prf.statusWindow(1);
+      },
+    };
+  };
 
   const api = {
     statusHandlers, sessionHandlers, windowHandlers, dialogHandlers, statusOutputHandlers,

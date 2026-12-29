@@ -781,7 +781,7 @@ interpreter.  Then it can send back commands to open or focus an editor window.
 ## Status window
 
 ### StatusOutput <a name=StatusOutput></a>
-The interpreter may request the display of messages in a separate "Status Output" window.
+The interpreter may request the display of messages in a separate "Status Output" window or pane.
 ```json
 ["StatusOutput",{"text":"some very important message\r\n","flags":2}] // Interpreter -> Ride
 ```

@@ -47,6 +47,8 @@
   const openURI = (uri) => { D.openExternal(encodeURI(uri)); };
 
   const diagnosticCommand = (name) => {
+    const text = D.outputPanes && D.outputPanes.focusedText();
+    if (text) { text[name](); return true; }
     if (!D.el) {
       if (typeof I !== 'undefined' && I.abt && !I.abt.hidden && I.abt.contains(document.activeElement) && D.aboutDiagnostic) { D.aboutDiagnostic[name](); return true; }
       return false;
@@ -349,9 +351,12 @@
       D.wm && D.wm.current().toggleDevTools();
     },
     LOG() {
-      if (!D.el) return;
       if (D.ide.floating) {
         D.ipc.of.ride_master.emit('LOG');
+        return;
+      }
+      if (D.outputPanes.inPane('log')) {
+        D.ide.toggleLogPane();
         return;
       }
       const w = D.wm.create({
@@ -364,18 +369,17 @@
           nodeIntegration: false,
         },
       }, `file://${__dirname}/log.html?appid=${D.ipc.config.appspace}`);
-      const cn = nodeRequire(`${__dirname}/src/cn`);
       D.logw = w;
       const call = (name, x) => { w.eval(`window.protocolLog.${name}(${JSON.stringify(x)})`); };
       const f = (x) => { call('add', [x]); };
       call('start', {
-        entries: cn.getLog().filter((x) => x),
+        entries: D.messageLog.get(),
         filter: D.prf.logFilter(),
         autoScroll: D.prf.logAutoScroll(),
         wrap: D.prf.logWrap(),
       });
-      cn.addLogListener(f);
-      w.onClosed(() => { if (D.logw === w) delete D.logw; cn.rmLogListener(f); });
+      D.messageLog.listen(f);
+      w.onClosed(() => { if (D.logw === w) delete D.logw; D.messageLog.unlisten(f); });
     },
     TIP(me) {
       // Monaco asks the hover provider, which asks the interpreter for the tip.
