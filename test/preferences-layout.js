@@ -1,5 +1,6 @@
 const test = require('ava');
-const { tfw } = require('./_utils');
+const { Key } = require('webdriverio');
+const { tfw, keys } = require('./_utils');
 const { target } = require('./_target');
 
 tfw.init({ src: 'se', interpreter: true });
@@ -126,4 +127,31 @@ test('an empty shortcut search says so right under the search field (#335)', asy
   );
   const r = await measure(c, 'shc', ['shc_ctrls', 'shc_no_res']);
   t.true(Math.abs(r.shc_no_res.top - r.shc_ctrls.bottom) <= 1);
+});
+
+async function focusNativeWindow(c) {
+  const label = await c.execute(() => window.__TAURI_INTERNALS__.metadata.currentWindow.label);
+  await c.waitUntil(async () => c.execute(async (name) => {
+    await new window.__TAURI__.webviewWindow.WebviewWindow(name, { skip: true }).setFocus();
+    const state = await window.__TAURI_INTERNALS__.invoke('ui_test_window_state', { label: name });
+    return state.focused;
+  }, label), { timeout: 10000, timeoutMsg: `${label} did not receive native focus` });
+}
+
+test('a check box shows that Tab gave it the focus', async (t) => {
+  const c = t.context.app.client;
+  await openPreferences(c, 700, 600);
+  await c.execute(() => {
+    document.querySelector('#prf_nav a[href="#code"]')
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    I.code_mb.focus();
+  });
+  if (!c.zf) await focusNativeWindow(c);
+  await keys(c, Key.Tab);
+  const next = await c.execute(() => {
+    const box = document.activeElement;
+    const { outlineStyle, outlineWidth } = getComputedStyle(box);
+    return { type: box.type, moved: box !== I.code_mb, outline: `${outlineWidth} ${outlineStyle}` };
+  });
+  t.deepEqual(next, { type: 'checkbox', moved: true, outline: '2px solid' });
 });

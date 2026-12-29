@@ -196,6 +196,17 @@
     if (document.activeElement === document.body) field.focus();
     return {
       append,
+      // Changes the whole text, and searches it for what Find has.
+      replace(text) {
+        field.value = text;
+        field.setSelectionRange(0, 0);
+        current = -1;
+        scan();
+        updateCount();
+        updateMarker();
+        updateCopy();
+      },
+      layoutChanged: updateMarker,
       find,
       copyAll: () => copy(true),
       setText(text) {
