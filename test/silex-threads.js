@@ -61,7 +61,9 @@ test('a silent query made while a line runs is answered after it (#334)', async 
 test('a silent query made while threads are stopping gets its answer', async (t) => {
   const c = t.context.app.client;
   const ready = () => c.waitUntil(() => c.execute(
-    () => D.ide.promptType === 1 && !D.ide.pending.length && D.ide.quiescent(),
+    () => D.ide.promptType === 1
+      && !D.ide.inputOperation // a line that was sent and that the interpreter has not started on
+      && !D.ide.pending.length && D.ide.quiescent(),
   ), { timeout: 10000 });
   await run(c, "⎕FX 'Foo arg' '⎕←arg' '⍝'");
   await ready();

@@ -65,7 +65,13 @@
       frame.src = `html_frame.html#${token}`;
     }
     const page = {
-      dom, frame, html, token, onHeight, close() { pages.delete(page); dom.remove(); },
+      dom,
+      frame,
+      html,
+      token,
+      onHeight,
+      onKey() {}, // gets the keys pressed in the page
+      close() { pages.delete(page); dom.remove(); },
     };
     pages.add(page);
     return page;
@@ -174,10 +180,13 @@
   window.addEventListener('message', (e) => {
     const page = e.source && [...pages].find((x) => x.frame.contentWindow === e.source);
     if (!page || !e.data) return;
-    const { ready, height, gone } = e.data;
+    const {
+      ready, height, gone, key,
+    } = e.data;
     if (ready === page.token) e.source.postMessage({ html: page.html }, '*');
     else if (gone) page.onHeight(Infinity);
     else if (height > 0) page.onHeight(height);
+    else if (key && document.activeElement === page.frame) page.onKey(key);
   });
 
   // Firefox lets an inert frame take the keyboard: the window then loses the

@@ -15,6 +15,13 @@
       return r && { ...r, el: ta };
     },
   };
+  // Commands that a saved menu may still list, and the expressions that replace them.
+  const formerCommands = {
+    BXQ: "{⍞←⍵}&⎕SE.UCMD'box ?'",
+    BXH: "{⍞←⍵}&⎕SE.UCMD'box -??'",
+    RWQ: "{⍞←⍵}&⎕SE.UCMD'rows ?'",
+    RWH: "{⍞←⍵}&⎕SE.UCMD'rows -??'",
+  };
   D.parseMenuDSL = (md) => { // md:menu description
     // A preference change rebuilds the menu (src/ide.js), so the radio group
     // shows the level at the time of parsing.
@@ -57,11 +64,6 @@
         isEnabled: () => !!(D.ide && D.ide.canInspectInline && D.ide.canInspectInline()),
       };
     });
-    Object.keys(D.outputCommands).forEach((code) => {
-      extraOpts[code] = {
-        isEnabled: () => !!(D.ide && D.ide.canRunOutputCommand && D.ide.canRunOutputCommand()),
-      };
-    });
     const cb = (cmd) => () => {
       const options = extraOpts[cmd];
       if (options && options.isEnabled && !options.isEnabled()) return;
@@ -81,7 +83,9 @@
       true: true,
     };
     // A saved menu may still list the removed Explain Last Error command (=AGE).
-    return D.menuDsl.parse(md.replace(/^.*=AGE\b.*\r?\n?/gm, ''), vars, (h, { cmd, url, silex }) => {
+    return D.menuDsl.parse(md.replace(/^.*=AGE\b.*\r?\n?/gm, ''), vars, (h, { cmd, url, silex: expr }) => {
+      const silex = expr || formerCommands[cmd];
+      if (silex && !expr) { delete h.cmd; h.silex = silex; }
       if (silex) {
         h.isEnabled = () => !!(D.ide && D.ide.canRunOutputCommand && D.ide.canRunOutputCommand());
         h.action = () => { if (h.isEnabled()) D.runSilex(silex); };

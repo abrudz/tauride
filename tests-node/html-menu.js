@@ -359,6 +359,17 @@ test('Escape and F10 close the menu and give focus back', () => {
   });
 });
 
+test('a menu that was installed again gives focus back to where it was', () => {
+  const api = setup({ platform: 'win' });
+  api.D.commands.CAW = () => {};
+  api.D.ide = { focusedWin: {} };
+  api.install(); api.install();
+  api.dom.doc('body').append('<input id=editor>');
+  api.dom.$('#editor').focus();
+  api.choose('Window', 'Close All Windows');
+  assert.equal(api.dom.focused().attribs.id, 'editor');
+});
+
 test('pressing the mouse outside the menu closes it', () => {
   const api = setup({ platform: 'win' });
   api.install();

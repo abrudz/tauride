@@ -21,16 +21,16 @@
     font-size: 1.3em;
     text-shadow: 1px 1px @ME_MARK_BG,-1px -1px @ME_MARK_BG,1px -1px @ME_MARK_BG,-1px 1px @ME_MARK_BG;
   }
-  &.monitorpoint::before {
-    color: @ME_MARK;
-    content: '┘';
-    font-size: 0.45em;
-    border: 1px solid @ME_MARK;
-    border-radius: 1em;
-    width: 3ex;
-    text-align: center;
-    line-height: 3ex;
-    background: @ME_MARK_BG;
+  // Drawn, so that the outline scales with the font size too: a border is never thinner than 1px.
+  // The circle has a margin, as the edge of a box can be cut off where it is between two pixels.
+  &.monitorpoint:not(.breakpoint,.tracepoint)::before {
+    @mark: replace(~"@{ME_MARK}", "#", "%23");
+    @bg: replace(~"@{ME_MARK_BG}", "#", "%23");
+    content: '';
+    width: 1em;
+    height: 1em;
+    background-size: contain;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' aria-hidden='true' role='img'%3E%3Ccircle cx='32' cy='32' r='25.75' fill='@{bg}' stroke='@{mark}' stroke-width='4.5'/%3E%3Cpolyline points='32,17 32,33.5 21,33.5' fill='none' stroke='@{mark}' stroke-width='4.5'/%3E%3C/svg%3E");
   }
   &.breakpoint::before {
     color: @ME_BREAKPOINT;
@@ -69,7 +69,7 @@
     content: ' ';
     background-repeat: no-repeat;
     background-size: contain;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,512 192,256 320,256' fill='none' stroke='@{mark}' stroke-width='1px' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,512 192,256 320,256' fill='none' stroke='@{mark}' stroke-width='28'/%3E%3C/svg%3E");
     width: 100%;
     height: 100%;
   }
@@ -77,7 +77,7 @@
     content: ' ';
     background-repeat: no-repeat;
     background-size: contain;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,0 192,512' fill='none' stroke='@{mark}' stroke-width='1px' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,0 192,512' fill='none' stroke='@{mark}' stroke-width='28'/%3E%3C/svg%3E");
     width: 100%;
     height: 100%;
   }
@@ -85,7 +85,7 @@
     content: ' ';
     background-repeat: no-repeat;
     background-size: contain;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,0 192,256 320,256' fill='none' stroke='@{mark}' stroke-width='1px' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,0 192,256 320,256' fill='none' stroke='@{mark}' stroke-width='28'/%3E%3C/svg%3E");
     width: 100%;
     height: 100%;
   }
@@ -93,15 +93,20 @@
     content: ' ';
     background-repeat: no-repeat;
     background-size: contain;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,0 192,256 320,256' fill='none' stroke='@{mark}' stroke-width='1px' vector-effect='non-scaling-stroke'/%3E%3Cg transform='translate(256 128) scale(0.5, 0.5)'%3E%3Cpath fill='blue' d='M256 8C119 8 8 119 8 256s111 248 248 248 248-111 248-248S393 8 256 8z'/%3E%3C/g%3E%3Cg transform='translate(312 160) scale(0.375, 0.375)'%3E%3Cpath fill='white' d='M323.1 441l53.9-53.9c9.4-9.4 9.4-24.5 0-33.9L279.8 256l97.2-97.2c9.4-9.4 9.4-24.5 0-33.9L323.1 71c-9.4-9.4-24.5-9.4-33.9 0L192 168.2 94.8 71c-9.4-9.4-24.5-9.4-33.9 0L7 124.9c-9.4 9.4-9.4 24.5 0 33.9l97.2 97.2L7 353.2c-9.4 9.4-9.4 24.5 0 33.9L60.9 441c9.4 9.4 24.5 9.4 33.9 0l97.2-97.2 97.2 97.2c9.3 9.3 24.5 9.3 33.9 0z'/%3E%3C/g%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,0 192,256 320,256' fill='none' stroke='@{mark}' stroke-width='28'/%3E%3Cg transform='translate(256 128) scale(0.5, 0.5)'%3E%3Cpath fill='blue' d='M256 8C119 8 8 119 8 256s111 248 248 248 248-111 248-248S393 8 256 8z'/%3E%3C/g%3E%3Cg transform='translate(312 160) scale(0.375, 0.375)'%3E%3Cpath fill='white' d='M323.1 441l53.9-53.9c9.4-9.4 9.4-24.5 0-33.9L279.8 256l97.2-97.2c9.4-9.4 9.4-24.5 0-33.9L323.1 71c-9.4-9.4-24.5-9.4-33.9 0L192 168.2 94.8 71c-9.4-9.4-24.5-9.4-33.9 0L7 124.9c-9.4 9.4-9.4 24.5 0 33.9l97.2 97.2L7 353.2c-9.4 9.4-9.4 24.5 0 33.9L60.9 441c9.4 9.4 24.5 9.4 33.9 0l97.2-97.2 97.2 97.2c9.3 9.3 24.5 9.3 33.9 0z'/%3E%3C/g%3E%3C/svg%3E");
     width: 100%;
     height: 100%;
   }
   &.group_end.cancelable:hover::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,0 192,256 320,256' fill='none' stroke='@{mark}' stroke-width='1px' vector-effect='non-scaling-stroke'/%3E%3Cg transform='translate(256 128) scale(0.5, 0.5)'%3E%3Cpath fill='red' d='M256 8C119 8 8 119 8 256s111 248 248 248 248-111 248-248S393 8 256 8z'/%3E%3C/g%3E%3Cg transform='translate(312 160) scale(0.375, 0.375)'%3E%3Cpath fill='white' d='M323.1 441l53.9-53.9c9.4-9.4 9.4-24.5 0-33.9L279.8 256l97.2-97.2c9.4-9.4 9.4-24.5 0-33.9L323.1 71c-9.4-9.4-24.5-9.4-33.9 0L192 168.2 94.8 71c-9.4-9.4-24.5-9.4-33.9 0L7 124.9c-9.4 9.4-9.4 24.5 0 33.9l97.2 97.2L7 353.2c-9.4 9.4-9.4 24.5 0 33.9L60.9 441c9.4 9.4 24.5 9.4 33.9 0l97.2-97.2 97.2 97.2c9.3 9.3 24.5 9.3 33.9 0z'/%3E%3C/g%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' aria-hidden='true' role='img'%3E%3Cpolyline points='192,0 192,256 320,256' fill='none' stroke='@{mark}' stroke-width='28'/%3E%3Cg transform='translate(256 128) scale(0.5, 0.5)'%3E%3Cpath fill='red' d='M256 8C119 8 8 119 8 256s111 248 248 248 248-111 248-248S393 8 256 8z'/%3E%3C/g%3E%3Cg transform='translate(312 160) scale(0.375, 0.375)'%3E%3Cpath fill='white' d='M323.1 441l53.9-53.9c9.4-9.4 9.4-24.5 0-33.9L279.8 256l97.2-97.2c9.4-9.4 9.4-24.5 0-33.9L323.1 71c-9.4-9.4-24.5-9.4-33.9 0L192 168.2 94.8 71c-9.4-9.4-24.5-9.4-33.9 0L7 124.9c-9.4 9.4-9.4 24.5 0 33.9l97.2 97.2L7 353.2c-9.4 9.4-9.4 24.5 0 33.9L60.9 441c9.4 9.4 24.5 9.4 33.9 0l97.2-97.2 97.2 97.2c9.3 9.3 24.5 9.3 33.9 0z'/%3E%3C/g%3E%3C/svg%3E");
   }
+  // Drawn, as the size of a ∙ depends on which font of the system has one.
   &.modified:not(.group_start,.group_middle,.group_end)::before{
-    content: '∙';
+    content: '';
+    width: 0.2em;
+    height: 0.2em;
+    border-radius: 50%;
+    background-color: currentColor;
   }
   &.modified::before{
     color: @ME_BREAKPOINT;
