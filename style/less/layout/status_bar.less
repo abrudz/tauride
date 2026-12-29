@@ -26,12 +26,18 @@
 		}
 	}
 }
+// The left side gets the room that the fields on the right leave, but always enough for the icon.
 #sb_left {
-	flex: 0 1 auto;
-	max-width: 100%;
+	flex: 1 1 0;
+	min-width: calc(1em + 13px);
+	position: relative;
+	padding: 3px 0 4px;
+	&::before {
+		content: "\200b";
+	}
 }
 #sb_right {
-	flex: 1 1 0;
+	flex: 0 1 auto;
 	justify-content: flex-end;
 	overflow: hidden;
 	div {
@@ -43,12 +49,24 @@
 		cursor: pointer;
 	}
 }
+// "Pos:", "/" and ",", three digits for the column, and --digits for each of the line numbers.
 #sb_cp {
-	min-width: 15em;
+	min-width: calc(9ch + 2ch * var(--digits, 3));
 }
+// Text that does not fit beside the icon wraps to a second line, which is out of view. Screen
+// readers still find it.
 #sb_left #sb_busy {
+	position: absolute;
+	top: 0;
+	left: 0;
+	box-sizing: border-box;
+	height: 100%;
+	max-width: 100%;
 	display: flex;
-	min-width: 0;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	row-gap: 1em;
+	overflow: hidden;
 	padding: 2px 6px 3px;
 	&[hidden] {
 		display: none;
@@ -56,10 +74,7 @@
 }
 #sb_busy_icon {
 	flex-shrink: 0;
-	margin-right: .4em;
 }
 #sb_input_state {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	margin-left: .4em;
 }

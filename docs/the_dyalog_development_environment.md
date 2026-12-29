@@ -15,6 +15,8 @@ Sessions allow multi-line input.
 !!!note
     This optional feature is on by default. To disable it, set the DYALOG_LINEEDITOR_MODE configuration parameter to 0 (for more information, see the [Dyalog for macOS Installation and Configuration Guide](https://docs.dyalog.com/latest/Dyalog%20for%20macOS%20Installation%20and%20Configuration%20Guide.pdf)).
 
+    On Linux, it is off by default if Ride did not start the interpreter. This includes [Ride in a browser](ride_in_the_browser.md) and an interpreter that Ride connects to. To enable it there, set DYALOG_LINEEDITOR_MODE to 1 in the environment of the interpreter before starting it.
+
 With multi-line input enabled:
 * grouped lines are syntax coloured in their entirety.
 * if a change is made to one or more lines in a group, then the whole group is marked to be re-executed when ER is pressed.
@@ -32,13 +34,13 @@ Below it, you will find the status bar which provides situational awareness. Ite
 
 | Item | Description |
 | --- | --- |
-| `&: <number>` | Number of threads currently running (minimum value is 1). Click it to show or hide the Threads pane. |
-| `⎕DQ: <number>` | Number of events in the APL event queue. |
+| `&:<number>` | Number of threads currently running (minimum value is 1). Click it to show or hide the Threads pane. |
+| `⎕DQ:<number>` | Number of events in the APL event queue. |
 | `⎕TRAP` | Error trap in effect. |
-| `⎕SI: <number>` | Number of stack frames in the current thread. Click it to show or hide the SI Stack pane. |
-| `⎕IO: <number>` | Current index origin. Double-click it to switch between 0 and 1. |
-| `⎕ML: <number>` | Current migration level.  |
-| `Pos <n>/<n>, <n>` | Cursor position in active window (line number/total lines, column number). |
+| `⎕SI:<number>` | Number of stack frames in the current thread. Click it to show or hide the SI Stack pane. |
+| `⎕IO:<number>` | Current index origin. Double-click it to switch between 0 and 1. |
+| `⎕ML:<number>` | Current migration level.  |
+| `Pos:<n>/<n>,<n>` | Cursor position in active window (line number/total lines, column number). |
 
 ## Getting Started
 

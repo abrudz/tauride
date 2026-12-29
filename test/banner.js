@@ -13,11 +13,18 @@ const start = async (c) => {
   await c.execute(() => {
     D.spawned = 1;
     D.ide.wins[0].me.focus();
+    const { handlers } = D.ide;
+    const { SetPromptType } = handlers;
+    window.bannerPrompts = 0;
+    handlers.SetPromptType = (x) => { window.bannerPrompts += 1; SetPromptType(x); };
     D.ide.exec(["      ⎕←'Dyalog APL' ⋄ ⍪⍳200"], 0);
   });
+  // The prompt type is 1 all the time, as the interpreter reports no other for a quick line. The
+  // prompt after the output is still to come when the output has arrived.
   await c.waitUntil(() => c.execute(() => {
     const { me } = D.ide.wins[0];
-    return (D.ide.promptType === 1 && D.ide.quiescent()) && me.getModel().getLinesContent().some((l) => l.trim() === '200');
+    return window.bannerPrompts > 0 && (D.ide.promptType === 1 && D.ide.quiescent())
+      && me.getModel().getLinesContent().some((l) => l.trim() === '200');
   }), { timeout, timeoutMsg: 'the Session was not filled' });
 };
 
