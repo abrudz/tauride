@@ -252,7 +252,7 @@ test('the function line editor asks for its first line directly below the line t
   await ready(c);
   await c.execute(() => { D.ide.exec(['      ∇ unfinished'], 0); });
   await wait(c, () => D.ide.promptType === 3);
-  const lines = await c.execute(() => D.ide.wins[0].me.getValue().split('\n').slice(-2));
+  const lines = await c.execute(() => D.ide.wins[0].me.getValue().split(/\r?\n/).slice(-2));
   await c.execute(() => D.commands.WI());
   await ready(c);
   t.deepEqual(lines, ['      ∇ unfinished', '[1]  ']);
