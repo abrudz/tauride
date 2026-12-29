@@ -138,6 +138,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - A maximised session keeps its size when a docked tracer opens or closes. [Tauride #204](https://github.com/xpqz/tauride/issues/204), [Tauride #205](https://github.com/xpqz/tauride/issues/205)
 - Opening an editor beside other panes no longer squeezes the session. [Tauride #222](https://github.com/xpqz/tauride/issues/222)
 - Focus is kept after dragging a tab, or maximising or restoring a pane. [Tauride #208](https://github.com/xpqz/tauride/issues/208)
+- Browser-only Ride: dialogs have an outline and a shadow, so that they stand out from the Session. † [Tauride #383](https://github.com/xpqz/tauride/issues/383)
 - A tracer that opens at a stop leaves the focus where it was. [Tauride #207](https://github.com/xpqz/tauride/issues/207), [Tauride #243](https://github.com/xpqz/tauride/issues/243)
 - Side panels keep their width when the window is resized. † [Tauride #344](https://github.com/xpqz/tauride/issues/344)
 - Showing or hiding a side panel leaves the focus in place. † [Tauride #326](https://github.com/xpqz/tauride/issues/326)

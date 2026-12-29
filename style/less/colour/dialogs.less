@@ -12,15 +12,19 @@
     }
 }
 
+// A dialog in a window of its own (.floating) has the frame of that window. Others are over the
+// page, where the colours that the user has chosen for the Session can be the same as theirs.
+.dlg:not(.floating) {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px @DLG_OUTLINE, 0 0.5em 1.5em fade(black, 45%);
+}
+
 .dlg_title,.dlg_close{
   color:@DLG_TITLE_FG;
 }
 
 .dlg_close:hover{
   background-color:@DLG_CLOSE_HOVER_BG;
-}
-#cn_listen_dlg,#cn_connecting_dlg {
-  border:1px solid @DLG_BORDER_COL;
 }
 #gd {
   &.dlg{
