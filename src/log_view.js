@@ -40,9 +40,18 @@ window.createProtocolLog = (root, { remember, clear, inPane }) => {
     range.setStart(copy.firstChild, start);
     range.setEnd(copy.firstChild, end);
     const box = copy.getBoundingClientRect();
-    const part = range.getBoundingClientRect();
+    // For a range at the start of a line, WebKit can add an empty rectangle at the end of the line
+    // before it.
+    const rects = [...range.getClientRects()];
+    const parts = rects.filter((x) => x.width > 0);
+    if (!parts.length) parts.push(rects.at(-1) || box);
+    const top = Math.min(...parts.map((x) => x.top));
+    const left = Math.min(...parts.map((x) => x.left));
     return {
-      top: part.top - box.top, left: part.left - box.left, width: part.width, height: part.height,
+      top: top - box.top,
+      left: left - box.left,
+      width: Math.max(...parts.map((x) => x.right)) - left,
+      height: Math.max(...parts.map((x) => x.bottom)) - top,
     };
   };
 
