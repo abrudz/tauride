@@ -490,7 +490,8 @@ const perform = async (app, model, action, client) => {
   }
 };
 
-// Runs 1+1 in the session and, when floating windows are open, BXQ from one of them.
+// Runs 1+1 in the session and, when floating windows are open, the menu's query of the Boxing
+// settings from one of them.
 const sessionCheck = async (app, model) => {
   const c = app.client;
   const state = await inMain(app);
@@ -508,15 +509,15 @@ const sessionCheck = async (app, model) => {
     if (model.panes.some((p) => p.floating)) {
       const floating = model.panes.find((p) => p.floating);
       before = await mark();
-      const found = await inHolder(app, tokenOf(state, floating.id), (t) => {
-        D.commands.BXQ(D.ide.wins[t].me);
+      const found = await inHolder(app, tokenOf(state, floating.id), () => {
+        D.runSilex("{⍞←⍵}&⎕SE.UCMD'box ?'");
       });
-      if (!found) out.push(`pane ${floating.id} has no window to run BXQ from`);
+      if (!found) out.push(`pane ${floating.id} has no window to run an expression from`);
       else {
         await wait(
           c,
-          (n) => D.ide.wins[0].me.getModel().getLinesContent().slice(n).some((l) => /box/i.test(l)),
-          'BXQ from a floating window did not print in the session',
+          (n) => D.ide.wins[0].me.getModel().getLinesContent().slice(n - 1).some((l) => /^\]Box /.test(l)),
+          'an expression from a floating window did not print in the session',
           before,
         );
       }

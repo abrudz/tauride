@@ -193,11 +193,9 @@ findTest('About Find count is readable in both themes', async (t) => {
       const behind = luminance(background ? getComputedStyle(background).backgroundColor : 'rgb(255, 255, 255)');
       return (Math.max(foreground, behind) + 0.05) / (Math.min(foreground, behind) + 0.05);
     };
-    document.getElementById('theme_dark').disabled = true;
-    document.getElementById('theme_light').disabled = false;
+    window.setPageTheme('light');
     const light = contrast();
-    document.getElementById('theme_dark').disabled = false;
-    document.getElementById('theme_light').disabled = true;
+    window.setPageTheme('dark');
     return { light, dark: contrast() };
   });
   t.true(countContrast.light >= 4.5, 'the match count is readable in the light theme');
