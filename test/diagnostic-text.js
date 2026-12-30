@@ -553,7 +553,9 @@ tauriTest('Status Output follows new messages, unless earlier ones are being rea
   t.true((await scrolled(c)).left < 3);
   await c.execute(() => { document.getElementById('status').scrollTop = 40; });
   await add([['another', INFO]]);
-  t.is((await scrolled(c)).top, 40);
+  // The position is a whole number of device pixels, so at a scale of 120% it is not exactly 40.
+  const { top } = await scrolled(c);
+  t.true(Math.abs(top - 40) <= 1, `at ${top}`);
 });
 
 findTest('Status Output has the same Find as the other windows', async (t) => {
