@@ -174,7 +174,8 @@ test('the status fields are monospaced', async (t) => {
 test('the input state has the font of the menus, which takes APL characters from APL335', async (t) => {
   const c = t.context.app.client;
   const font = await fontOf(c, '#sb_input_state');
-  t.is(font, await fontOf(c, '.menu'));
+  // The menus of the macOS desktop app are not in the page.
+  if (!await c.execute(() => !!(window.__RIDE__ && D.mac))) t.is(font, await fontOf(c, '.menu'));
   t.is(await width(c, font, 'Ready'), await width(c, 'Roboto', 'Ready'));
   t.is(await width(c, font, '⍋'), await width(c, 'apl335', '⍋'));
 });
