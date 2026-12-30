@@ -52,7 +52,7 @@ D.Ed = function Ed(ide, opts) { // constructor
     cursorBlinking: D.prf.cursorBlinking(),
     emptySelectionClipboard: false,
     fixedOverflowWidgets: true,
-    folding: ed.isCode && !!D.prf.fold(),
+    ...ed.foldOptions(D.prf.fold()),
     fontFamily: 'apl',
     fontSize: fs,
     formatOnPaste: true,
@@ -186,6 +186,7 @@ D.Ed = function Ed(ide, opts) { // constructor
   me.onDidFocusEditorText(() => {
     ed.focusTS = +new Date();
     ed.ide.focusedWin = ed;
+    ed.ide.showPosition(ed, true);
     ed.askMarks();
   });
   ed.processAutocompleteReply = D.ac(me);
@@ -264,7 +265,7 @@ D.Ed.prototype = {
     const ed = this;
     const { me } = ed;
     const model = me.getModel();
-    ed.ide.setCursorPosition(e.position, model.getLineCount());
+    ed.ide.showPosition(ed);
     ed.updMarkButtons();
     if (ed.xline == null) return;
     const n = model.getLineCount();
@@ -322,23 +323,29 @@ D.Ed.prototype = {
   // gutter width in characters (Monaco's default is 5); a script label "[l] [rel]" is wider than
   // "[l]"
   },
-  // gutter formatter; inside a script, lines of a tradfn can have a function-relative number too,
-  // or instead
+  // Gutter formatter. A script can have two columns: the line number in the script and, for the
+  // lines of its tradfns, the one in the function. Monaco aligns the text to the right and
+  // collapses ordinary spaces, so no-break spaces keep the columns apart.
   lineNumFmt() {
     const ed = this;
     const all = !!D.prf.lineNums();
     const inFunctions = !!D.prf.fnLineNums() && !!ed.isScript;
     if (!all && !inFunctions) return 'off';
-    let ver; let cachedModel; let rel;
+    let ver; let cachedModel; let rel; let width;
     return (l) => {
       const model = ed.me && ed.me.getModel();
-      if (!inFunctions || !model) return `[${l - 1}]`;
+      const outer = `[${l - 1}]`;
+      if (!inFunctions || !model) return outer;
       if (cachedModel !== model || ver !== model.getVersionId()) {
         cachedModel = model;
         ver = model.getVersionId();
         rel = D.aplTradfnLines(model);
+        const last = rel.reduce((x, y) => Math.max(x, y), -1);
+        width = last < 0 ? 0 : `[${last}]`.length;
       }
-      return [all && `[${l - 1}]`, rel[l] >= 0 && `[${rel[l]}]`].filter(Boolean).join(' ');
+      const inner = rel[l] >= 0 ? `[${rel[l]}]` : '';
+      if (!all) return inner;
+      return width ? `${outer}\u00a0${inner.padStart(width, '\u00a0')}` : outer;
     };
   },
   setLN() { // update the display of line numbers
@@ -505,7 +512,7 @@ D.Ed.prototype = {
       (isAplan || ed.canBeAplan) && ed.dom.classList.add('variable');
     }
     me.updateOptions({
-      folding: ed.isCode && !!D.prf.fold(),
+      ...ed.foldOptions(D.prf.fold()),
       lineNumbers: ed.lineNumFmt(),
       lineNumbersMinChars: ed.lineNumChars(),
     });
@@ -568,7 +575,7 @@ D.Ed.prototype = {
     }
     window.focused || window.focus();
     ed.me.focus();
-    ed.ide.setCursorPosition(ed.me.getPosition(), ed.me.getModel().getLineCount());
+    ed.ide.showPosition(ed, true);
   },
   insert(ch) {
     this.isReadOnly || this.me.trigger('editor', 'type', { text: ch });
@@ -617,7 +624,13 @@ D.Ed.prototype = {
     const sw = D.prf.indent() > 0 ? D.prf.indent() : 4;
     this.me.updateOptions({ indentSize: sw, tabSize: sw });
   },
-  fold(x) { this.me.updateOptions({ folding: this.isCode && !!x }); },
+  // The column for the fold icons is as wide as the font size, but at least 16 px, which Monaco
+  // adds to lineDecorationsWidth.
+  foldOptions(on, zoom = D.prf.zoom()) {
+    const folding = !!(this.isCode && on);
+    return { folding, lineDecorationsWidth: folding ? Math.max(0, D.zoom2fs[zoom + 10] - 16) : 10 };
+  },
+  fold(x) { this.me.updateOptions(this.foldOptions(x)); },
   matchBrackets(x) { this.me.updateOptions({ matchBrackets: x ? 'always' : 'never' }); },
   minimapEnabled(x) { this.me.updateOptions({ minimap: { enabled: !!x } }); },
   minimapRenderCharacters(x) { this.me.updateOptions({ minimap: { renderCharacters: !!x } }); },
@@ -641,7 +654,7 @@ D.Ed.prototype = {
     const { me } = ed;
     const [r] = me.getVisibleRanges();
     const fs = D.zoom2fs[z + 10];
-    me.updateOptions({ fontSize: fs, lineHeight: fs + 2 });
+    me.updateOptions({ fontSize: fs, lineHeight: fs + 2, ...ed.foldOptions(D.prf.fold(), z) });
     me.revealRangeAtTop(r);
   },
   onClose() {

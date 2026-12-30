@@ -81,7 +81,7 @@ const pressed = (c) => c.execute(() => ['TCP', 'BP', 'MTP'].filter(
 ));
 const lineNumbers = (c) => c.execute(() => {
   const format = D.ide.focusedWin.me.getOption(monaco.editor.EditorOption.lineNumbers);
-  return [1, 2, 3, 4].map((x) => (format.renderFn ? format.renderFn(x).replace(/\u00a0+/g, ' ') : ''));
+  return [1, 2, 3, 4].map((x) => (format.renderFn ? format.renderFn(x).replace(/\u00a0+/g, ' ').trim() : ''));
 });
 // Lines of the text that no closed outline hides.
 const visible = (c) => c.execute(() => D.ide.focusedWin.me.getVisibleRanges()

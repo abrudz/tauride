@@ -15,14 +15,6 @@ D.inlineTracingViews = [
   ['ITPR', 'Previous Right Argument', 'PRight'],
   ['ITPA', 'Previous Axis', 'PAxis'],
 ];
-// Output settings are menu items that run =SILEX(...); these four print
-// their answer in the session.
-D.outputCommands = {
-  BXQ: ']box ?',
-  BXH: ']box -??',
-  RWQ: ']rows ?',
-  RWH: ']rows -??',
-};
 D.cmds = [
   /* eslint-disable */
   //code description                default keys
@@ -43,8 +35,6 @@ D.cmds = [
   ['BH', 'Run to exit (in tracer)', []],
   ['BK', 'Backward or Undo',        ['Ctrl+Shift+Backspace']],
   ['BP', 'Toggle stop',             []],
-  ['BXQ','Boxing: Current Settings',[]],
-  ['BXH','Boxing: Help',            []],
   ['BT', 'Back Tab between windows',['Ctrl+Shift+Tab']],
   ['CAM','Clear all trace/stop/monitor',[]],
   ['CAW','Close All Windows',[]],
@@ -106,8 +96,6 @@ D.cmds = [
   ['RDO', 'Redo',                   [D.mac?'Shift+Cmd+Z':'Ctrl+Y']],
   ['RP', 'Replace',                 D.mac?['Cmd+Option+F']:[]],
   ['RL', 'Right Limit',             ['End']],
-  ['RWQ','Rows: Current Settings',  []],
-  ['RWH','Rows: Help',              []],
   ['RM', 'Continue execution of this thread', []],
   ['UAT','Unpause all paused threads',[]],
   ['SA', 'Select All',              [D.mac?'Cmd+A':'Ctrl+A']],

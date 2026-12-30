@@ -553,6 +553,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     notePanels() {},
     endsInDebug: () => false,
     restoreFocus() {},
+    restoreMRUFocus() {},
     setTimeout: (f, ms) => timers.push([f, ms]),
   });
   return {

@@ -89,8 +89,8 @@ tauriTest('Status opens on demand, retains output and theme, and reuses its webv
     { timeout: 10000, timeoutMsg: 'Status output did not reach the first-use window' },
   );
   const theme = await c.execute(() => ({
-    dark: document.getElementById('theme_dark').disabled,
-    light: document.getElementById('theme_light').disabled,
+    dark: document.getElementById('theme_dark').sheet.disabled,
+    light: document.getElementById('theme_light').sheet.disabled,
   }));
   await c.switchToWindow(main);
   t.is(await c.execute(() => D.theme === 'dark'), !theme.dark);

@@ -25,8 +25,8 @@ async function execute(c, line) {
 
 const settled = (c) => wait(c, () => !D.ide.silex.busy());
 
-// Menu items are found by their label path, as a user would walk the menu
-// (e.g. ['View', 'Boxing', 'Minimal']); both kinds run item.action().
+// Menu items are found by their label path, as a user would walk the menu,
+// for example ['View', 'Boxing', 'Minimal'].
 const installFinder = (c) => c.execute(() => {
   window.findMenuItem = (path) => {
     let items = D.parseMenuDSL(D.prf.menu());
@@ -57,17 +57,22 @@ async function silent(c, ...path) {
   return { expr, added: after.slice(before.length), unchanged: after === before };
 }
 
-// A command-code item (the queries and help): its output is meant to show.
-async function command(c, code) {
+// A menu item that prints in the session (the queries and help). Its output comes from another
+// thread, after the prompt has returned, so this waits for text that the caller recognises.
+async function printing(c, ...path) {
   await ready(c);
-  await c.execute((name) => {
-    const find = (items) => items.reduce((found, item) => found || (item.cmd === name ? item
-      : item.items && find(item.items)), null);
-    const item = find(D.parseMenuDSL(D.prf.menu()));
-    if (!item) throw new Error(`Missing output menu command ${name}`);
-    item.action();
-  }, code);
+  await installFinder(c);
+  const before = await c.execute((labels) => {
+    window.findMenuItem(labels).action();
+    return D.ide.wins[0].lines.length;
+  }, path);
+  const added = () => c.execute((start) => D.ide.wins[0].lines.slice(start).map((x) => x.text).join(''), before);
+  const pattern = path[2] === 'Help' ? /'FileWrite'[^]*\n$/ : /^\](Box|Rows) .*\n$/;
+  await c.waitUntil(async () => pattern.test(await added()), {
+    timeout: 15000, timeoutMsg: `${path.join(' > ')} printed nothing`,
+  });
   await ready(c);
+  return added();
 }
 
 const VIEW = (group, label) => ['View', group, label];
@@ -175,10 +180,10 @@ test('Rows modes visibly extend, cut, wrap and fold output', async (t) => {
   t.deepEqual(folded.slice(-3), ['x', 'x', 'x'], 'three trailing rows remain visible');
 });
 
-// Silent items by label path, the code items (queries, help) by code.
-const OUTPUT_ACTIONS = [['silent', ...VIEW('Boxing', 'Medium')], ['silent', ...VIEW('Rows', 'Extend')],
-  ['code', 'BXQ'], ['code', 'RWQ'], ['code', 'BXH'], ['code', 'RWH']];
-const act = (c, [kind, ...rest]) => (kind === 'silent' ? silent(c, ...rest) : command(c, rest[0]));
+const OUTPUT_ACTIONS = [[silent, 'Boxing', 'Medium'], [silent, 'Rows', 'Extend'],
+  [printing, 'Boxing', 'Current Settings'], [printing, 'Rows', 'Current Settings'],
+  [printing, 'Boxing', 'Help'], [printing, 'Rows', 'Help']];
+const act = (c, [run, group, label]) => run(c, ...VIEW(group, label));
 const actName = ([, ...rest]) => rest.join(' > ');
 
 test('output menu items and help preserve modified history, unfinished input and selection', async (t) => {
@@ -220,6 +225,39 @@ test('output menu items and help preserve modified history, unfinished input and
   }
 });
 
+test('output of another thread leaves the line being typed and its caret alone', async (t) => {
+  const c = t.context.app.client;
+  await ready(c);
+  await c.execute(() => { D.ide.exec(["{⎕←'tick'⊣⎕DL .5}&0"], 0); });
+  await ready(c);
+  await c.execute(() => {
+    const { me } = D.ide.wins[0];
+    const line = me.getModel().getLineCount();
+    me.executeEdits('test', [{
+      range: new monaco.Range(line, 1, line, me.getModel().getLineMaxColumn(line)), text: '      half typed',
+    }]);
+    me.setPosition({ lineNumber: line, column: 11 });
+  });
+  await wait(c, () => D.ide.wins[0].lines.at(-1).text === 'tick\n');
+  await ready(c);
+  t.deepEqual(await c.execute(() => {
+    const { me } = D.ide.wins[0]; const model = me.getModel(); const at = me.getPosition();
+    const last = model.getLineCount();
+    return [model.getLineContent(last), at.lineNumber === last, at.column];
+  }), ['      half typed', true, 11]);
+});
+
+test('the function line editor asks for its first line directly below the line that opens it', async (t) => {
+  const c = t.context.app.client;
+  await ready(c);
+  await c.execute(() => { D.ide.exec(['      ∇ unfinished'], 0); });
+  await wait(c, () => D.ide.promptType === 3);
+  const lines = await c.execute(() => D.ide.wins[0].me.getValue().split(/\r?\n/).slice(-2));
+  await c.execute(() => D.commands.WI());
+  await ready(c);
+  t.deepEqual(lines, ['      ∇ unfinished', '[1]  ']);
+});
+
 test('output actions retain an empty prompt and selections in clean history', async (t) => {
   const c = t.context.app.client;
   await execute(c, '2+2');
@@ -246,7 +284,7 @@ test('output actions retain an empty prompt and selections in clean history', as
     return { line, text: me.getModel().getValueInRange(me.getSelection()) };
   });
   t.is(selection.text, '2+2');
-  await command(c, 'BXQ');
+  await printing(c, ...VIEW('Boxing', 'Current Settings'));
   t.deepEqual(await c.execute(() => {
     const { me } = D.ide.wins[0]; const model = me.getModel(); const sel = me.getSelection();
     return {
@@ -263,17 +301,14 @@ test('output actions retain an empty prompt and selections in clean history', as
   }), { line: selection.line, text: '2+2' }, 'a silent item leaves the selection alone');
 });
 
-test('queries and help still print in the session', async (t) => {
+test('queries and help print only their answer in the session', async (t) => {
   const c = t.context.app.client;
   await execute(c, ']box off');
   await execute(c, ']rows off');
-  for (const [code, pattern] of [['BXQ', /Box OFF/], ['RWQ', /Rows OFF/], ['BXH', /\S/], ['RWH', /\S/]]) {
-    await ready(c);
-    const before = await c.execute(() => D.ide.wins[0].lines.length);
-    await command(c, code);
-    const added = await c.execute((start) => D.ide.wins[0].lines.slice(start).map((x) => x.text).join(''), before);
-    t.regex(added, pattern, `${code} prints in the session`);
-  }
+  t.regex(await printing(c, ...VIEW('Boxing', 'Current Settings')), /^\]Box OFF .*\n$/);
+  t.regex(await printing(c, ...VIEW('Rows', 'Current Settings')), /^\]Rows OFF .*\n$/);
+  t.regex(await printing(c, ...VIEW('Boxing', 'Help')), /-style=/);
+  t.regex(await printing(c, ...VIEW('Rows', 'Help')), /-fold=/);
 });
 
 test('output choices refuse busy, quad and quote-quad prompts without queuing commands', async (t) => {
@@ -300,7 +335,8 @@ test('output choices refuse busy, quad and quote-quad prompts without queuing co
     await c.execute(() => {
       window.findMenuItem(['View', 'Boxing', 'Maximum']).action();
       window.findMenuItem(['View', 'Rows', 'Wrap']).action();
-      D.commands.BXQ(); D.commands.RWQ();
+      window.findMenuItem(['View', 'Boxing', 'Current Settings']).action();
+      window.findMenuItem(['View', 'Rows', 'Help']).action();
     });
     t.deepEqual(
       await c.execute(() => ({
