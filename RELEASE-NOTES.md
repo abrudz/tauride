@@ -92,6 +92,8 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Line breaks inside a character literal no longer split the line. [Ride #1406](https://github.com/Dyalog/ride/issues/1406) *(partly)*, [Tauride #34](https://github.com/xpqz/tauride/issues/34)
 - Show Value Tip shows the tip at the cursor. † [Tauride #272](https://github.com/xpqz/tauride/issues/272)
 - Outlining chevrons are smaller, in a narrower column, and are shown whole at large font sizes. † [Tauride #382](https://github.com/xpqz/tauride/issues/382)
+- Typing in an editor or a tracer that does not take text says why. † [Tauride #434](https://github.com/xpqz/tauride/issues/434)
+- Edit in column 1, or a double-click on the line numbers, switches an array to array notation and back. † [Tauride #434](https://github.com/xpqz/tauride/issues/434)
 
 ## Syntax colouring
 
