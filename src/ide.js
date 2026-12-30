@@ -216,7 +216,13 @@ D.IDE = function IDE(opts = {}) {
     changed: () => { ide.updateInputState(); ide.refreshOutputCommandState(); },
     supported: () => D.silexCore.supports(D.remoteIdentification),
   }) : {
-    run: null, filter: () => false, handled() {}, busy: () => false, cancel() {},
+    run: null,
+    filter: () => false,
+    handled() {},
+    busy: () => false,
+    running: () => false,
+    holds: () => false,
+    cancel() {},
   };
   ide.silex = silex;
   if (!ide.floating && silex.run) D.silexClaims = silex.claims;
@@ -286,7 +292,7 @@ D.IDE = function IDE(opts = {}) {
             const s = [{ text: so.result, group: so.group || 0, type: so.type || 0 }];
             const nq = Math.min(mq.length, 256);
             let i;
-            for (i = 0; i < nq && mq[i][0] === 'AppendSessionOutput' && !silex.busy(); i++) {
+            for (i = 0; i < nq && mq[i][0] === 'AppendSessionOutput' && !silex.running(); i++) {
               const r = mq[i][1];
               s.push({ text: r.result, group: r.group || 0, type: r.type || 0 });
             }
@@ -809,7 +815,7 @@ D.IDE = function IDE(opts = {}) {
     if (!ide.connected || !ide.promptReceived || ide.promptType !== 1) return;
     if (!silex.run || !D.silexCore.supports(D.remoteIdentification)) return;
     ide.statusKnown = true; // one line at most
-    silex.run('', { raw: true }).catch(() => {});
+    silex.run('', { raw: true, background: true }).catch(() => {});
   };
   ide.getStats = $.debounce(100, () => {
     if (ide.floating) ide.ipc.emit('getStats');
@@ -1404,10 +1410,13 @@ D.IDE.prototype = {
         && (h.lineEnd > h.lineStart || h.colEnd > h.colStart);
     });
   },
+  // During a background query, the unhandled messages are its own, and the command is held until
+  // it ends.
   canRunOutputCommand() {
     if (this.floating) return !!(this.connected && !this.dead && this.outputCommandAvailable);
     return !!(this.connected && !this.dead && this.promptReceived && this.promptType === 1
-      && !this.inputOperation && !this.inlineInspection && !this.pending.length && this.quiescent()
+      && !this.inputOperation && !this.inlineInspection && !this.pending.length
+      && (this.quiescent() || !!(this.silex && this.silex.holds()))
       && !(this.silex && this.silex.busy()));
   },
   refreshOutputCommandState() {
