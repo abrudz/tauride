@@ -36,12 +36,26 @@
 		content: "\200b";
 	}
 }
-#sb_right {
+// src/status_bar.js scrolls the fields that do not fit.
+#sb_view {
+	position: relative;
 	flex: 0 1 auto;
-	justify-content: flex-end;
-	overflow: hidden;
+	display: flex;
+	min-width: 0;
+}
+#sb_right {
+	overflow: auto hidden;
+	scrollbar-width: none;
+	&::-webkit-scrollbar {
+		display: none;
+	}
 	div {
 		flex-shrink: 0;
+	}
+}
+#sb_right {
+	#sb_threads, #sb_sis, #sb_io {
+		cursor: pointer;
 	}
 }
 // "Pos:", "/" and ",", three digits for the column, and --digits for each of the line numbers.

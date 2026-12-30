@@ -7,10 +7,17 @@
 		color: @STATUSBAR_ACTIVE_COL;
 	}
 }
+#sb_threads, #sb_sis, #sb_io {
+	&:hover {
+		background: fade(@LB_BUTTON_PRESSED_BG, 30);
+	}
+}
 #sb_left>div {
   	border-right: 1px solid @STATUSBAR_SEP_COL;
 }   
 #sb_right>div {
   	border-left: 1px solid @STATUSBAR_SEP_COL;
 }
-
+#sb .rbn_scroll:not(:hover) {
+	background: @STATUSBAR_BG_COL;
+}
