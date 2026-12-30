@@ -37,6 +37,12 @@ const useRibbon = async (c) => {
 // Sets the size of the page. The ribbon is then fitted to it, as the panes are sized right after
 // the ribbon (updTopBtm in src/ide.js).
 const setWidth = (c, width, height = 800) => setPageSize(c, width, height);
+// Makes the window low. The height is for a page with the menu in it, which takes 23 px. In the
+// app on macOS the menu is outside the window.
+const setLow = async (c, width, height) => {
+  const menu = await c.execute(() => (D.el && D.mac ? 23 : 0));
+  await setPageSize(c, width, height - menu);
+};
 
 // The groups as shown, from left to right.
 const groups = (c) => c.execute(() => [...I.rbn.querySelectorAll('.rbn_group')].map((g) => ({
@@ -1062,10 +1068,10 @@ test('a low window keeps two lines of the Session, whatever the font size', asyn
   const height = () => c.execute(() => I.rbn.offsetHeight);
   await setWidth(c, 1200);
   const whole = await height();
-  await setWidth(c, 1200, 230);
+  await setLow(c, 1200, 230);
   await showsLines(c, 2);
   t.true(await height() < whole);
-  await setWidth(c, 500, 170);
+  await setLow(c, 500, 170);
   await showsLines(c, 2);
   for (let i = 0; i < 2; i += 1) await command(c, 'ZMI');
   await showsLines(c, 2);
@@ -1095,7 +1101,7 @@ test('a low window shows a result of one line and the next input line', async (t
   }).catch(async (e) => { throw new Error(`${e.message}, but ${JSON.stringify(await lines())}`); });
   // In the narrow window the text at the start of the Session is too wide for it.
   for (const [width, height] of [[1200, 230], [300, 170]]) {
-    await setWidth(c, width, height);
+    await setLow(c, width, height);
     await showsLines(c, 2);
     await keys(c, `${width}+2`);
     await keys(c, Key.Enter);
@@ -1146,7 +1152,7 @@ test('groups without labels get lower in a low window, and need not scroll', asy
   const c = t.context.app.client;
   await useRibbon(c);
   await setRows(c, 9);
-  await setWidth(c, 500, 170);
+  await setLow(c, 500, 170);
   await showsLines(c, 2);
   t.true((await groups(c)).every((g) => g.level === 'compact'));
   t.false(await isHigher(c));

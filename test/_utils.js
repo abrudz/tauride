@@ -98,7 +98,11 @@ exports.setPageSize = async (client, width, height) => {
   else {
     await client.execute(async (w, h) => {
       const T = window.__TAURI__;
-      await T.window.getCurrentWindow().setSize(new T.dpi.LogicalSize(w, h));
+      const win = T.window.getCurrentWindow();
+      const inner = (await win.innerSize()).toLogical(await win.scaleFactor());
+      // On macOS the size that Tauri sets includes the title bar.
+      const bar = D.mac ? Math.round(inner.height - window.innerHeight) : 0;
+      await win.setSize(new T.dpi.LogicalSize(w, h + bar));
     }, width, height);
   }
   const sizes = () => client.execute(() => ({
