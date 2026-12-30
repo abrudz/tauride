@@ -1,5 +1,7 @@
 const test = require('ava');
-const { tfw, click, drag } = require('./_utils');
+const {
+  tfw, click, drag, parkPointer,
+} = require('./_utils');
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -72,6 +74,11 @@ const split = async (c, name, side, by) => {
     const r = stack.element[0].getBoundingClientRect();
     return { x: s === 'left' ? r.left - 3 : r.right + 3, y: r.top + r.height / 2 };
   }, name, side);
+  const cover = await c.execute(({ x, y }) => {
+    const e = document.elementFromPoint(x, y);
+    return e && e.closest('.lm_splitter') ? '' : (e && e.outerHTML.slice(0, 200)) || 'nothing';
+  }, from);
+  if (cover) throw new Error(`the splitter is not at ${from.x},${from.y}, but ${cover}`);
   const before = JSON.stringify(await widths(c));
   await drag(c, from, { x: from.x + by, y: from.y }, { steps: 20 });
   await c.waitUntil(async () => JSON.stringify(await widths(c)) !== before, { ...WAIT, timeoutMsg: 'the splitter did not move' });
@@ -85,6 +92,8 @@ test.beforeEach(async (t) => {
   const c = t.context.app.client;
   await c.execute(() => { D.prf.floating(0); D.prf.wse(0); D.prf.threads(0); D.prf.sistack(0); });
   await resize(c, 1000);
+  // The tooltip of the language bar covers the splitters, and stays while the pointer is on it.
+  await parkPointer(c);
 });
 
 test('side panels keep their widths when the window is widened and narrowed', async (t) => {
