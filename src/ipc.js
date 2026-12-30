@@ -232,10 +232,6 @@
         w && (w.focusTS = +new Date());
       });
       srv.on('runSilex', (expr) => { D.runSilex(expr); });
-      srv.on('runOutputCommand', ([code, id]) => {
-        const w = D.ide.wins[id];
-        w && D.ide.runOutputCommand(code, w.me);
-      });
       srv.on('openInlineInspection', ([aspect, id]) => {
         const w = D.ide.wins[id];
         w && D.ide.openInlineInspection(aspect, w.me);
@@ -282,6 +278,7 @@
       srv.on('NEW', () => D.commands.NEW());
       srv.on('OWS', () => D.commands.OWS());
       srv.on('ONB', () => D.commands.ONB());
+      srv.on('NWI', () => D.commands.NWI());
       srv.on('RIDE', ([type, payload]) => D.send(type, payload));
     });
     return D.ipc.server.start();

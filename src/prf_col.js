@@ -256,14 +256,21 @@
     return systemIsDark() ? D.prf.colourSchemeDark() : D.prf.colourSchemeLight();
   };
   let aplFont = D.prf.customAplFont();
+  // The style sheet is disabled, not its link: a browser drops the sheet of a disabled link and
+  // requests the file again later, which the interpreter's web server refuses while Ride is
+  // connected.
+  const enableTheme = (id, on) => {
+    const { sheet } = document.getElementById(id);
+    if (sheet) sheet.disabled = !on;
+  };
   let used; // the scheme in use
   // Shows this window in the scheme in use, or while the tab is in view in the one selected there.
   // They can differ while the scheme follows the system.
   const showScheme = () => {
     const viewing = inView && scm.name !== used.name;
     const schema = viewing ? scm : used;
-    document.getElementById('theme_dark').disabled = schema.theme !== 'dark';
-    document.getElementById('theme_light').disabled = schema.theme !== 'light';
+    enableTheme('theme_dark', schema.theme === 'dark');
+    enableTheme('theme_light', schema.theme === 'light');
     I.col_stl && (I.col_stl.textContent = renderCSS(schema));
     if (window.monaco) setMonacoTheme(schema);
     if (!inView) return;

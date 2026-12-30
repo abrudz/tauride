@@ -145,3 +145,28 @@ tauriTest('toolbar-preference-propagates-between-main-and-floating-editors-and-t
   await c.execute(() => D.commands.TTB());
   for (const handle of [main, editor, tracer, newlyOpened]) await expectVisible(handle, false);
 });
+
+tauriTest('the editor of a floating window starts right below the bar in use', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  await c.execute(() => { D.prf.floating(1); D.prf.indentOnOpen(0); });
+  const editor = await openWindow(c, 45201, false, true);
+  for (const [bar, lbar, ribbon] of [['lb', 1, 0], ['rbn', 1, 1], ['none', 0, 0]]) {
+    await c.switchToWindow(main);
+    await c.execute((x, y) => { D.prf.lbar(x); D.prf.ribbon(y); }, lbar, ribbon);
+    await c.switchToWindow(editor);
+    let seen;
+    await c.waitUntil(async () => {
+      seen = await c.execute(() => {
+        const [shown] = [I.lb, I.rbn].filter((e) => e.offsetHeight);
+        const bottom = shown ? shown.getBoundingClientRect().bottom : 0;
+        const gap = I.ide.getBoundingClientRect().top - bottom;
+        return { bar: shown ? shown.id : 'none', gap };
+      });
+      return seen.bar === bar && Math.abs(seen.gap) <= 1;
+    }, { timeout: 5000, timeoutMsg: `there is a gap below ${bar}` }).catch((e) => {
+      throw new Error(`${e.message}: ${JSON.stringify(seen)}`);
+    });
+  }
+  t.pass();
+});

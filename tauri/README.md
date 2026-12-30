@@ -708,7 +708,9 @@ such a page is kept out in other ways:
   unencrypted WebSocket. `frame-src` in `index.html` lets a frame show only web
   pages and the app's own. The frame page does nothing unless its origin is
   opaque, and it asks for the HTML with a token from its address, so a site the
-  frame moves on to is not given it.
+  frame moves on to is not given it. It also reports the page's height and the
+  keys pressed in it. The page can forge both, so the keys do no more than close
+  the pane that shows the page.
 
 In browser-only Ride Dyalog accepts no new connection during a session. There
 `src/init.js` loads `html_frame.html` in a hidden frame before it connects, and
@@ -776,11 +778,13 @@ raised by the query is never shown; the core ends it with a strong interrupt, as
 a weak one does not end `⍞` input. The agent tap sees traffic before the core
 filters it, so it asks `D.silexClaims` and skips the query's messages.
 
-While a query runs the status bar says Busy and output commands are unavailable.
+While a query runs the status bar says Busy and `=SILEX` items are unavailable.
 On macOS, `=SILEX` items carry `:SILEX` in their native menu ID: `menu.rs` greys
-them with the output commands, but their clicks stay with the window that
+them by it, but their clicks stay with the window that
 installed the menu, which alone holds the expression. Floating windows hand the
-expression to the main window. Silent execute needs a Dyalog 18.0 or later
+expression to the main window. As the output of the query is dropped, an
+expression that is to print does so from another thread, with `{⍞←⍵}&`; the
+Session keeps what is typed when such output arrives. Silent execute needs a Dyalog 18.0 or later
 Unicode interpreter (the wrapper uses `⎕JSON`'s HighRank option); otherwise a
 menu entry runs its expression visibly.
 

@@ -20,6 +20,14 @@ const start = async (t, prefs) => {
     for (const k of Object.keys(p)) D.prf[k](p[k]);
   }, { floatSingle: 0, ...prefs });
   await parkPointer(app.client);
+  // On macOS the app gives the keyboard back to the last used window half a second after the
+  // session page has started (src/ide.js), which restores a maximised pane. A timer as long that
+  // is set later fires later.
+  await app.client.execute(async () => {
+    if (!D.mac) return;
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    if (D.wm) await D.wm.main().isFocused(); // the app asks this before it moves the focus
+  });
   return { app, c: app.client, model: initialModel(prefs) };
 };
 
@@ -166,19 +174,26 @@ tauriTest('#248 a floating editor opened after a maximised one closed fills its 
 tauriTest('#248 in the single floating window, an editor opened after a maximised one closed by CAW fills it', maximisedClose({ floating: 1, floatSingle: 1 }, 'CAW'));
 tauriTest('#248 a docked editor opened after a maximised one closed fills the layout', maximisedClose({}, 'EP'));
 
-// A pane opened second in the single floating window gets its own window proxy, so commands from
-// it still reach the session after the first pane closes.
+// A pane opened second in the single floating window gets its own window proxy, so commands that
+// the main window's menu runs for it still reach it after the first pane closes.
 const tracerAfterEditorCloses = (via) => async (t) => {
   const ctx = await start(t, { floating: 1, floatSingle: 1 });
   await act(ctx, { type: 'openEditor', name: 'Bx1' });
   await act(ctx, { type: 'openTracer' });
   await act(ctx, { type: 'close', id: ctx.model.panes[0].id, via });
   t.deepEqual(ctx.model.panes.map((p) => p.kind), ['tracer'], 'only the floating tracer is open');
-  t.deepEqual(await sessionCheck(ctx.app, ctx.model), [], '1+1 and BXQ from the tracer print in the session');
+  t.deepEqual(await sessionCheck(ctx.app, ctx.model), [], '1+1 and an expression from the tracer print in the session');
+  await ctx.c.execute(() => {
+    D.commands.IT(Object.values(D.ide.wins).find((w) => w.tc).me);
+  });
+  await ctx.c.waitUntil(
+    () => ctx.c.execute(() => D.ide.canInspectInline()),
+    { timeout: 10000, timeoutMsg: 'the tracer did not start inline tracing' },
+  );
 };
 
-tauriTest('#249 BXQ from the floating tracer prints after the editor beside it closes', tracerAfterEditorCloses('EP'));
-tauriTest('#249 BXQ from the floating tracer prints after the editor beside it closes by its button', tracerAfterEditorCloses('button'));
+tauriTest('#249 the floating tracer obeys the menu after the editor beside it closes', tracerAfterEditorCloses('EP'));
+tauriTest('#249 the floating tracer obeys the menu after the editor beside it closes by its button', tracerAfterEditorCloses('button'));
 
 const floatingTracerFocus = (withEditor) => async (t) => {
   const { app, c, model } = await start(t, { floating: 1, floatSingle: 1 }).then(async (ctx) => {

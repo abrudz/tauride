@@ -33,13 +33,22 @@ const wait = (c, predicate, timeoutMsg, ...args) => c.waitUntil(
   () => c.execute(predicate, ...args),
   { timeout: 10000, timeoutMsg },
 );
-const ready = (c) => wait(c, () => D.ide.promptReceived && D.ide.promptType === 1
-  && !D.ide.inputOperation && !D.ide.pending.length && D.ide.quiescent(), 'The Session is not ready');
+const isReady = () => D.ide.promptReceived && D.ide.promptType === 1
+  && !D.ide.inputOperation && !D.ide.pending.length && D.ide.quiescent();
+const ready = (c, timeout = 10000) => c.waitUntil(
+  () => c.execute(isReady),
+  { timeout, timeoutMsg: 'The Session is not ready' },
+);
 
-async function run(c, line) {
+// For a line that shows about 50 pages, each of which takes a while on a busy machine. A test that
+// uses it needs more than the 60 s that AVA waits for a result.
+const MANY = 90000;
+const MANY_TEST = 2 * MANY;
+
+async function run(c, line, timeout) {
   await ready(c);
   await c.execute((text) => { D.ide.exec([text], 0); }, line);
-  await ready(c);
+  await ready(c, timeout);
 }
 
 // An APL expression that shows html without printing a result.
@@ -129,6 +138,16 @@ async function columnFrom(t, c, text) {
   return from;
 }
 const items = async (t, c, text) => (await columnFrom(t, c, text)).map((x) => x.item);
+// Checks that they are these. Monaco draws a change in a later animation frame.
+async function drawn(t, c, text, expected) {
+  await c.waitUntil(async () => {
+    const all = (await column(c)).map((x) => x.item);
+    return all.slice(all.lastIndexOf(text)).join('\n') === expected.join('\n');
+  }, { timeout: 10000 }).catch(() => {}); // the comparison below says what is there instead
+  const shown = await columnFrom(t, c, text);
+  t.deepEqual(shown.map((x) => x.item), expected);
+  return shown;
+}
 
 // Waits until the boxes in view have the height of their pages.
 const measured = (c) => wait(c, () => {
@@ -260,11 +279,12 @@ tauriTest('the file of one of several windows goes when the window or the sessio
 
 const zfTest = target === 'zf' ? test : test.skip;
 zfTest('Multiple Windows keeps the latest 50 windows, not counting those the user closed', async (t) => {
+  t.timeout(MANY_TEST);
   const c = t.context.app.client;
   const windows = await outputWindows(t, c);
   const from = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => `p${first + i}`).sort();
   await choose(c, 'windows');
-  await run(c, `{}{(⍕⍵)(3500⌶)${numbered(windows)}}¨⍳52`);
+  await run(c, `{}{(⍕⍵)(3500⌶)${numbered(windows)}}¨⍳52`, MANY);
   await showsInWindows(t, c, windows, from(3, 52));
   await c.page.context().pages().at(-1).close();
   await show(c, windows.html('new'));
@@ -326,7 +346,7 @@ test('the pane opens right of the Session, half as wide, and leaves the keyboard
   t.true(Math.abs(pane.width - before.width / 2) < 30, `the pane is ${pane.width} of ${before.width} wide`);
   t.true(pane.top < session.top + 40 && pane.bottom > session.bottom - 5, 'the page fills the pane below its tab');
   await keys(c, 'abc');
-  t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().at(-1).trim()), 'abc');
+  await typed(t, c, 'abc');
 });
 
 test('the pane opens left of SI Stack', async (t) => {
@@ -413,11 +433,10 @@ test('a box appears below the output so far and keeps its place when more follow
   await run(c, `⎕←'aa' ⋄ ${page(block('40px'))} ⋄ ⎕←'bb' ⋄ ${page(block('90px'))} ⋄ ⎕←'cc'`);
   await wait(c, () => document.querySelectorAll('.html_box').length === 2, 'Two boxes did not appear');
   await measured(c);
-  const shown = await columnFrom(t, c, 'aa');
-  t.deepEqual(shown.map((x) => x.item), ['aa', 'BOX', 'bb', 'BOX', 'cc', '']);
+  const shown = await drawn(t, c, 'aa', ['aa', 'BOX', 'bb', 'BOX', 'cc', '']);
   t.true(shown[1].height < shown[3].height, 'the boxes are in the order of the pages');
   await run(c, "⎕←'dd'");
-  t.deepEqual(await items(t, c, 'aa'), ['aa', 'BOX', 'bb', 'BOX', 'cc', "⎕←'dd'", 'dd', '']);
+  await drawn(t, c, 'aa', ['aa', 'BOX', 'bb', 'BOX', 'cc', "⎕←'dd'", 'dd', '']);
 });
 
 test('a box that appears while a line is being typed goes above that line', async (t) => {
@@ -429,10 +448,10 @@ test('a box that appears while a line is being typed goes above that line', asyn
   await keys(c, 'abc');
   t.is(await count(c, FRAME.session), 0, 'the line is typed before the page arrives');
   await measured(c);
-  t.deepEqual(await items(t, c, line), [line, 'BOX', 'abc']);
+  await drawn(t, c, line, [line, 'BOX', 'abc']);
   await keys(c, 'def');
   await wait(c, () => D.ide.wins[0].dom.querySelector('.view-lines').textContent.includes('abcdef'), 'The text is not shown');
-  t.deepEqual(await items(t, c, line), [line, 'BOX', 'abcdef']);
+  await drawn(t, c, line, [line, 'BOX', 'abcdef']);
 });
 
 test('Clear Visible History removes the boxes, with or without text above them', async (t) => {
@@ -462,9 +481,10 @@ test('the log size limit removes a box together with the lines above it', async 
 });
 
 test('the Session keeps the latest 50 boxes', async (t) => {
+  t.timeout(MANY_TEST);
   const c = t.context.app.client;
   await choose(c, 'session');
-  await run(c, "{}{⎕←'n',⍕⍵ ⋄ (3500⌶)'text'}¨⍳55");
+  await run(c, "{}{⎕←'n',⍕⍵ ⋄ (3500⌶)'text'}¨⍳55", MANY);
   const after = async (text) => {
     await measured(c);
     await c.execute((x) => {

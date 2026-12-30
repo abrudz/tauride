@@ -40,17 +40,6 @@ function load() {
     refreshInlineTracingMenu() {},
     refreshOutputCommandMenu() {},
     wins: {},
-    outputCommands: {
-      BXO: ']box off',
-      BXMAX: ']box on -style=max',
-      BXQ: ']box ?',
-      BXH: ']box -??',
-      RWW: ']rows on -style=wrap',
-      RWFO: ']rows on -fold=off',
-      RWF0: ']rows on -fold=0',
-      RWQ: ']rows ?',
-      RWH: ']rows -??',
-    },
   };
   const context = vm.createContext({
     D,
@@ -195,57 +184,85 @@ function server(api) {
   return { handlers, broadcasts };
 }
 
-test('output commands use authoritative ready state without requiring an inline tracer', () => {
-  const api = load(); const se = session(api); setupSend(api);
-  assert.equal(typeof api.ide.canRunOutputCommand, 'function');
-  assert.equal(typeof api.ide.runOutputCommand, 'function');
-  assert.equal(api.ide.canRunOutputCommand(), true);
-  const reject = () => {
-    const before = plain(se.me.getValue());
-    api.ide.runOutputCommand('BXMAX', se.me);
-    assert.equal(api.sent.length, 0, 'the unavailable dispatcher never sends Execute');
-    assert.ok(!se.preserveDraft, 'rejection never changes preservation');
-    assert.equal(se.me.getValue(), before);
-  };
-  for (const type of [0, 2, 3, 4, 5, 99]) {
-    api.ide.promptType = type; assert.equal(api.ide.canRunOutputCommand(), false); reject();
+// A command of Ride's own that prints in the Session, as inline inspection does.
+const print = (api, text) => {
+  api.ide.wins[0].preserveDraft = true;
+  api.D.send('Execute', { text: `${text}\n`, trace: 0 });
+};
+
+test('expressions can run silently only at the ready prompt of a connected, idle interpreter', () => {
+  const api = load(); session(api);
+  const can = () => api.ide.canRunOutputCommand();
+  assert.equal(can(), true);
+  for (const [name, values] of Object.entries({
+    promptType: [0, 2, 3, 4, 5, 99],
+    inputOperation: [{}],
+    inlineInspection: [{}],
+    pending: [['later']],
+    promptReceived: [false],
+    connected: [false],
+    dead: [true],
+    quiescent: [() => false],
+  })) {
+    const usual = api.ide[name];
+    values.forEach((value) => {
+      api.ide[name] = value;
+      assert.equal(can(), false, `${name} ${JSON.stringify(value)}`);
+    });
+    api.ide[name] = usual;
+    assert.equal(can(), true);
   }
-  api.ide.promptType = 1;
-  for (const property of ['inputOperation', 'inlineInspection']) {
-    api.ide[property] = {};
-    assert.equal(api.ide.canRunOutputCommand(), false);
-    reject();
-    api.ide[property] = null;
-  }
-  api.ide.pending = ['later']; reject(); api.ide.pending = [];
-  api.ide.promptReceived = false; reject(); api.ide.promptReceived = true;
-  api.ide.connected = false; reject(); api.ide.connected = true;
-  api.ide.dead = true; reject(); api.ide.dead = false;
-  api.ide.quiescent = () => false; reject(); api.ide.quiescent = () => true;
-  api.ide.runOutputCommand('constructor', se.me);
-  api.ide.runOutputCommand('unknown', se.me);
-  assert.equal(api.sent.length, 0, 'only registered output command codes are accepted');
 });
 
-test('output dispatch sends the exact registered command and refuses an overlapping operation', () => {
-  for (const [code, text] of Object.entries(load().D.outputCommands)) {
-    const api = load(); const se = session(api); setupSend(api);
-    assert.equal(typeof api.ide.runOutputCommand, 'function');
-    api.ide.runOutputCommand(code, se.me);
-    assert.deepEqual(api.sent, [['Execute', { text: `${text}\n`, trace: 0 }]]);
-    assert.equal(se.preserveDraft, true);
-    api.ide.runOutputCommand('BXO', se.me);
-    assert.equal(api.sent.length, 1);
-    assert.deepEqual(Array.from(api.ide.pending), []);
+test('output of another thread keeps the draft, modified history and selections', () => {
+  const api = load(); const se = session(api);
+  se.me.setSelections([new api.Selection(1, 3, 1, 10), new api.Selection(3, 19, 3, 10)]);
+  se.add([{ text: 'from a ', type: 1 }]);
+  se.add([{ text: 'thread\n', type: 1 }]);
+  assert.deepEqual(se.me.getValue().split('\n'), [
+    '      changed history', '2', 'from a thread', '      ⍝ unsent draft',
+  ]);
+  assert.deepEqual(se.me.getSelections().map((x) => [
+    x.selectionStartLineNumber, x.selectionStartColumn, x.positionLineNumber, x.positionColumn,
+  ]), [[1, 3, 1, 10], [4, 19, 4, 10]]);
+  assert.deepEqual(plain(se.dirty), { 1: '      1+1', 4: '      ' });
+});
+
+test('a repeated ready prompt, as after output of another thread, leaves the caret and selection', () => {
+  const api = load(); const se = session(api);
+  const before = plain(se.me.getSelections());
+  promptHandler(api, se)({ type: 1 });
+  assert.deepEqual(plain(se.me.getSelections()), before);
+  assert.equal(se.me.getValue().split('\n').at(-1), '      ⍝ unsent draft');
+});
+
+test('a line that opens multi-line input is followed by the new input line at once', () => {
+  for (const text of ['      ', '[1]  ']) {
+    const api = load(); const se = session(api, false); setupSend(api);
+    se.me.setSelections([new api.Selection(3, 7, 3, 7)]);
+    api.D.send('Execute', { text: '      opens\n', trace: 0 });
+    se.add([{ text: '      opens\n', type: 14 }]);
+    se.add([{ text, type: 1, group: 1 }]);
+    assert.deepEqual(se.me.getValue().split('\n'), ['      1+1', '2', '      opens', text]);
+    const at = se.me.getPosition();
+    assert.deepEqual([at.lineNumber, at.column], [4, text.length + 1]);
   }
+});
+
+test('output of another thread leaves an empty prompt clean', () => {
+  const api = load(); const se = session(api, false);
+  se.me.setSelections([new api.Selection(3, 7, 3, 7)]);
+  se.add([{ text: 'from a thread\n', type: 1 }]);
+  assert.deepEqual(se.me.getValue().split('\n'), ['      1+1', '2', 'from a thread', '      ']);
+  assert.deepEqual([se.me.getPosition().lineNumber, se.me.getPosition().column], [4, 7]);
+  assert.deepEqual(plain(se.dirty), {});
 });
 
 for (const echo of ['EchoInput', 'AppendSessionOutput']) {
   test(`${echo} output settings preserve draft, modified history, partial query/help output and selections`, () => {
     const api = load(); const se = session(api); setupSend(api);
     se.me.setSelections([new api.Selection(1, 3, 1, 10), new api.Selection(3, 19, 3, 10)]);
-    assert.equal(typeof api.ide.runOutputCommand, 'function');
-    api.ide.runOutputCommand('BXQ', se.me);
+    print(api, ']box ?');
     const prompt = promptHandler(api, se);
     prompt({ type: 0 });
     if (echo === 'EchoInput') api.handler('EchoInput', 'GotoWindow')({ input: ']box ?\n' });
@@ -273,7 +290,7 @@ for (const historySelection of [false, true]) {
     const api = load(); const se = session(api, false); setupSend(api);
     se.me.setSelections(historySelection
       ? [new api.Selection(1, 10, 1, 7)] : [new api.Selection(3, 7, 3, 7)]);
-    api.ide.runOutputCommand('BXMAX', se.me);
+    print(api, ']box on -style=max');
     const prompt = promptHandler(api, se);
     prompt({ type: 0 });
     se.add([{ text: ']box on -style=max\n', type: 14 }]);
@@ -295,7 +312,7 @@ for (const historySelection of [false, true]) {
 test('clean prompt remains separate from partial and chunked command output', () => {
   const api = load(); const se = session(api, false); setupSend(api);
   se.me.setSelections([new api.Selection(3, 7, 3, 7)]);
-  api.ide.runOutputCommand('BXQ', se.me);
+  print(api, ']box ?');
   const prompt = promptHandler(api, se);
   prompt({ type: 0 });
   se.add([{ text: ']box ?\n', type: 14 }]);
@@ -325,8 +342,7 @@ test('generic preservation releases on ready or unexpected input prompts without
 
 test('output command failure retains canonical error output and releases preservation on prompt return', () => {
   const api = load(); const se = session(api); setupSend(api);
-  assert.equal(typeof api.ide.runOutputCommand, 'function');
-  api.ide.runOutputCommand('BXMAX', se.me);
+  print(api, ']box on -style=max');
   const prompt = promptHandler(api, se);
   prompt({ type: 0 });
   se.add([{ text: 'command unavailable\n', type: 5 }]);
@@ -337,41 +353,20 @@ test('output command failure retains canonical error output and releases preserv
   assert.ok(!se.preserveDraft);
   api.ide.updTitle = () => {};
   api.ide.dom = { classList: { add() {} } }; se.die = () => {};
-  api.ide.runOutputCommand('RWQ', se.me);
+  print(api, ']rows ?');
   api.ide.die();
   assert.ok(!se.preserveDraft);
   assert.equal(api.ide.canRunOutputCommand(), false);
 });
 
-test('floating output requests reach only the owning server and are rechecked against real prompt state', () => {
-  const api = load(); const se = session(api); setupSend(api); const own = server(api);
-  const proxy = new api.D.IPC_WindowProxy(50, {}); proxy.id = 7; api.ide.wins[7] = proxy;
+test('a floating window is not ready until its main window has said so', () => {
+  const api = load();
   const floating = Object.assign(Object.create(api.D.IDE.prototype), {
-    floating: true,
-    connected: true,
-    promptType: 1,
-    wins: { 7: { id: 7 } },
-    ipc: { emit: (...args) => api.emitted.push(plain(args)) },
+    floating: true, connected: true, promptType: 1,
   });
-  const me = { dyalogCmds: floating.wins[7] };
-  assert.equal(typeof floating.runOutputCommand, 'function');
-  assert.equal(floating.canRunOutputCommand(), false, 'initial floating ready state is not authoritative');
-  floating.runOutputCommand('RWW', me);
-  assert.deepEqual(api.emitted, [['runOutputCommand', ['RWW', 7]]]);
-  assert.equal(api.sent.length, 0);
-  assert.equal(typeof own.handlers.runOutputCommand, 'function');
-  api.ide.promptType = 4;
-  own.handlers.runOutputCommand(['RWW', 7]);
-  assert.equal(api.sent.length, 0);
-  assert.ok(!se.preserveDraft);
-  api.ide.promptType = 1;
-  own.handlers.runOutputCommand(['RWW', 7]);
-  assert.deepEqual(api.sent, [['Execute', { text: ']rows on -style=wrap\n', trace: 0 }]]);
-  const other = load(); session(other); setupSend(other);
-  assert.equal(other.sent.length, 0, 'another session receives no command');
-  api.ide.inputOperation = null; se.preserveDraft = false;
-  own.handlers.runOutputCommand(['BXO', 99]);
-  assert.equal(api.sent.length, 1, 'closed or unknown floating panes cannot send commands');
+  assert.equal(floating.canRunOutputCommand(), false);
+  floating.outputCommandAvailable = true;
+  assert.equal(floating.canRunOutputCommand(), true);
 });
 
 test('output menu readiness refreshes when inline readiness is unchanged', () => {

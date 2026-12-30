@@ -26,11 +26,17 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   outline: 2px solid @THEME_FOCUS;
   outline-offset: 1px;
 }
-// The button that carries out the dialog's action.
+// The button that Enter presses has the colours of the others, and a line inside its edge. While
+// it has the focus, the outline shows that, and a shadow draws the line.
 #cn_go, .dlg_btns button.default {
-  background: @THEME_ACTION;
-  color: @THEME_ACTION_FG;
-  &:hover { background: lighten(@THEME_ACTION, 8%); color: @THEME_ACTION_FG; }
+  outline: 0.3ch solid currentColor;
+  outline-offset: -0.5ch;
+  &:focus-visible {
+    outline: 2px solid @THEME_FOCUS;
+    outline-offset: 1px;
+    box-shadow: inset 0 0 0 0.2ch @BUTTON_BG_COL, inset 0 0 0 0.5ch currentColor;
+    &:hover { box-shadow: inset 0 0 0 0.2ch @BUTTON_HOVER_BG, inset 0 0 0 0.5ch currentColor; }
+  }
 }
 input+label{
   cursor: pointer;

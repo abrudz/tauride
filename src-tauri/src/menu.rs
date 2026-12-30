@@ -198,19 +198,18 @@ fn focused_edit_command(id: &str) -> Option<&str> {
 /// The Integration menu's level radio items and Confirm Each Action.
 const INTEGRATION_COMMANDS: &[&str] = &["AGN", "AGR", "AGF", "AGK"];
 const INLINE_INSPECTIONS: &[&str] = &["ITL", "ITF", "ITR", "ITA", "ITRES", "ITPL", "ITPF", "ITPR", "ITPA"];
-const OUTPUT_COMMANDS: &[&str] = &["BXQ", "BXH", "RWQ", "RWH"];
-/// What greys with the output commands: those and the =SILEX items.
-const OUTPUT_GREYED: &[&str] = &["BXQ", "BXH", "RWQ", "RWH", "SILEX"];
+/// What greys while the interpreter cannot run an expression silently.
+const OUTPUT_GREYED: &[&str] = &["SILEX"];
 
 fn session_menu_command(id: &str) -> Option<&str> {
     if !id.starts_with("app:") { return None; }
     let command = id.rsplit(':').next()?;
     (["AGC", "AGO", "TTB", "IT"].contains(&command)
-        || INLINE_INSPECTIONS.contains(&command) || OUTPUT_COMMANDS.contains(&command)
+        || INLINE_INSPECTIONS.contains(&command)
         || INTEGRATION_COMMANDS.contains(&command)).then_some(command)
 }
 
-/// A =SILEX menu item greys with the output commands, but its click stays
+/// A =SILEX menu item greys as session commands do, but its click stays
 /// with the window that installed the menu: only that window holds its
 /// expression, so it is not a session command.
 fn greyed_command(id: &str) -> Option<&str> {
@@ -364,7 +363,7 @@ mod tests {
     #[test]
     fn helper_menus_release_inline_and_output_accelerators_in_nested_custom_menus() {
         let commands: Vec<_> = ["FX", "SI", "SC", "RP", "QCP", "TGC", "RD", "IT", "AGC", "AGO", "TTB"]
-            .into_iter().chain(INLINE_INSPECTIONS.iter().copied()).chain(OUTPUT_COMMANDS.iter().copied())
+            .into_iter().chain(INLINE_INSPECTIONS.iter().copied())
             .chain(INTEGRATION_COMMANDS.iter().copied()).collect();
         for page in ["http://tauri.localhost/index.html?type=other", "http://tauri.localhost/about.html",
             "http://tauri.localhost/log.html", "http://tauri.localhost/index.html?type=editor&winId=12"] {
@@ -428,25 +427,13 @@ mod tests {
     }
 
     #[test]
-    fn output_commands_route_semantically_regardless_of_installing_session() {
-        for command in ["BXQ", "BXH", "RWQ", "RWH"] {
-            for owner in ["main", "w1000001", "w1000012"] {
-                assert_eq!(session_menu_command(&format!("app:{owner}:42:3:1:{command}")), Some(command));
-            }
-        }
-        assert_eq!(session_menu_command("app:main:1:0:BXMIN"), None);
-        assert_eq!(session_menu_command("ctx:2:0:BXQ"), None);
-    }
-
-    #[test]
-    fn silex_items_grey_with_output_commands_but_click_in_their_own_window() {
+    fn silex_items_grey_like_session_commands_but_click_in_their_own_window() {
         for owner in ["main", "w1000001"] {
             let id = format!("app:{owner}:42:3:1:SILEX");
             assert_eq!(session_menu_command(&id), None);
             assert_eq!(greyed_command(&id), Some("SILEX"));
         }
         assert_eq!(greyed_command("ctx:2:0:SILEX"), None);
-        assert_eq!(greyed_command("app:main:1:0:BXQ"), Some("BXQ"));
     }
 
     #[test]
@@ -533,7 +520,7 @@ mod tests {
         let session = events(&app, "ride-session-menu");
         let other = events(&app, "ride-diagnostic-menu");
         for id in [
-            "app:main:3:FX", "app:main:3:SI", "app:main:3:AGC", "app:main:3:ITL", "app:main:3:BXQ",
+            "app:main:3:FX", "app:main:3:SI", "app:main:3:AGC", "app:main:3:ITL",
             "app:main:3:SILEX", "app:main:3:CVH", "app:main:3:SC",
         ] {
             on_event(app.handle(), id);
