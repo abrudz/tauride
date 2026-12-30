@@ -11,6 +11,7 @@
   }) => ({
     InterpreterStatus(x) {
       if (ide.dead) return;
+      ide.statusKnown = true;
       if (ide.hasSubscribe && (D.prf.sbar() || /\{TID\}/i.test(D.prf.title()))
         && Object.prototype.hasOwnProperty.call(x, 'TID')) {
         const threadId = Number.isInteger(x.TID) && x.TID >= 0 ? x.TID : undefined;
@@ -103,6 +104,7 @@
     },
     SetPromptType(x) {
       const t = x.type;
+      ide.quitTracer = null; // the next tracer belongs to something else
       if (t) ide.inputOperation = null;
       ide.promptType = t;
       ide.promptReceived = true;
@@ -145,6 +147,7 @@
       }
     },
     HadError() {
+      ide.quitTracer = null;
       // On error interpreter may open a new tracer window within a goldenlayout container
       // and if configured, code formatted by interpretter.
       // Each of these will set the focus on the new window,
@@ -170,7 +173,10 @@
         lines = x.result.map((t) => ({ text: `${t}\n`, group: 0, type: 0 }));
         if (lines[lines.length - 1].text === '\n') lines.pop();
       } else {
-        lines = x.result.map((l) => ({ text: `${l.text}\n`, group: l.group, type: l.type }));
+        // Without the empty input lines (type 14), as Ride runs one itself to get the status. Those
+        // that are part of a multi-line input belong to a group.
+        lines = x.result.filter((l) => l.type !== 14 || l.group || l.text.trim())
+          .map((l) => ({ text: `${l.text}\n`, group: l.group, type: l.type }));
       }
       ide.wins[0].add(D.silexCore.withoutSilent(lines), 2);
       // A line run before the log arrived has set it (see exec in src/ide.js).

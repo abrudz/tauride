@@ -1,3 +1,11 @@
+// `apl` is the font for APL code. Another one, chosen in Preferences, takes its place
+// (src/prf_col.js). `apl335` is its proportional counterpart, for names and messages.
+// Dyalog's web server knows .woff and .ttf files, but not .woff2.
+@font-face{font-family:'apl';   src:url('./fonts/APL387.woff')format('woff')}
+@font-face{font-family:'apl335';src:url('./fonts/APL335.woff')format('woff')}
+// Browser-only Ride loads all fonts of the page before it connects (src/init.js). This one is
+// for a later choice of APL385, as no file can be fetched then.
+@font-face{font-family:'apl385';src:url('./fonts/Apl385.woff')format('woff')}
 @font-face{font-family:'Roboto';src:url('./fonts/Roboto-Thin.ttf')format('truetype');           font-weight:100;font-style:normal}
 @font-face{font-family:'Roboto';src:url('./fonts/Roboto-ThinItalic.ttf')format('truetype');     font-weight:100;font-style:italic}
 @font-face{font-family:'Roboto';src:url('./fonts/Roboto-Light.ttf')format('truetype');          font-weight:300;font-style:normal}

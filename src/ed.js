@@ -30,6 +30,7 @@ D.Ed = function Ed(ide, opts) { // constructor
   ed.trace = new Set();
   ed.isCode = 1;
   ed.kind = 'code'; // or 'aplan' (array notation) or 'data'
+  ed.hasStops = true;
   ed.isModified = false;
   ed.isReadOnly = !1;
   ed.isReadOnlyEntity = !1;
@@ -316,7 +317,7 @@ D.Ed.prototype = {
   setBP(x) { // update the display of breakpoints
     const ed = this;
     ed.breakpoints = !!x;
-    ed.me.updateOptions({ glyphMargin: ed.isCode && ed.breakpoints });
+    ed.me.updateOptions({ glyphMargin: ed.hasStops && ed.breakpoints });
   },
   lineNumChars() {
     return this.isScript && D.prf.lineNums() && D.prf.fnLineNums() ? 13 : 5;
@@ -501,6 +502,7 @@ D.Ed.prototype = {
     else ed.kind = ed.isCode && !unscripted ? 'code' : 'data';
     ed.dom.classList.toggle('ed_aplan', ed.kind === 'aplan');
     ed.dom.classList.toggle('ed_data', ed.kind === 'data');
+    ed.hasStops = ed.isCode && !isAplan; // only lines that run can stop, be traced or be monitored
     model.setValue(ed.oText);
     if (/(\.|\\|\/)/.test(ee.name)) {
       me.setModel(monaco.editor.createModel(ed.oText, null, monaco.Uri.file(ee.name)));
@@ -908,7 +910,7 @@ D.Ed.prototype = {
   // and when the interpreter is ready while it has the focus.
   askMarks() {
     const ed = this;
-    if (!ed.marksCanDiffer || !ed.isCode) return;
+    if (!ed.marksCanDiffer || !ed.hasStops) return;
     ed.marksCanDiffer = false;
     ed.askedMarks = ed.oMarks;
     ed.ide.silexFor(ed.id, 'gotMarks', D.ideCore.getMarks(ed.object()));

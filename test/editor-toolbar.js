@@ -126,7 +126,7 @@ test('the toolbar shows the buttons for what is in the editor', async (t) => {
   await open(c, ')ED ns');
   t.is(await buttons(c), 'FX JBK EDA | SC MNU', 'a namespace without a script');
   await trace(c, 'foo 1');
-  t.is(await buttons(c), 'ER TC BK FD BH RM MA | ED | QT WI | TCP BP MTP CBP | SC MNU');
+  t.is(await buttons(c), 'ER TC BK FD BH RM MA | ED | QT WI SI | TCP BP MTP CBP | SC MNU');
 });
 
 test('the toggle buttons show the marks of the current line, and saving sets them', async (t) => {
