@@ -261,7 +261,9 @@ The tooltip showing keyboard shortcuts for command codes (obtained by positionin
 
 ### Style Tab
 
-Allows customisation of the syntax colouring. Several schemes are provided, any of which can be used as they are or further customised.
+Allows customisation of the APL font and of the syntax colouring. Several schemes are provided, any of which can be used as they are or further customised.
+
+The **APL font** field selects the font for code. APL387 Unicode, which is the default, and APL385 Unicode are part of Ride. The desktop app also lists the installed fonts that have all APL characters in one width. To use another font, select **Other…** and enter its name.
 
 ---
 **To change the syntax colouring to a predefined scheme**
