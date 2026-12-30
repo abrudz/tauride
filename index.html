@@ -431,7 +431,7 @@
         </g>
       </svg>
     </a>
-    <a href=# class='tb_btn tb_WI tc_only' title='Interrupt'>
+    <a href=# class='tb_btn tb_WI tc_only' title='Weak interrupt'>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
         <g id="level-1">
           <g class="cls-1">
@@ -441,6 +441,9 @@
           <path fill="currentColor" class="light" d="M12.5,3h-3L9,3.5v9l.5.5h3l.5-.5v-9ZM12,12H10V4h2ZM6.5,3h-3L3,3.5v9l.5.5h3l.5-.5v-9ZM6,12H4V4H6Z" />
         </g>
       </svg>
+    </a>
+    <a href=# class='tb_btn tb_SI tc_only' title='Strong interrupt'>
+      <span class="fas fa-hand-paper" data-fa-transform="shrink-2"></span>
     </a>
     <a href=# class='tb_btn tb_CBP code_only' title='Clear stops for this object'>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
@@ -504,6 +507,33 @@
   <div id=threads hidden></div>
 </div>
 <div id=sistack_pane class=debug_pane hidden>
+  <div class=toolbar>
+    <a href=# class='tb_btn tb_SIC' title='Clear stack'>
+      <span class="fas fa-trash-alt" data-fa-transform="shrink-2"></span>
+    </a>
+    <a href=# class='tb_btn tb_QT' title='Quit top function'>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+        <g id="level-1">
+          <path fill="currentColor" d="M7.854,7.146l-.708.708L2,2.707V6H1V1.5L1.5,1H6V2H2.707Z" />
+          <path fill="currentColor" d="M12.5,10.5a2,2,0,1,1-2,2A2,2,0,0,1,12.5,10.5Z" />
+        </g>
+      </svg>
+    </a>
+    <a href=# class='tb_btn tb_WI' title='Weak interrupt'>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+        <g id="level-1">
+          <g class="cls-1">
+            <path fill="currentColor" d="M6.5,3.5v9h-3v-9Z" />
+            <path fill="currentColor" d="M12.5,3.5v9h-3v-9Z" />
+          </g>
+          <path fill="currentColor" class="light" d="M12.5,3h-3L9,3.5v9l.5.5h3l.5-.5v-9ZM12,12H10V4h2ZM6.5,3h-3L3,3.5v9l.5.5h3l.5-.5v-9ZM6,12H4V4H6Z" />
+        </g>
+      </svg>
+    </a>
+    <a href=# class='tb_btn tb_SI' title='Strong interrupt'>
+      <span class="fas fa-hand-paper" data-fa-transform="shrink-2"></span>
+    </a>
+  </div>
   <div id=sistack hidden></div>
 </div>
 <div id=gst hidden><!--Getting Started, src/gst.js-->

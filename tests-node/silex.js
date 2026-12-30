@@ -253,6 +253,35 @@ test('a query after SetThread runs without waiting for a prompt', () => {
   assert.deepEqual(sent.map(([n]) => n), ['SetThread', 'Execute']);
 });
 
+test('a system command can run at ⎕ input, and the IDE gets the new prompt', async () => {
+  const { s, sent } = fake(2);
+  const p = s.run(')SIC', { raw: true, atQuad: true });
+  assert.deepEqual(sent.map(([n]) => n), ['Execute']);
+  assert.ok(s.filter('AppendSessionOutput', echo(sent)));
+  assert.ok(s.filter('SetPromptType', { type: 0 }));
+  assert.equal(s.filter('SetPromptType', { type: 1 }), false);
+  assert.equal(await p, undefined);
+});
+
+test('other queries wait during ⎕ input, and all of them during other input', () => {
+  const sentAt = (prompt, options) => {
+    const { s, sent } = fake(prompt);
+    s.run('1', options);
+    return sent.length;
+  };
+  assert.deepEqual([2, 3, 4].map((x) => sentAt(x)), [0, 0, 0]);
+  assert.deepEqual([3, 4].map((x) => sentAt(x, { raw: true, atQuad: true })), [0, 0]);
+});
+
+for (const name of ['TraceForward', 'TraceBackward', 'SetSIStack', 'Cutback']) {
+  test(`a query after ${name}, which gets no prompt, runs without waiting for one`, () => {
+    const { s, sent } = fake();
+    s.send(name, { win: 1 });
+    s.run('1');
+    assert.deepEqual(sent.map(([n]) => n), [name, 'Execute']);
+  });
+}
+
 // While threads are suspended the interpreter sends a ready prompt where the busy
 // one belongs, before the expression runs (#323).
 test('a ready prompt in place of the busy one does not end the query', async () => {

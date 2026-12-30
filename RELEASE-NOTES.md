@@ -15,6 +15,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - APL387 Unicode is the default APL font, and its proportional variant APL335 Unicode is used for tab titles, the Workspace Explorer, the Threads and SI Stack panes and the integration warning. APL385 Unicode can still be chosen in Preferences > Style, now also in a browser. † [Tauride #405](https://github.com/xpqz/tauride/issues/405)
 - Threads and SI Stack are separate panes, replacing the Debug pane. † [Ride #1030](https://github.com/Dyalog/ride/issues/1030), [Tauride #97](https://github.com/xpqz/tauride/issues/97), [Tauride #329](https://github.com/xpqz/tauride/issues/329)
 - File > New Item… asks for a name and a type, and opens the editor. [Ride #1071](https://github.com/Dyalog/ride/issues/1071) *(partly)*, [Tauride #185](https://github.com/xpqz/tauride/issues/185)
+- The SI Stack pane has buttons to clear the stack, quit the function, and interrupt weakly or strongly. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
 - File > Link Folder… links a folder to the workspace. [Ride #1071](https://github.com/Dyalog/ride/issues/1071) *(partly)*, [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - Menu items and PF keys can run APL without showing it in the session, with `=SILEX(expr)` and `<SILEX(expr)>`. [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - View > Boxing and View > Rows set the `]box` and `]rows` options. [Tauride #123](https://github.com/xpqz/tauride/issues/123)
@@ -116,6 +117,8 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - A key pressed while the tracer opens is no longer lost. [Tauride #233](https://github.com/xpqz/tauride/issues/233)
 - Tracer tabs name their thread, and clicking one asks the interpreter to switch to it. The switch itself waits for an interpreter fix. † [Tauride #307](https://github.com/xpqz/tauride/issues/307)
 - Stop, trace and monitor points, and the marks in the margin of the Session, scale with the font size. † [Tauride #379](https://github.com/xpqz/tauride/issues/379)
+- Interrupt in the toolbar of the tracer works while something runs, and there is a button for a strong interrupt too. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
+- Strong interrupt at `⍞` input asks for an answer if the interpreter is on Windows, where an interrupt cannot end the input. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
 
 ## Panes, focus and windows
 
@@ -196,6 +199,7 @@ These mostly concern the new desktop shell, the Monaco upgrade or features that 
 - Silent expressions, such as those of menu items, no longer show in the Session after a reconnection. † [Tauride #381](https://github.com/xpqz/tauride/issues/381)
 
 Explain Last Error ([Tauride #145](https://github.com/xpqz/tauride/issues/145)) was added after 4.8.4 and removed before 4.8.5 ([Tauride #228](https://github.com/xpqz/tauride/issues/228)), so no release contains it.
+- Silent expressions, such as those of menu items, no longer wait for the next line after a line was skipped in the tracer or the SI Stack was clicked. † [Tauride #369](https://github.com/xpqz/tauride/issues/369)
 
 ## Testing
 
