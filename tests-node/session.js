@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const test = require('node:test');
 const vm = require('node:vm');
 const ideCore = require('../src/ide_core');
+const silexCore = require('../src/silex');
 
 const source = fs.readFileSync('src/ide.js', 'utf8');
 const extract = (start, end) => source.slice(
@@ -174,7 +175,7 @@ test('an interrupted transfer retains cleanup until it is sent', () => {
 test('the replayed log leaves out empty input lines, but not those of a multi-line input', () => {
   const added = [];
   const ide = { wins: [{ add: (lines) => added.push(...lines.map((l) => l.text)) }] };
-  const { ReplyGetLog: reply } = ideCore.sessionHandlers({ ide, D: {}, eachWin() {} });
+  const { ReplyGetLog: reply } = ideCore.sessionHandlers({ ide, D: { silexCore }, eachWin() {} });
   const line = (text, type, group = 0) => ({ text, type, group });
   reply({
     result: [

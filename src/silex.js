@@ -36,8 +36,11 @@
     const changed = io.changed || (() => {});
     let was = false;
     let sending = false; // inside our own io.send
+    const running = () => !!cur || queue.length > 0;
+    // Background queries do not count: Ride stays ready, and what the user sends is held.
+    const busy = () => [cur, ...queue].some((x) => x && !x.background);
     const report = () => {
-      const b = !!cur || queue.length > 0;
+      const b = busy();
       if (b !== was) { was = b; changed(b); }
     };
 
@@ -163,6 +166,7 @@
 
     // opts.raw: send expr as typed, for system commands that cannot run in
     // the wrapper; it resolves undefined, or rejects with its first error line.
+    // opts.background: a query that the user has not asked for, which does not show as busy.
     function run(expr, opts = {}) {
       if (io.supported && !io.supported()) {
         return Promise.reject(new Error('silex: needs a Dyalog 18.0 or later Unicode interpreter'));
@@ -170,7 +174,12 @@
       if (/[\r\n]/.test(expr)) return Promise.reject(new Error('silex: expression must be one line'));
       return new Promise((resolve, reject) => {
         queue.push({
-          tag: (io.tag || randomTag)(), expr, raw: !!opts.raw, resolve, reject,
+          tag: (io.tag || randomTag)(),
+          expr,
+          raw: !!opts.raw,
+          background: !!opts.background,
+          resolve,
+          reject,
         });
         report();
         pump();
@@ -195,7 +204,7 @@
     }
 
     return {
-      run, filter, handled, send, cancel, claims, busy: () => !!cur || queue.length > 0,
+      run, filter, handled, send, cancel, claims, busy, running, holds: () => !!cur,
     };
   }
 
