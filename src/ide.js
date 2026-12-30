@@ -1053,6 +1053,9 @@ D.IDE = function IDE(opts = {}) {
     // A dialog that was opened in the meantime keeps the keyboard.
     const active = document.activeElement;
     if (active && active !== document.body && !I.ide.contains(active)) return;
+    // So does a box inside an editor, such as Find or the command palette.
+    const hasBox = ({ me }) => me && me.hasWidgetFocus() && !me.hasTextFocus();
+    if (Object.values(ide.wins).some(hasBox)) return;
     const focused = ide.focusedWin;
     const w = focused && ide.wins[focused.id] === focused ? focused : ide.getMRUWin();
     w && w.focus();
