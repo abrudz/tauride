@@ -197,20 +197,69 @@ for (const [action, act] of [
   });
 }
 
-tauriTest('Wrap shows long messages whole, and Find marks a match where it is', async (t) => {
+tauriTest('scrolling up just after the log went to its end turns Auto-scroll off', async (t) => {
   const c = t.context.app.client;
   const main = await c.getWindowHandle();
   const log = await openLog(c);
-  await run(c, main, log, [`⍴'${'abcdefghi '.repeat(40)}NEEDLE${' jihgfedcba'.repeat(5)}'`]);
-  await shows(c, 'NEEDLE');
-  const sideways = () => c.execute(() => {
-    const field = document.querySelector('textarea[readonly]');
-    return field.scrollWidth - field.clientWidth;
+  await run(c, main, log, many(20));
+  await shows(c, '119\\n');
+  await click(c, 'Auto-scroll');
+  await c.execute(() => { document.querySelector('textarea[readonly]').scrollTop = 0; });
+  await c.pause(200); // the log hears of a scroll a frame later
+  await c.execute(() => {
+    document.getElementById('log_auto_scroll').click();
+    document.querySelector('textarea[readonly]').scrollTop -= 60;
   });
-  t.true(await sideways() > 100);
+  await c.waitUntil(async () => !(await ticked(c, 'Auto-scroll')), { timeout: TIMEOUT, timeoutMsg: 'Auto-scroll is still on' });
+  t.pass();
+});
+
+tauriTest('Wrap keeps the message at the top in view, on and off', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  const log = await openLog(c);
+  await run(c, main, log, many(20));
+  await shows(c, '119\\n');
+  await click(c, 'Auto-scroll');
+  const { top } = await c.execute(() => {
+    const field = document.querySelector('textarea[readonly]');
+    const lines = field.value.split('\n');
+    const line = lines.findIndex((x) => x.includes('110\\n'));
+    field.scrollTop = Math.ceil((line * field.scrollHeight) / lines.length);
+    return { top: field.scrollTop };
+  });
+  t.true(top > 100, 'the messages do not fit');
+  await click(c, 'Wrap');
+  await click(c, 'Wrap');
+  const now = (await scroll(c)).top;
+  t.true(Math.abs(now - top) < 5, `the log was at ${top}px and is at ${now}px`);
+});
+
+const LONG = `⍴'${'abcdefghi '.repeat(40)}NEEDLE${' jihgfedcba'.repeat(5)}'`;
+const sideways = (c) => c.execute(() => {
+  const field = document.querySelector('textarea[readonly]');
+  return field.scrollWidth - field.clientWidth;
+});
+
+tauriTest('Wrap shows long messages whole', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  const log = await openLog(c);
+  await run(c, main, log, [LONG]);
+  await shows(c, 'NEEDLE');
+  t.true(await sideways(c) > 100);
   t.false(await ticked(c, 'Wrap'));
   await click(c, 'Wrap');
-  t.is(await sideways(), 0);
+  t.is(await sideways(c), 0);
+});
+
+tauriTest('Find marks a match in a wrapped message where it is', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  const log = await openLog(c);
+  await run(c, main, log, [LONG]);
+  await shows(c, 'NEEDLE');
+  await click(c, 'Wrap');
   await click(c, 'Find');
   await setFieldValue(c, await c.$('input[type=search]'), 'NEEDLE');
   const mark = await c.execute(() => {
