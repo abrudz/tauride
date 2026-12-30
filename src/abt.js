@@ -1,6 +1,15 @@
 // About dialog
 {
   let d;
+  const size = { w: 600, h: 450 }; // of the dialog in a browser, as last set with its edges
+  // Keeps the dialog within the browser window, to which the style sheet limits its size.
+  const fit = () => {
+    if (d.hidden) return;
+    const { innerWidth: w, innerHeight: h } = window;
+    d.style.left = `${Math.max(0, Math.min(d.offsetLeft, w - d.offsetWidth))}px`;
+    d.style.top = `${Math.max(0, Math.min(d.offsetTop, h - d.offsetHeight))}px`;
+    $(d).resizable('option', { minWidth: Math.min(470, w), minHeight: Math.min(310, h) });
+  };
 
   D.aboutDetails = function AboutDetails() {
     const v = D.versionInfo || {};
@@ -73,8 +82,15 @@
           }
           return !0;
         };
+        $(d).resizable({
+          handles: 'all',
+          containment: 'document',
+          stop: () => { size.w = d.offsetWidth; size.h = d.offsetHeight; },
+        });
+        window.addEventListener('resize', fit);
       }
-      D.util.dlg(d, { w: 600, h: 450 });
+      D.util.dlg(d, size);
+      fit();
       D.aboutDiagnostic.setText(details);
       I.abt_ta.focus();
     }

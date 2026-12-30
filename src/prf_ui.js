@@ -107,6 +107,7 @@
         t && (t.hidden = 1);
         document.title = t.innerText;
         d.style = 'width:100%;height:100%';
+        d.className = 'dlg floating';
         d.hidden = 0;
       }
     }
