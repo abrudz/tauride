@@ -121,8 +121,10 @@
         this.show([]);
       } else if (!D.ide.canRunOutputCommand()) say('warning', 'The Session is not at its prompt.');
       else {
-        D.silex('{⍺,≢⍵}⌸,⎕TPOOL', { quiet: true }).then(
-          (pool) => this.show(pool),
+        // The types come as text, as ⎕JSON can round the greatest number up to infinity.
+        const number = (type) => Number(type.replace(/¯/g, '-'));
+        D.silex('{⎕PP←17 ⋄ (⍕¨⍺),≢⍵}⌸,⎕TPOOL', { quiet: true }).then(
+          (pool) => this.show(pool.map(([type, count]) => [number(type), count])),
           (e) => say('error', e.message),
         );
       }

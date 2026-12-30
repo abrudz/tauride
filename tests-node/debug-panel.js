@@ -220,6 +220,7 @@ const tokenPool = ({
 };
 const settled = () => new Promise((resolve) => { setImmediate(resolve); });
 
+// The interpreter sends each type as text and each count as a number.
 const listed = async (pool) => {
   const api = tokenPool({ answer: Promise.resolve(pool) });
   api.tokens.refresh();
@@ -231,29 +232,27 @@ const listed = async (pool) => {
 
 test('the token pool lists how many tokens there are of each type', async () => {
   assert.match(tokenPool().I.tokens.innerHTML, /&lt;no tokens&gt;/);
-  const { rows, runs } = await listed([[1.1, 10], [2, 1], [-2, 1]]);
-  assert.deepEqual(JSON.parse(JSON.stringify(runs)), [['{⍺,≢⍵}⌸,⎕TPOOL', { quiet: true }]]);
+  const { rows, runs } = await listed([['1.1', 10], ['2', 1], ['¯2', 1]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(runs)), [['{⎕PP←17 ⋄ (⍕¨⍺),≢⍵}⌸,⎕TPOOL', { quiet: true }]]);
   assert.deepEqual(rows, [[' 1.1', '10 tokens'], [' 2', '1 token'], ['¯2', '1 token']]);
 });
 
 test('a token type and its negative are listed together, in the order in which ⎕TGET takes them', async () => {
-  const { rows } = await listed([[-3, 1], [10, 1], [-2, 1], [1, 1], [2, 1], [3, 1]]);
+  const { rows } = await listed(['¯3', '10', '¯2', '1', '2', '3'].map((type) => [type, 1]));
   assert.deepEqual(rows.map(([type]) => type.trim()), ['1', '2', '¯2', '3', '¯3', '10']);
 });
 
 test('token types are written as APL writes them with all digits', async () => {
-  const types = {
-    '¯1E30': -1e30,
-    '1E17': 1e17,
-    '1.2345678901234568E20': 123456789012345680000,
-    '¯1.7976931348623157E308': -Number.MAX_VALUE,
-    '¯10000000000000000': -1e16,
-    '99999999999999984': 99999999999999984,
-    '¯1.1': -1.1,
-  };
-  for (const [text, type] of Object.entries(types)) {
-    assert.equal((await listed([[type, 2]])).rows[0][0].trim(), text);
-  }
+  const types = [
+    '¯1E30', '1E17', '1.2345678901234568E20', '¯1.7976931348623157E308', '¯10000000000000000',
+    '99999999999999984', '¯1.1',
+  ];
+  for (const type of types) assert.equal((await listed([[type, 2]])).rows[0][0].trim(), type);
+});
+
+test('a token type has no more digits than it needs, whichever the interpreter sends', async () => {
+  const { rows } = await listed([['¯1.1000000000000001', 1], ['2.2999999999999998', 1]]);
+  assert.deepEqual(rows.map(([type]) => type.trim()), ['¯1.1', '2.3']);
 });
 
 test('only Refresh now says why the token pool cannot be read', async () => {
