@@ -91,4 +91,6 @@ if [ -n "$open_browser" ]; then
 fi
 echo "zf-start: serving $root/_/zf ($commit) at $url; )off to stop"
 cd "$copy"
+# Dyalog's launcher turns multi-line input off for a terminal session.
+export DYALOG_LINEEDITOR_MODE="${DYALOG_LINEEDITOR_MODE:-1}"
 ENABLE_CEF=0 RIDE_INIT="HTTP:$host:$port" exec "$copy/$(basename "$launcher")" +s -q
