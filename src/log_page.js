@@ -36,13 +36,26 @@ const nodeIpc = require('node-ipc').default;
     range.setStart(copy.firstChild, start);
     range.setEnd(copy.firstChild, end);
     const box = copy.getBoundingClientRect();
-    const part = range.getBoundingClientRect();
+    // For a range at the start of a line, WebKit can add an empty rectangle at the end of the line
+    // before it.
+    const rects = [...range.getClientRects()];
+    const parts = rects.filter((x) => x.width > 0);
+    if (!parts.length) parts.push(rects.at(-1) || box);
+    const top = Math.min(...parts.map((x) => x.top));
+    const left = Math.min(...parts.map((x) => x.left));
     return {
-      top: part.top - box.top, left: part.left - box.left, width: part.width, height: part.height,
+      top: top - box.top,
+      left: left - box.left,
+      width: Math.max(...parts.map((x) => x.right)) - left,
+      height: Math.max(...parts.map((x) => x.bottom)) - top,
     };
   };
 
-  const toEnd = () => { field.scrollTop = field.scrollHeight; };
+  let scrolledTo = 0;
+  const toEnd = () => {
+    field.scrollTop = field.scrollHeight;
+    scrolledTo = field.scrollTop;
+  };
   const firstInView = () => {
     let low = 0;
     let high = shown.length;
@@ -163,7 +176,6 @@ const nodeIpc = require('node-ipc').default;
   // The check mark says whether the next message scrolls the log. Reading or copying what is there
   // needs it to stand still, so scrolling up, selecting text and searching remove the check mark.
   const hold = () => { autoScroll.checked = false; };
-  let scrolledTo = 0;
   field.addEventListener('scroll', () => {
     const { scrollTop, scrollHeight, clientHeight } = field;
     if (scrollTop < scrolledTo && scrollHeight - clientHeight - scrollTop >= 3) hold();
