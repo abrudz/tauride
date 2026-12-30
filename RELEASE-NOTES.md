@@ -23,6 +23,8 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Inline tracing in the Action menu and the tracer's context menu. [Tauride #119](https://github.com/xpqz/tauride/issues/119)
 - The status bar names each input state, such as Ready, Busy or Enter text. [Ride #1339](https://github.com/Dyalog/ride/issues/1339), [Tauride #42](https://github.com/xpqz/tauride/issues/42)
 - An icon for each input state. † [Ride #1339](https://github.com/Dyalog/ride/issues/1339), [Tauride PR #330](https://github.com/xpqz/tauride/pull/330)
+- When a line gives an error, the lines below it that were to run with it can be kept for editing or run, instead of being discarded (Preferences > General). † [Tauride #435](https://github.com/xpqz/tauride/issues/435)
+- After lines that ran together, Backward (`<BK>`) starts with the last of them. † [Tauride #435](https://github.com/xpqz/tauride/issues/435)
 - `{TID}` in window captions shows the current thread. [Ride #1386](https://github.com/Dyalog/ride/issues/1386), [Tauride #46](https://github.com/xpqz/tauride/issues/46)
 - Copy and Find in the Protocol Log and About. [Ride #1295](https://github.com/Dyalog/ride/issues/1295), [Ride #1296](https://github.com/Dyalog/ride/issues/1296), [Ride #1297](https://github.com/Dyalog/ride/issues/1297), [Tauride #43](https://github.com/xpqz/tauride/issues/43)
 - Fold a whole `:Select` block. [Ride #1275](https://github.com/Dyalog/ride/issues/1275), [Tauride #103](https://github.com/xpqz/tauride/issues/103)

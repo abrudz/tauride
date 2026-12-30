@@ -4,6 +4,7 @@
   // Is this now Preferences > General?
 
   let q; // DOM elements whose ids start with "code_", keyed by the rest of the id
+  const ERROR_CHOICES = ['discard', 'keep', 'run'];
   D.prf_tabs.code = {
     name: 'Code',
     init() {
@@ -50,6 +51,7 @@
       q.sh.checked = !!p.selectionHighlight();
       q.sqt.checked = !!p.squiggleTips();
       q.sls.value = p.sessionLogSize();
+      ERROR_CHOICES.forEach((x) => { q[`err_${x}`].checked = p.afterError() === x; });
       q.ssm.checked = !!p.showSessionMargin();
       q.sqp.checked = !!p.sqp();
       q.ss.checked = !!p.snippetSuggestions();
@@ -84,6 +86,7 @@
       p.valueTips(q.vt.checked);
       p.selectionHighlight(q.sh.checked);
       p.sessionLogSize(q.sls.value);
+      p.afterError(ERROR_CHOICES.find((x) => q[`err_${x}`].checked));
       p.showSessionMargin(q.ssm.checked);
       p.squiggleTips(q.sqt.checked);
       p.sqp(q.sqp.checked);
