@@ -355,7 +355,10 @@ D.Se.prototype = {
         v.text = se.preProcessOutput('', v.text);
         se.lines.push(v);
       } else {
-        if (ll.type !== 2 && (v.type === 14 || se.promptType === 4)) ll.text = '';
+        // The echo of an input line has the whole line, so it replaces the start that is there. It
+        // comes in blocks of 512 characters: an unfinished echo goes on in the next block.
+        const isRestOfEcho = ll.type === 14 && v.type === 14;
+        if (ll.type !== 2 && !isRestOfEcho && (v.type === 14 || se.promptType === 4)) ll.text = '';
         ll.text = se.preProcessOutput(ll.text, v.text);
         ll.type = v.type;
         ll.group = v.group;
