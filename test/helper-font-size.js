@@ -157,11 +157,18 @@ tauriTest('changing the font size keeps the place in the Protocol Log', async (t
   await c.execute(() => {
     window.protocolLog.add(Array.from({ length: 200 }, (_, i) => `${i} send ["Execute",{"text":"line ${i}"}]`));
   });
+  // The height of a line as it is drawn. WebKitGTK rounds the computed line height down.
+  await c.execute(() => {
+    window.drawnLineHeight = (field) => {
+      const { paddingTop, paddingBottom } = getComputedStyle(field);
+      return (field.scrollHeight - parseFloat(paddingTop) - parseFloat(paddingBottom))
+        / field.value.split('\n').length;
+    };
+  });
   // The line at the top, from the height of a line.
   const place = () => c.execute(() => {
     const field = document.querySelector('textarea[readonly]');
-    const line = parseFloat(getComputedStyle(field).lineHeight);
-    const top = field.value.split('\n')[Math.round(field.scrollTop / line)];
+    const top = field.value.split('\n')[Math.round(field.scrollTop / window.drawnLineHeight(field))];
     return { top, left: field.scrollHeight - field.clientHeight - field.scrollTop };
   });
   t.true((await place()).left < 3);
@@ -171,7 +178,7 @@ tauriTest('changing the font size keeps the place in the Protocol Log', async (t
   await c.execute(() => {
     const field = document.querySelector('textarea[readonly]');
     const line = field.value.split('\n').findIndex((x) => x.includes('line 100'));
-    field.scrollTop = line * parseFloat(getComputedStyle(field).lineHeight);
+    field.scrollTop = line * window.drawnLineHeight(field);
   });
   await c.waitUntil(() => c.execute(() => !document.getElementById('log_auto_scroll').checked), { timeout: TIMEOUT });
   t.regex((await place()).top, /line 100/);
