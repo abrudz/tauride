@@ -274,6 +274,7 @@ function explorer() {
   };
   context.updMenu = () => {};
   context.restoreFocus = () => {};
+  context.restoreMRUFocus = () => {};
   context.notePanels = () => {};
   context.endsInDebug = () => false;
   context.DEBUG = [];

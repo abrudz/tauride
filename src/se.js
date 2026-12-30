@@ -175,10 +175,12 @@ D.Se = function Se(ide) { // constructor
   me.onDidScrollChange((e) => {
     se.btm = se.me.getContentHeight() + e.scrollTop;
   });
-  me.onDidFocusEditorText(() => { se.focusTS = +new Date(); se.ide.focusedWin = se; });
-  me.onDidChangeCursorPosition(
-    (e) => ide.setCursorPosition(e.position, se.me.getModel().getLineCount()),
-  );
+  me.onDidFocusEditorText(() => {
+    se.focusTS = +new Date();
+    se.ide.focusedWin = se;
+    se.ide.showPosition(se, true);
+  });
+  me.onDidChangeCursorPosition(() => ide.showPosition(se));
   se.promptType = 0; // see ../docs/protocol.md #SetPromptType
   se.processAutocompleteReply = D.ac(me);
   // me.viewModel.viewLayout.constructor.LINES_HORIZONTAL_EXTRA_PX = 14;
@@ -330,15 +332,19 @@ D.Se.prototype = {
   add(s, type) { // append text to session
     const se = this;
     const { me } = se;
-    const draft = se.preserveDraft && se.captureDraft();
+    const isLog = type === 2;
+    const isEcho = type === 1 || (!isLog && s[0].type === 14);
+    // At a ready prompt, output comes from another thread, and must not touch what is typed. The
+    // exception is a line that opens multi-line input: the interpreter sends the start of the new
+    // input line before it changes the prompt.
+    const fromThread = se.promptType === 1 && !D.ide.inputOperation && !isLog && !isEcho;
+    const draft = (se.preserveDraft || fromThread) && se.captureDraft();
     se.isReadOnly && me.updateOptions({ readOnly: false });
     se.undoChanges();
     const model = me.getModel();
     const l = model.getLineCount();
     const cp = se.cursorPosition || me.getPosition();
     const ssp = '      ';
-    const isLog = type === 2;
-    const isEcho = type === 1 || (!isLog && s[0].type === 14);
     let text;
     const scp = cp.column;
     let startLine = se.lines.length;
@@ -484,7 +490,8 @@ D.Se.prototype = {
       );
     } else if (x !== 3 && t === ssp) {
       se.edit([{ range: new monaco.Range(line, 1, line, 7), text: '' }]);
-    } else {
+    } else if (promptChanged || x !== 1) {
+      // The interpreter repeats the ready prompt after output of another thread; the caret stays.
       me.setPosition({ lineNumber: line, column });
     }
     if (!x) {
@@ -685,7 +692,7 @@ D.Se.prototype = {
     D.wm && D.wm.main().focus();
     window.focused || window.focus();
     this.me.focus();
-    this.ide.setCursorPosition(this.me.getPosition(), this.me.getModel().getLineCount());
+    this.ide.showPosition(this, true);
   },
   insert(ch) {
     this.isReadOnly || this.me.trigger('editor', 'type', { text: ch });

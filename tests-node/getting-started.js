@@ -559,6 +559,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     $: { debounce: (ms, f) => f },
     setInterval() {},
     clearInterval() {},
+    restoreMRUFocus() {},
     setTimeout: (f, ms) => timers.push([f, ms]),
   });
   return {

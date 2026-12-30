@@ -20,15 +20,15 @@
         }
       }
       // update status bar fields here
-      I.sb_ml.innerText = `⎕ML: ${x.ML}`;
-      I.sb_io.innerText = `⎕IO: ${x.IO}`;
-      I.sb_sis.innerText = `⎕SI: ${x.SI}`;
-      // I.sb_trap.innerText = `⎕TRAP: ${x.TRAP}`; // TRAP doesn't display a value
-      I.sb_dq.innerText = `⎕DQ: ${x.DQ}`;
+      I.sb_ml.innerText = `⎕ML:${x.ML}`;
+      I.sb_io.innerText = `⎕IO:${x.IO}`;
+      I.sb_sis.innerText = `⎕SI:${x.SI}`;
+      // I.sb_trap.innerText = `⎕TRAP:${x.TRAP}`; // TRAP doesn't display a value
+      I.sb_dq.innerText = `⎕DQ:${x.DQ}`;
       ide.numThreads = x.NumThreads;
-      I.sb_threads.innerText = `&: ${x.NumThreads}`;
-      I.sb_cc.innerText = `CC: ${x.CompactCount}`;
-      I.sb_gc.innerText = `GC: ${x.GarbageCount}`;
+      I.sb_threads.innerText = `&:${x.NumThreads}`;
+      I.sb_cc.innerText = `CC:${x.CompactCount}`;
+      I.sb_gc.innerText = `GC:${x.GarbageCount}`;
       // Eventually we would like to read the default values from the interpreter.
       I.sb_ml.classList.toggle('active', x.ML !== 1);
       I.sb_io.classList.toggle('active', x.IO !== 1);
