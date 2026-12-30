@@ -13,10 +13,11 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - View > HTML Output shows `3500⌶` pages in one window, several windows, a pane or the session. † [Ride #1423](https://github.com/Dyalog/ride/issues/1423), [Ride #588](https://github.com/Dyalog/ride/issues/588) *(partly)*, [Tauride #69](https://github.com/xpqz/tauride/issues/69)
 - Open Dyalog Jupyter notebooks in a pane and run their cells in the session. Notebooks are not saved. † [Tauride #172](https://github.com/xpqz/tauride/issues/172), [Tauride #173](https://github.com/xpqz/tauride/issues/173), [Tauride #338](https://github.com/xpqz/tauride/issues/338)
 - Threads and SI Stack are separate panes, replacing the Debug pane. † [Ride #1030](https://github.com/Dyalog/ride/issues/1030), [Tauride #97](https://github.com/xpqz/tauride/issues/97), [Tauride #329](https://github.com/xpqz/tauride/issues/329)
-- File > New Item… asks for a name and a kind, and opens the editor. [Ride #1071](https://github.com/Dyalog/ride/issues/1071) *(partly)*, [Tauride #185](https://github.com/xpqz/tauride/issues/185)
+- File > New Item… asks for a name and a type, and opens the editor. [Ride #1071](https://github.com/Dyalog/ride/issues/1071) *(partly)*, [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - File > Link Folder… links a folder to the workspace. [Ride #1071](https://github.com/Dyalog/ride/issues/1071) *(partly)*, [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - Menu items and PF keys can run APL without showing it in the session, with `=SILEX(expr)` and `<SILEX(expr)>`. [Tauride #185](https://github.com/xpqz/tauride/issues/185)
 - View > Boxing and View > Rows set the `]box` and `]rows` options. [Tauride #123](https://github.com/xpqz/tauride/issues/123)
+- Current Settings and Help under Boxing and Rows print only their answer, without the user command. † [Tauride #312](https://github.com/xpqz/tauride/issues/312)
 - View > Clear Visible History. [Ride #824](https://github.com/Dyalog/ride/issues/824) *(partly)*, [Tauride #86](https://github.com/xpqz/tauride/issues/86)
 - View > Show Trace/Edit Toolbar. [Ride #957](https://github.com/Dyalog/ride/issues/957), [Ride #1227](https://github.com/Dyalog/ride/issues/1227) *(partly)*, [Tauride #45](https://github.com/xpqz/tauride/issues/45)
 - Inline tracing in the Action menu and the tracer's context menu. [Tauride #119](https://github.com/xpqz/tauride/issues/119)
@@ -74,7 +75,10 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Trace on an empty line no longer leaves the session marked as busy. [Tauride #271](https://github.com/xpqz/tauride/issues/271)
 - PF key commands take effect before keys pressed after them. [Tauride #234](https://github.com/xpqz/tauride/issues/234)
 - `⎕SI` in the status bar is updated when a function is quit in the tracer. † [Ride #1431](https://github.com/Dyalog/ride/issues/1431), [Tauride #317](https://github.com/xpqz/tauride/issues/317)
+- The input state in the status bar no longer covers other fields in a narrow window: its text goes out of view, and its icon stays. The other fields take less room. † [Tauride #337](https://github.com/xpqz/tauride/issues/337)
+- `Pos` in the status bar always shows the cursor position of the pane that has the focus. † [Tauride #337](https://github.com/xpqz/tauride/issues/337)
 - The result of the first line stays in view; the Session no longer scrolls back to the start-up banner. † [Tauride #361](https://github.com/xpqz/tauride/issues/361)
+- Output of another thread no longer clears the line being typed. † [Tauride #312](https://github.com/xpqz/tauride/issues/312)
 
 ## Autocomplete
 
@@ -93,6 +97,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - One message, with the reason, when a function cannot be fixed. [Ride #1251](https://github.com/Dyalog/ride/issues/1251), [Tauride #15](https://github.com/xpqz/tauride/issues/15)
 - Line breaks inside a character literal no longer split the line. [Ride #1406](https://github.com/Dyalog/ride/issues/1406) *(partly)*, [Tauride #34](https://github.com/xpqz/tauride/issues/34)
 - Show Value Tip shows the tip at the cursor. † [Tauride #272](https://github.com/xpqz/tauride/issues/272)
+- Outlining chevrons are smaller, in a narrower column, and are shown whole at large font sizes. † [Tauride #382](https://github.com/xpqz/tauride/issues/382)
 
 ## Syntax colouring
 
@@ -110,22 +115,27 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Clear all trace/stop/monitor counts stops in unsaved editors. [Ride #914](https://github.com/Dyalog/ride/issues/914), [Tauride #6](https://github.com/xpqz/tauride/issues/6)
 - A key pressed while the tracer opens is no longer lost. [Tauride #233](https://github.com/xpqz/tauride/issues/233)
 - Tracer tabs name their thread, and clicking one asks the interpreter to switch to it. The switch itself waits for an interpreter fix. † [Tauride #307](https://github.com/xpqz/tauride/issues/307)
+- Stop, trace and monitor points, and the marks in the margin of the Session, scale with the font size. † [Tauride #379](https://github.com/xpqz/tauride/issues/379)
 
 ## Panes, focus and windows
 
 - A maximised session keeps its size when a docked tracer opens or closes. [Tauride #204](https://github.com/xpqz/tauride/issues/204), [Tauride #205](https://github.com/xpqz/tauride/issues/205)
 - Opening an editor beside other panes no longer squeezes the session. [Tauride #222](https://github.com/xpqz/tauride/issues/222)
 - Focus is kept after dragging a tab, or maximising or restoring a pane. [Tauride #208](https://github.com/xpqz/tauride/issues/208)
+- Browser-only Ride: dialogs have an outline and a shadow, so that they stand out from the Session. † [Tauride #383](https://github.com/xpqz/tauride/issues/383)
 - A tracer that opens at a stop leaves the focus where it was. [Tauride #207](https://github.com/xpqz/tauride/issues/207), [Tauride #243](https://github.com/xpqz/tauride/issues/243)
 - Side panels keep their width when the window is resized. † [Tauride #344](https://github.com/xpqz/tauride/issues/344)
 - Showing or hiding a side panel leaves the focus in place. † [Tauride #326](https://github.com/xpqz/tauride/issues/326)
+- The Close window command also closes side panels, HTML output and notebooks. † [Tauride #359](https://github.com/xpqz/tauride/issues/359)
 - The first click in an editor works after a tracer restores it from maximised. † [Tauride #345](https://github.com/xpqz/tauride/issues/345)
 - Floating editors reopen where they were. [Tauride #206](https://github.com/xpqz/tauride/issues/206), [Tauride #218](https://github.com/xpqz/tauride/issues/218)
 - Floating editors opened at startup are no longer empty. [Tauride #268](https://github.com/xpqz/tauride/issues/268)
+- Browser-only Ride: About fits in the browser window and can be resized. † [Tauride #403](https://github.com/xpqz/tauride/issues/403)
 - Closing a maximised floating pane no longer breaks its window. [Tauride #248](https://github.com/xpqz/tauride/issues/248)
 - A floating tracer keeps its output after an editor beside it closes. [Tauride #249](https://github.com/xpqz/tauride/issues/249)
 - Workspace Explorer replies go to the right item, and values no longer vanish. [Ride #1416](https://github.com/Dyalog/ride/issues/1416), [Tauride #36](https://github.com/xpqz/tauride/issues/36)
 - Browser-only Ride: a dialog opened just after start-up keeps the keyboard on macOS. † [Tauride #362](https://github.com/xpqz/tauride/issues/362)
+- Choosing a menu item gives the keyboard back to the pane that had it. † [Tauride #311](https://github.com/xpqz/tauride/issues/311)
 - Opening a floating editor leaves Status Output open. † [Tauride #402](https://github.com/xpqz/tauride/issues/402)
 
 ## Preferences and connection screen
@@ -133,11 +143,13 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Preferences tabs no longer cover or misplace their controls. † [Ride #1422](https://github.com/Dyalog/ride/issues/1422), [Ride #1425](https://github.com/Dyalog/ride/issues/1425), [Ride #1429](https://github.com/Dyalog/ride/issues/1429), [Tauride #335](https://github.com/xpqz/tauride/issues/335)
 - Enter presses the default button in Preferences and on the connection screen. † [Tauride #315](https://github.com/xpqz/tauride/issues/315)
 - Taller keys on the Keyboard tab, and "OK" in capitals. † [Tauride #310](https://github.com/xpqz/tauride/issues/310)
+- The button that Enter presses has the colours of the other buttons and a line inside its edge. It was orange. † [Tauride #310](https://github.com/xpqz/tauride/issues/310)
 - The § key is shown correctly in shortcuts. [Ride #809](https://github.com/Dyalog/ride/issues/809), [Tauride #29](https://github.com/xpqz/tauride/issues/29)
 - Increase Font Size also works with the plus key. [Ride #1380](https://github.com/Dyalog/ride/issues/1380), [Tauride #32](https://github.com/xpqz/tauride/issues/32)
 - The scrollbar is visible in dark colour schemes. [Ride #1192](https://github.com/Dyalog/ride/issues/1192), [Tauride #12](https://github.com/xpqz/tauride/issues/12)
 - Cloning a configuration fills in its name. [Ride #1215](https://github.com/Dyalog/ride/issues/1215), [Tauride #14](https://github.com/xpqz/tauride/issues/14)
 - New puts the cursor in the name field. † [Tauride #320](https://github.com/xpqz/tauride/issues/320)
+- Browser-only Ride: the page gets all its colours when the scheme changes between light and dark. † [Tauride #380](https://github.com/xpqz/tauride/issues/380)
 - A check box shows when Tab gives it the focus. † [Tauride #374](https://github.com/xpqz/tauride/issues/374)
 
 ## Fixes to Tauride itself
@@ -160,6 +172,7 @@ These mostly concern the new desktop shell, the Monaco upgrade or features that 
 - Status output keeps its order. [Tauride #254](https://github.com/xpqz/tauride/issues/254)
 - A window closed before its page has loaded no longer stays open. † [Tauride #306](https://github.com/xpqz/tauride/issues/306)
 - New Item no longer leaves the session busy until its editor closes. [Tauride #264](https://github.com/xpqz/tauride/issues/264)
+- New Item asks for the type only if the name is new, can make an interface, says why it cannot use a name, and adds no line to the session. † [Tauride #373](https://github.com/xpqz/tauride/issues/373)
 - Silent execution works while threads are suspended. † [Tauride #323](https://github.com/xpqz/tauride/issues/323)
 - A silent query sent while the interpreter is busy no longer leaves the status on Busy. † [Tauride #334](https://github.com/xpqz/tauride/issues/334)
 - A silent query gets its answer when threads stop, or lines typed earlier run, just after it is sent. † [Tauride #357](https://github.com/xpqz/tauride/issues/357)
@@ -171,12 +184,14 @@ These mostly concern the new desktop shell, the Monaco upgrade or features that 
 - DevTools no longer reopen at every launch. [Tauride #183](https://github.com/xpqz/tauride/issues/183)
 - Toggle DevTools can close DevTools on Windows. [Tauride #220](https://github.com/xpqz/tauride/issues/220)
 - No sticky line under the language bar. [Tauride #188](https://github.com/xpqz/tauride/issues/188)
+- The line numbers of a script and those of its functions are in columns of their own. † [Tauride #364](https://github.com/xpqz/tauride/issues/364)
 - Syntax colours survive theme and indentation changes. [Tauride #131](https://github.com/xpqz/tauride/issues/131)
 - Copy with nothing selected no longer empties the clipboard on Linux. [Tauride #232](https://github.com/xpqz/tauride/issues/232)
 - Typing a bracket in the session no longer logs an error. † [Tauride #308](https://github.com/xpqz/tauride/issues/308)
 - Browser-only Ride: Enter runs the line in Firefox. † [Tauride #276](https://github.com/xpqz/tauride/issues/276)
 - Browser-only Ride: fonts and images load after the session connects. † [Tauride #278](https://github.com/xpqz/tauride/issues/278)
 - Pages are no longer drawn at a negative zoom on some Wayland desktops. [Tauride PR #171](https://github.com/xpqz/tauride/pull/171)
+- Silent expressions, such as those of menu items, no longer show in the Session after a reconnection. † [Tauride #381](https://github.com/xpqz/tauride/issues/381)
 
 Explain Last Error ([Tauride #145](https://github.com/xpqz/tauride/issues/145)) was added after 4.8.4 and removed before 4.8.5 ([Tauride #228](https://github.com/xpqz/tauride/issues/228)), so no release contains it.
 

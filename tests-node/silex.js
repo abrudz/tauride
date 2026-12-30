@@ -22,6 +22,15 @@ test('wraps the expression and doubles its quotes', () => {
   assert.equal(silex.wrap('T:', "⍴'a'"), "{⍞←'T:',({0 1000::⎕JSON 1 ⎕DMX.EM ⎕DMX.Message⋄85::⎕JSON,2⋄⎕JSON⍠'HighRank' 'Split'⊢0(1(85⌶)⍵)}⍵),⎕UCS 10}'⍴''a'''");
 });
 
+test('a tag has eight characters whatever the random number', (t) => {
+  [0, 0.5, 0.123456789].forEach((x) => {
+    t.mock.method(Math, 'random', () => x);
+    const sent = [];
+    silex.create({ send: (n, { text }) => sent.push(text), prompt: () => 1 }).run('1');
+    assert.match(sent[0], /^ {6}\{⍞←'[a-z0-9]{8}-RIDE:'/, `${x}`);
+  });
+});
+
 test('swallows the echo, output and busy prompt and resolves the value', async () => {
   const { s, sent } = fake();
   const p = s.run('⎕XSI');
@@ -376,4 +385,23 @@ test('a raw line that reports an error rejects with it', async () => {
   s.filter('AppendSessionOutput', { result: 'nosuch.dws: Unable to open file\n', type: 5 });
   s.filter('SetPromptType', { type: 1 });
   await assert.rejects(p, /Unable to open file/);
+});
+
+test('the log of the interpreter is shown without silent lines and their answers', () => {
+  const line = (type, text) => ({ type, text: `${text}\n`, group: 0 });
+  const echo2 = (tag, expr) => line(14, `      ${silex.wrap(tag, expr)}`);
+  const shown = [
+    line(14, '      ⍳3'), line(2, '1 2 3'), line(7, 'printed by a thread'), line(8, ']'), line(14, "      '-RIDE:'"), line(2, '-RIDE:'),
+    line(8, 'abc-RIDE:[1]'),
+  ];
+  const [input, output, printed, bracket, own, ownOutput, shortTag] = shown;
+  assert.deepEqual(silex.withoutSilent([
+    line(8, 'zz9zz9zz-RIDE:[0,1]'), // the log can begin after the line itself
+    input, output,
+    echo2('ab12cd34-RIDE:', '⎕IO'), line(8, 'ab12cd34-RIDE:[0,1]'),
+    echo2('ab12cd35-RIDE:', '⍳9'), printed, line(8, 'ab12cd35-RIDE:[0,[[1],'), line(8, '[2,3]'), line(8, ',"]"]]'), bracket,
+    own, ownOutput, shortTag,
+    echo2('ab12cd36-RIDE:', '⎕DL 9'),
+  ]), shown);
+  assert.deepEqual(silex.withoutSilent([]), []);
 });
