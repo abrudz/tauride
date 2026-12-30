@@ -150,6 +150,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Cloning a configuration fills in its name. [Ride #1215](https://github.com/Dyalog/ride/issues/1215), [Tauride #14](https://github.com/xpqz/tauride/issues/14)
 - New puts the cursor in the name field. † [Tauride #320](https://github.com/xpqz/tauride/issues/320)
 - Browser-only Ride: the page gets all its colours when the scheme changes between light and dark. † [Tauride #380](https://github.com/xpqz/tauride/issues/380)
+- Radio buttons instead of drop-down lists for the settings with few options in Preferences > General. † [Tauride #404](https://github.com/xpqz/tauride/issues/404)
 
 ## Fixes to Tauride itself
 
