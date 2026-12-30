@@ -103,7 +103,7 @@ test('typing after the interpreter is gone shows that it is disconnected', async
   await line(c, '');
   await c.execute(() => { D.ide.die(); });
   await keys(c, '1');
-  t.is(await message(c), 'Cannot edit while disconnected from interpreter.');
+  t.is(await message(c), 'Disconnected');
 });
 
 test('corrections typed right after Enter are made', async (t) => {

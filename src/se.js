@@ -747,7 +747,7 @@ D.Se.prototype = {
   die() {
     this.me.updateOptions({
       readOnly: (this.isReadOnly = true),
-      readOnlyMessage: { value: 'Cannot edit while disconnected from interpreter.' },
+      readOnlyMessage: { value: 'Disconnected' },
     });
     this.held = false;
     this.taBuffer.length = 0;
