@@ -55,6 +55,28 @@ test('Enter in Preferences presses OK', async (t) => {
   t.is(await c.execute(() => D.ide.wins[0].me.getModel().getLineCount()), lines, 'the session got no Enter');
 });
 
+test('the button that Enter presses differs from the others by a line inside its edge', async (t) => {
+  const c = t.context.app.client;
+  await open(c, 'code');
+  const look = () => c.execute(() => [I.prf_dlg_ok, I.prf_dlg_cancel].map((e) => {
+    const s = getComputedStyle(e);
+    return {
+      colours: [s.color, s.backgroundColor],
+      outline: s.outlineStyle === 'none' ? null : { colour: s.outlineColor, inside: parseFloat(s.outlineOffset) < 0 },
+      shadow: s.boxShadow.includes('inset'),
+    };
+  }));
+  const [ok, cancel] = await look();
+  t.deepEqual(ok.colours, cancel.colours);
+  t.deepEqual(ok.outline, { colour: ok.colours[0], inside: true });
+  t.is(cancel.outline, null);
+  await c.execute(() => I.prf_dlg_ok.focus());
+  await keys(c, Key.Shift); // the browser shows the focus once the keyboard is in use
+  const [focused] = await look();
+  t.false(focused.outline.inside, 'the focus has its own outline');
+  t.true(focused.shadow, 'the line stays while the button has the focus');
+});
+
 test('Enter keeps its own use in Preferences', async (t) => {
   const c = t.context.app.client;
   await open(c, 'pmenu');

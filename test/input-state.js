@@ -115,11 +115,76 @@ for (const [name, command] of [['Exit multiline input', 'EMI'], ['Weak interrupt
 test('input-state-label-keeps-its-place-when-the-state-changes', async (t) => {
   const c = t.context.app.client;
   await waitIcons(c);
-  const places = await c.execute(() => [1, 0, 2, 3, 4, 5, 99, 1].map((type) => {
-    D.ide.handlers.SetPromptType({ type });
-    return document.getElementById('sb_input_state').getBoundingClientRect().left;
-  }));
+  // Wide enough for every label to be in view.
+  const places = await c.execute(() => {
+    I.sb.style.right = 'auto';
+    I.sb.style.width = '3000px';
+    return [1, 0, 2, 3, 4, 5, 99, 1].map((type) => {
+      D.ide.handlers.SetPromptType({ type });
+      return document.getElementById('sb_input_state').getBoundingClientRect().left;
+    });
+  });
   t.deepEqual([...new Set(places)], [places[0]]);
+});
+
+// What is in view of the status bar for a given width of its own, which stands in for that of the
+// window.
+const barAt = (c, width, zoom, type) => c.execute((w, z, p) => {
+  D.prf.zoom(z);
+  D.ide.handlers.SetPromptType({ type: p });
+  I.sb.style.right = 'auto';
+  I.sb.style.width = `${w}px`;
+  const box = (e) => e.getBoundingClientRect();
+  const bar = box(I.sb);
+  const icon = box(I.sb_busy_icon);
+  const label = box(I.sb_input_state);
+  const busy = box(I.sb_busy);
+  const fields = [...I.sb_right.children].filter((e) => !e.hidden).map(box);
+  const result = {
+    icon: icon.width > 0 && icon.left >= bar.left && icon.right <= busy.right
+      && icon.bottom <= bar.bottom,
+    text: label.top < bar.bottom,
+    whole: label.right <= busy.right + 1 && label.bottom <= bar.bottom + 1,
+    covered: fields.some((f) => f.left < busy.right - 1),
+    height: Math.round(bar.height),
+    accessible: I.sb_input_state.textContent !== ''
+      && !I.sb_input_state.closest('[hidden]') && getComputedStyle(I.sb_input_state).visibility === 'visible',
+  };
+  I.sb.style.right = ''; I.sb.style.width = '';
+  return result;
+}, width, zoom, type);
+
+test('input-state-text-is-in-view-in-a-wide-window', async (t) => {
+  const c = t.context.app.client;
+  await waitIcons(c);
+  for (const zoom of [-4, 0, 3, 8]) {
+    for (const type of [0, 1, 2, 3, 4, 5]) {
+      const { height, ...seen } = await barAt(c, 3000, zoom, type);
+      t.deepEqual(seen, {
+        icon: true, text: true, whole: true, covered: false, accessible: true,
+      }, `zoom ${zoom}, prompt type ${type}`);
+      t.true(height > 0);
+    }
+  }
+});
+
+test('input-state-text-leaves-the-view-before-it-covers-another-field', async (t) => {
+  const c = t.context.app.client;
+  await waitIcons(c);
+  for (const zoom of [0, 8]) {
+    const wide = await barAt(c, 3000, zoom, 2);
+    let hidden = 0;
+    // As far as the icon and all fields still fit.
+    for (let width = 3000; width > 300; width -= 40) {
+      const seen = await barAt(c, width, zoom, 2);
+      t.true(seen.icon, `icon at ${width}px, zoom ${zoom}`);
+      t.true(seen.accessible);
+      t.is(seen.height, wide.height, 'the bar keeps its height');
+      if (seen.text) t.true(seen.whole && !seen.covered, `text at ${width}px, zoom ${zoom}`);
+      else hidden += 1;
+    }
+    t.true(hidden > 0, 'the text is out of view in a narrow window');
+  }
 });
 
 tauriTest('input-state-accessible-current-while-hidden-narrow-layout-and-disconnection', async (t) => {
