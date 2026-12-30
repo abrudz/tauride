@@ -23,7 +23,7 @@
     return major >= 18 && /^U/.test((id && id.arch) || '');
   };
 
-  const randomTag = () => `${Math.random().toString(36).slice(2, 10)}-RIDE:`;
+  const randomTag = () => `${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-RIDE:`;
 
   // io: { send(name, args) for our Execute, forward(name, args) for the IDE's
   // own sends (defaults to send), prompt() -> current prompt type, tag?() }
@@ -208,6 +208,28 @@
     };
   }
 
+  // The lines of the interpreter's log without silent ones. The log holds each of them whole, as a
+  // line of input (type 14), and then its answer (type 8, or 0 in the log of an older interpreter),
+  // folded at ⎕PW.
+  const SILENT = /^\s*\{⍞←'[a-z0-9]{8}-RIDE:',\(/;
+  const ANSWER = /^[a-z0-9]{8}-RIDE:(\[.*)/;
+  const complete = (s) => {
+    try { return s.endsWith(']') && !!JSON.parse(s); } catch (_) { return false; }
+  };
+  const withoutSilent = (lines) => {
+    let answer = null; // as much of it as has come, while it goes on
+    return lines.filter(({ type, text }) => {
+      const s = text.replace(/\n$/, '');
+      if (type === 14) answer = null;
+      if (type !== 8 && type !== 0) return !SILENT.test(s);
+      const start = ANSWER.exec(s);
+      if (!start && answer == null) return !SILENT.test(s);
+      answer = start ? start[1] : answer + s;
+      if (complete(answer)) answer = null;
+      return false;
+    });
+  };
+
   // A PF key definition: text to type, <CODE> commands and <SILEX(expr)>,
   // whose expression runs to the first ")>" and may contain < and >.
   const pfKeySteps = (def) => {
@@ -221,7 +243,7 @@
   };
 
   const api = {
-    create, wrap, supports, pfKeySteps,
+    create, wrap, supports, withoutSilent, pfKeySteps,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {

@@ -385,10 +385,29 @@ test('script numbering uses lexical tradfn boundaries, including recursive dfns'
   const lines = [':Namespace N', 'f←{', '  ⍵=0:0', '  ∇ ⍵-1', '}', '∇ r←g', 'r←1', '∇', ':EndNamespace'];
   const ed = { isScript: true, me: { getModel: () => model(lines) } };
   const fmt = D.Ed.prototype.lineNumFmt.call(ed);
-  assert.deepEqual(lines.map((_, i) => fmt(i + 1)), ['[0]', '[1]', '[2]', '[3]', '[4]', '[5] [0]', '[6] [1]', '[7] [2]', '[8]']);
+  const numbers = (text) => text.map((_, i) => fmt(i + 1).replaceAll('\u00a0', ' ').trimEnd());
+  assert.deepEqual(numbers(lines), ['[0]', '[1]', '[2]', '[3]', '[4]', '[5] [0]', '[6] [1]', '[7] [2]', '[8]']);
   const nested = [':Namespace N', '∇ f', 'd←{', ' ∇ ⍵', '}', '⍝ ∇', '∇', '∇ g', '1', '∇', ':EndNamespace'];
   ed.me.getModel = () => model(nested);
-  assert.deepEqual(nested.map((_, i) => fmt(i + 1)), ['[0]', '[1] [0]', '[2] [1]', '[3] [2]', '[4] [3]', '[5] [4]', '[6] [5]', '[7] [0]', '[8] [1]', '[9] [2]', '[10]']);
+  assert.deepEqual(numbers(nested), ['[0]', '[1] [0]', '[2] [1]', '[3] [2]', '[4] [3]', '[5] [4]', '[6] [5]', '[7] [0]', '[8] [1]', '[9] [2]', '[10]']);
+});
+
+test('script numbering keeps the numbers of the script and of its functions in columns', () => {
+  const { D } = load();
+  const body = Array(9).fill('1');
+  const lines = [':Namespace N', '∇ f', ...body, '∇', '', '∇ g', '∇', ':EndNamespace'];
+  const ed = { isScript: true, me: { getModel: () => model(lines) } };
+  const fmt = D.Ed.prototype.lineNumFmt.call(ed);
+  assert.equal(fmt(1), '[0]\u00a0\u00a0\u00a0\u00a0\u00a0', 'a line outside the functions');
+  assert.equal(fmt(3), '[2]\u00a0\u00a0[1]');
+  assert.equal(fmt(12), '[11]\u00a0[10]');
+  assert.equal(fmt(14), '[13]\u00a0\u00a0[0]');
+});
+
+test('script numbering has one column if the script has no tradfns', () => {
+  const { D } = load();
+  const ed = { isScript: true, me: { getModel: () => model([':Namespace N', 'f←{⍵}', ':EndNamespace']) } };
+  assert.equal(D.Ed.prototype.lineNumFmt.call(ed)(2), '[1]');
 });
 
 test('script numbering refreshes after model edits and replacement with the same version', () => {
@@ -396,11 +415,11 @@ test('script numbering refreshes after model edits and replacement with the same
   let current = model([':Namespace N', '∇ f', '1', '∇', ':EndNamespace']);
   const ed = { isScript: true, me: { getModel: () => current } };
   const fmt = D.Ed.prototype.lineNumFmt.call(ed);
-  assert.equal(fmt(3), '[2] [1]');
+  assert.equal(fmt(3), '[2]\u00a0[1]');
   current = model([':Namespace N', '⍝ f', '1', '⍝', ':EndNamespace'], 2);
   assert.equal(fmt(3), '[2]');
   current = model([':Namespace N', '∇ f', '1', '∇', ':EndNamespace'], 2);
-  assert.equal(fmt(3), '[2] [1]');
+  assert.equal(fmt(3), '[2]\u00a0[1]');
   assert.equal(D.Ed.prototype.lineNumChars.call(ed), 13);
 });
 

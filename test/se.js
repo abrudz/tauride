@@ -212,6 +212,18 @@ tauriTest(
   },
 );
 
+test('the log that the interpreter sends to a new connection shows no silent lines', async (t) => {
+  const c = t.context.app.client;
+  const text = () => c.execute(() => D.ide.wins[0].me.getValue());
+  const count = (x) => x.split('the end').length - 1;
+  t.is((await c.execute(() => D.silex('⍳60'))).length, 60); // longer than a line of the Session
+  await keys(c, "'the',' end'", Key.Enter);
+  await c.waitUntil(async () => count(await text()) === 1 && c.execute(() => D.ide.canRunOutputCommand()), { timeout: 10000, timeoutMsg: 'the line did not run' });
+  await c.execute(() => D.send('GetLog', { format: 'json' }));
+  await c.waitUntil(async () => count(await text()) === 2, { timeout: 10000, timeoutMsg: 'no log came' });
+  t.notRegex(await text(), /RIDE:|58 59 60|58,59,60|⍳60/);
+});
+
 test('Trace line on a blank input line leaves the Session ready for commands (#271)', async (t) => {
   const c = t.context.app.client;
   await c.waitUntil(() => c.execute(() => D.ide.canRunOutputCommand()), { timeout: 10000, timeoutMsg: 'not ready at start' });

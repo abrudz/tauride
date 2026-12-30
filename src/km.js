@@ -188,36 +188,77 @@
         .then((r) => toastr.info(Array.isArray(r) ? r.join('\n') : String(r == null ? '' : r), 'Link'))
         .catch((e) => toastr.error(e.message, 'Link'));
     },
-    // Open the editor on a new item of a chosen kind (#185). The ⎕ED runs as
-    // an ordinary execute: under a silent execute it would not return until the
-    // editor closed, and the Session would hold every line until then (#264).
+    // Opens the editor on the item with a given name. A new one needs a kind too. ⎕ED runs
+    // silently, as a thread of its own: called from a function, which silent execution is, it
+    // returns only when its editor closes, and the Session would be busy until then.
     NWI() {
-      const kinds = [['Function/Operator', '∇'], ['Character vector', '→'], ['Vector of character vectors', '∊'],
-        ['Character matrix', '-'], ['Array notation', '⋄'], ['Namespace', '⍟'], ['Class', '○']];
-      D.util.stringDialog({ title: 'New item', text: 'Name:', token: `nwi-name-${Date.now()}` }, (name) => {
-        if (!name || !/^[\w∆⍙#.⎕]+$/.test(name)) return;
-        // The dialog window lists the kinds one under another on every
+      if (D.el && D.ide.floating) {
+        D.ipc.of.ride_master.emit('NWI');
+        return;
+      }
+      const title = 'New item';
+      const types = [['Function/Operator', '∇'], ['Character vector', '→'], ['Vector of character vectors', '∊'],
+        ['Character matrix', '-'], ['Array notation', '⋄'], ['Namespace', '⍟'], ['Class', '○'], ['Interface', '∘']];
+      const silent = !!D.silex && D.silexCore.supports(D.remoteIdentification);
+      const quote = (x) => `'${x.replace(/'/g, "''")}'`;
+      const failed = (e) => toastr.error(e.message, title);
+      // Checked after each answer: a line would otherwise answer a ⎕ or ⍞ request, or be dropped
+      // while the interpreter is busy, and a silent query would wait for the next prompt.
+      const atPrompt = () => {
+        if (D.ide.canRunOutputCommand()) return true;
+        toastr.warning('The Session is not at its prompt; try again when it is.', title);
+        return false;
+      };
+      const edit = (name, type) => {
+        const left = type ? quote(type) : '';
+        if (silent) D.silex(`${left}⎕ED&${quote(name)}`).catch(failed);
+        else D.ide.exec([`      ${left}⎕ED${quote(name)}\n`], 0);
+      };
+      const askType = (name) => {
+        // The dialog window lists the types one under another on every
         // platform; a native message box, Windows' task dialog included, puts
-        // all eight buttons in one row.
+        // all the buttons in one row.
         const ask = D.ensureHelper ? (x, f) => D.util.queueDialog(x, f, -1) : D.util.taskDialog;
         ask({
-          title: 'New item',
-          text: `Kind of ${name}:`,
-          token: `nwi-kind-${Date.now()}`,
-          buttonText: kinds.map((k) => k[0]),
+          title,
+          text: ['Choose type for ', { code: name }],
+          token: `nwi-type-${Date.now()}`,
+          buttonText: types.map((k) => k[0]),
+          buttonIcons: types.map((k) => k[1]),
           options: ['Cancel'],
         }, (index) => {
-          const i = index - 100;
-          if (!(i >= 0 && i < kinds.length)) return;
-          // Checked once the kind is chosen: the line would otherwise answer a
-          // ⎕ or ⍞ request, or be dropped while the interpreter is busy.
-          if (!D.ide.canRunOutputCommand()) {
-            toastr.warning('The Session is not at its prompt; try again when it is.', 'New item');
-            return;
-          }
-          D.ide.exec([`      '${kinds[i][1]}'⎕ED'${name}'\n`], 0);
+          const type = types[index - 100];
+          if (type && atPrompt()) edit(name, type[1]);
         });
-      });
+      };
+      // The name class of the name, and that of the namespace it is in. The class of a root is
+      // ¯1, as it is not a name.
+      const classes = (name) => {
+        const space = name.slice(0, Math.max(0, name.lastIndexOf('.')));
+        const root = /^$|(^|\.)(##?|⎕SE)$/i.test(space);
+        return D.silex(`(⎕NC${quote(name)}),${root ? '9' : `⎕NC${quote(space)}`}`)
+          .then(([item, within]) => ({ item, within, space }));
+      };
+      const askName = (problem, initialValue) => {
+        D.util.stringDialog({
+          title,
+          text: problem ? [...problem, '\nName:'] : 'Name:',
+          code: true,
+          initialValue,
+          token: `nwi-name-${Date.now()}`,
+        }, (answer) => {
+          const name = (answer || '').trim();
+          if (!name || !atPrompt()) return;
+          if (!silent) { askType(name); return; }
+          classes(name).then(({ item, within, space }) => {
+            if (item < 0) askName([{ code: name }, ' is not a valid name.'], name);
+            else if (item) edit(name);
+            else if (within !== 9) askName(['There is no namespace ', { code: space }, '.'], name);
+            else askType(name);
+          }).catch(failed);
+        });
+      };
+      askName();
     },
     ONB() {
       if (D.el && D.ide.floating) {
@@ -421,6 +462,7 @@
       D.ide.toggleMaximise(w.container.parent);
       setTimeout(() => { me && me.focus(); }, 100);
     },
+    CLS(me) { D.ide.closePane() || me.dyalogCmds.execCommand('CLS'); },
     ZMI() { D.prf.zoom(Math.min(12, D.prf.zoom() + 1)); },
     ZMO() { D.prf.zoom(Math.max(-10, D.prf.zoom() - 1)); },
     ZMR() { D.prf.zoom(0); },
@@ -469,19 +511,6 @@
   D.inlineTracingViews.forEach(([code, , aspect]) => {
     D.commands[code] = (me) => D.ide.openInlineInspection(aspect, me);
   });
-  Object.keys(D.outputCommands).forEach((code) => {
-    D.commands[code] = (me) => {
-      if (!D.ide) return;
-      if (D.el && !window.__RIDE__) {
-        const focused = D.el.BrowserWindow.getFocusedWindow();
-        if (!focused) return;
-        const url = new URL(focused.webContents.getURL());
-        const type = url.searchParams.get('type');
-        if (!url.pathname.endsWith('/index.html') || (type && type !== 'editor')) return;
-      }
-      D.ide.runOutputCommand(code, me);
-    };
-  });
   D.inlineTracingMenuItems = (me) => {
     const items = D.inlineTracingViews.map(([code, label]) => ({
       label,
@@ -513,7 +542,7 @@
       (h && h[x]) ? h.execCommand(x) : $.alert(`Command ${x} not implemented.`);
     });
   };
-  ('CLS CBP EMI MA AC IT VAL indentOrComplete indentMoreOrAutocomplete STL TVO TVB'
+  ('CBP EMI MA AC IT VAL indentOrComplete indentMoreOrAutocomplete STL TVO TVB'
   + ' TGC JBK JSC LOG WSE').split(' ').forEach(defCmd);
   for (let i = 0; i < C.length; i++) {
     if (C[i]) {
@@ -796,4 +825,16 @@
   Object.keys(l).forEach((k) => { l[l[k]] = k; });
   l['§'] = 'Backquote'; // ISO Mac layouts: the key left of 1 reports the Backquote key code but types §
   D.keyMap.labels = l;
+  // The keystroke of a DOM event, named as in Preferences > Shortcuts, or undefined for a key that
+  // has no name there. As in Monaco, a letter or digit is the one that the keyboard layout gives.
+  D.strokeOf = (e) => {
+    const char = /^[A-Z0-9]$/.test(String.fromCharCode(e.keyCode)) && String.fromCharCode(e.keyCode);
+    const name = char ? `${/\d/.test(char) ? 'Digit' : 'Key'}${char}` : e.code.replace(/^Arrow(.*)/, '$1Arrow');
+    const alt = D.mac ? 'Option' : 'Alt';
+    const other = D.win ? 'Win' : 'Meta';
+    return l[name] && D.canonicalShortcut([
+      e.ctrlKey && 'Ctrl', e.shiftKey && 'Shift', e.altKey && alt,
+      e.metaKey && (D.mac ? 'Cmd' : other), l[name],
+    ].filter(Boolean).join('+'));
+  };
 }

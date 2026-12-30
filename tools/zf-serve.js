@@ -38,7 +38,9 @@ const copyInstallation = (launcher, bundle) => {
 };
 
 // env is added to the interpreter's environment; it cannot change the
-// settings that bind the interpreter to loopback. The interpreter runs in the
+// settings that bind the interpreter to loopback. Multi-line input is on, as it
+// is for an interpreter that Tauride starts: Dyalog's launcher turns it off for
+// others unless the environment says otherwise. The interpreter runs in the
 // launcher's directory, so a core file it writes goes with the copy.
 // onSpawn(handle) is called as soon as the interpreter is spawned, before it
 // serves, so a caller can stop it if it is cancelled while it waits.
@@ -49,7 +51,7 @@ const startInterpreter = async (copy, {
   const child = spawn(copy.launcher, ['+s', '-q'], {
     cwd: path.dirname(copy.launcher),
     env: {
-      ...process.env, ...env, ENABLE_CEF: '0', RIDE_INIT: `HTTP:127.0.0.1:${port}`, TRACE_ON_ERROR: '1',
+      DYALOG_LINEEDITOR_MODE: '1', ...process.env, ...env, ENABLE_CEF: '0', RIDE_INIT: `HTTP:127.0.0.1:${port}`, TRACE_ON_ERROR: '1',
     },
     detached: true,
     // A stdin pipe, kept open, as Tauride gives the interpreter: with stdin on

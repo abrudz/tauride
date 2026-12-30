@@ -690,6 +690,11 @@ D.IDE = function IDE(opts = {}) {
     const input = w && !w.bwId && w.me && w.me.getDomNode().querySelector('textarea, .native-edit-context');
     input && focusLost() && input.focus();
   };
+  // The main window can hold the keyboard while the editor used last is in another window.
+  const restoreMRUFocus = () => {
+    const mru = ide.getMRUWin();
+    restoreFocus(mru && mru.bwId ? ide.wins[0] : mru);
+  };
   let maximiseFocus = null; // element focused when a maximise or restore button was pressed
   const watch = (type, f) => ide.dom.addEventListener(type, f, true);
   watch('mousedown', (e) => {
@@ -764,6 +769,34 @@ D.IDE = function IDE(opts = {}) {
         break;
       default:
     }
+  });
+  // The pane used last: clicked, or given the keyboard. Few panes besides the editors can hold it.
+  let lastPane;
+  const notePane = ({ target }) => {
+    const [pane] = gl.root.getItemsByFilter((x) => x.isComponent
+      && [x, x.container.tab].some((y) => y.element[0].contains(target)));
+    lastPane = pane || lastPane;
+  };
+  const closes = (e) => D.keyMap.dyalog[D.strokeOf(e)] === 'CLS';
+  watch('mousedown', notePane);
+  watch('focusin', notePane);
+  // A click on a tab does not move the keyboard: what is typed next goes to another pane.
+  watch('keydown', (e) => {
+    if (!closes(e) && !/^(Control|Shift|Alt|Meta)/.test(e.code)) notePane(e);
+  });
+  // A page in a frame that is clicked sends this window no other event.
+  window.addEventListener('blur', () => notePane({ target: document.activeElement }));
+  // Closes that pane as its x does, unless it is the Session or an editor, which have a command.
+  ide.closePane = () => {
+    if (!lastPane || lastPane.componentName === 'win' || !lastPane.element[0].isConnected) return false;
+    lastPane.container.tab.closeElement.click();
+    restoreMRUFocus();
+    return true;
+  };
+  // The shortcuts of an editor do not reach the other panes.
+  document.addEventListener('keydown', (e) => {
+    const inLayout = e.target === document.body || ide.dom.contains(e.target);
+    if (inLayout && !$('.ui-widget-overlay').length && closes(e) && ide.closePane()) e.preventDefault();
   });
   gl.init();
 
@@ -918,9 +951,7 @@ D.IDE = function IDE(opts = {}) {
         ide.restoreBeforeClose(x.container);
         x.container.close();
       });
-      // The main window can hold the keyboard while the editor used last is in another window.
-      const mru = ide.getMRUWin();
-      restoreFocus(mru && mru.bwId ? ide.wins[0] : mru);
+      restoreMRUFocus();
       return;
     }
     // A maximised stack covers the panel, and is out of the row that the panel goes into.
@@ -990,6 +1021,11 @@ D.IDE = function IDE(opts = {}) {
   };
   let htmlPage; // the page in the HTML pane
   ide.closeHtmlPane = () => {
+    // WebKit does not give the keyboard back to this window when it removes the frame that has it.
+    if (htmlPage && htmlPage.frame === document.activeElement) {
+      htmlPage.frame.blur();
+      window.focus();
+    }
     togglePanel(0, 'htm');
     htmlPage && htmlPage.close();
     htmlPage = null;
@@ -1005,6 +1041,7 @@ D.IDE = function IDE(opts = {}) {
     container.setTitle(title);
     htmlPage && htmlPage.close();
     htmlPage = D.htmlPage(html, title, ['mousemove', 'mousedown', 'wheel']);
+    htmlPage.onKey = (e) => { closes(e) && ide.closeHtmlPane(); };
     dom.append(htmlPage.dom);
   };
   if (!ide.floating) {
@@ -1314,13 +1351,13 @@ D.IDE = function IDE(opts = {}) {
     },
     ReplyGetSIStack(x) {
       const l = x.stack.length;
-      I.sb_sis.innerText = `⎕SI: ${l}`;
+      I.sb_sis.innerText = `⎕SI:${l}`;
       I.sb_sis.classList.toggle('active', l > 0);
       ide.sistack && ide.sistack.list.render(x.stack);
     },
     ReplyGetThreads(x) {
       const l = x.threads.length;
-      I.sb_threads.innerText = `&: ${l}`;
+      I.sb_threads.innerText = `&:${l}`;
       I.sb_threads.classList.toggle('active', l > 1);
       ide.threads && ide.threads.list.render(x.threads);
     },
@@ -1369,18 +1406,6 @@ D.IDE.prototype = {
       && !this.inputOperation && !this.inlineInspection && !this.pending.length
       && (this.quiescent() || !!(this.silex && this.silex.holds()))
       && !(this.silex && this.silex.busy()));
-  },
-  runOutputCommand(code, me) {
-    if (!Object.prototype.hasOwnProperty.call(D.outputCommands, code)) return;
-    const w = (me && me.dyalogCmds) || this.focusedWin;
-    if (!w || this.wins[w.id] !== w) return;
-    if (this.floating) {
-      this.ipc.emit('runOutputCommand', [code, w.id]);
-      return;
-    }
-    if (!this.canRunOutputCommand()) return;
-    this.wins[0].preserveDraft = true;
-    D.send('Execute', { text: `${D.outputCommands[code]}\n`, trace: 0 });
   },
   refreshOutputCommandState() {
     const available = this.canRunOutputCommand();
@@ -1481,8 +1506,20 @@ D.IDE.prototype = {
     ide.profile = z;
     ide.updTitle();
   },
+  // The position shown is that of the pane that last got the focus in this window. The cursor also
+  // moves in others, as when the Session shows output.
+  showPosition(w, focused) {
+    if (focused) this.positionWin = w;
+    const last = this.positionWin;
+    if (last && last !== w && this.wins[last.id] === last) return;
+    this.setCursorPosition(w.me.getPosition(), w.me.getModel().getLineCount());
+  },
+  // The field has room for as many digits as the longest text so far has needed for its line
+  // numbers, so that the fields beside it keep their places.
   setCursorPosition(p, lc) {
-    I.sb_cp.innerText = `Pos: ${p.lineNumber - 1}/${lc},${p.column - 1}`;
+    this.posDigits = Math.max(this.posDigits || 3, `${lc}`.length);
+    I.sb_cp.style.setProperty('--digits', this.posDigits);
+    I.sb_cp.innerText = `Pos:${p.lineNumber - 1}/${lc},${p.column - 1}`;
   },
   cword(me, position) { // apl identifier under cursor
     const p = position || me.getPosition();
