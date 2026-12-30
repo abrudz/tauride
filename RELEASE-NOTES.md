@@ -22,6 +22,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - View > Show Trace/Edit Toolbar. [Ride #957](https://github.com/Dyalog/ride/issues/957), [Ride #1227](https://github.com/Dyalog/ride/issues/1227) *(partly)*, [Tauride #45](https://github.com/xpqz/tauride/issues/45)
 - Inline tracing in the Action menu and the tracer's context menu. [Tauride #119](https://github.com/xpqz/tauride/issues/119)
 - The status bar names each input state, such as Ready, Busy or Enter text. [Ride #1339](https://github.com/Dyalog/ride/issues/1339), [Tauride #42](https://github.com/xpqz/tauride/issues/42)
+- A click on the busy icon in the status bar interrupts weakly, and a double-click strongly. † [Tauride #436](https://github.com/xpqz/tauride/issues/436)
 - An icon for each input state. † [Ride #1339](https://github.com/Dyalog/ride/issues/1339), [Tauride PR #330](https://github.com/xpqz/tauride/pull/330)
 - `{TID}` in window captions shows the current thread. [Ride #1386](https://github.com/Dyalog/ride/issues/1386), [Tauride #46](https://github.com/xpqz/tauride/issues/46)
 - Copy and Find in the Protocol Log and About. [Ride #1295](https://github.com/Dyalog/ride/issues/1295), [Ride #1296](https://github.com/Dyalog/ride/issues/1296), [Ride #1297](https://github.com/Dyalog/ride/issues/1297), [Tauride #43](https://github.com/xpqz/tauride/issues/43)

@@ -170,6 +170,11 @@ D.IDE = function IDE(opts = {}) {
       I.sb_cc.hidden = !x;
       I.sb_gc.hidden = I.sb_cc.hidden;
     };
+    // A click on the busy icon interrupts, and leaves the keyboard where it is. The first click of
+    // a double-click may have ended what was running, and then the second does nothing.
+    I.sb_busy.onmousedown = (e) => { e.preventDefault(); };
+    I.sb_busy.onclick = (e) => { if (e.detail < 2 && ide.isBusy()) D.commands.WI(); };
+    I.sb_busy.ondblclick = () => { if (ide.isBusy()) D.commands.SI(); };
     D.prf.showCCGC(ide.showCCGC);
     ide.showCCGC(D.prf.showCCGC());
     ide.wins[0] = new D.Se(ide);
@@ -1455,6 +1460,10 @@ D.IDE.prototype = {
       }
     } else if (this.connected && !this.dead) w.execCommand('IT');
   },
+  isBusy() {
+    return !!(this.connected && !this.dead && this.promptReceived
+      && (this.promptType === 0 || (this.silex && this.silex.busy())));
+  },
   updateInputState() {
     const ide = this;
     I.sb_busy.hidden = !!ide.floating;
@@ -1469,10 +1478,11 @@ D.IDE.prototype = {
         ['Multiline input', 'circle-ellipsis-vertical'],
         ['Enter text', 'circle-quote-quad'],
         ['Awaiting input', 'circle-question'],
-      ][ide.silex && ide.silex.busy() ? 0 : ide.promptType] || ['Input status unknown', 'circle'];
+      ][ide.isBusy() ? 0 : ide.promptType] || ['Input status unknown', 'circle'];
     }
     I.sb_input_state.textContent = text;
-    I.sb_busy.title = text;
+    I.sb_busy.title = ide.isBusy()
+      ? `${text} (click for a weak interrupt, double-click for a strong one)` : text;
     [...I.sb_busy_icon.children].forEach((e) => { e.hidden = e.dataset.name !== icon; });
   },
   getValueTip(source, id, request) {
