@@ -13,9 +13,22 @@ function createJQuery() {
   proto.on = function on(types, selector, fn) {
     const delegated = typeof selector === 'string';
     const callback = delegated ? fn : selector;
-    this.each((_, node) => handlers.push({
-      node, types: types.split(' '), selector: delegated ? selector : null, callback,
+    this.each((_, node) => types.split(' ').forEach((x) => {
+      const [type, namespace] = x.split('.');
+      handlers.push({
+        node, type, namespace, selector: delegated ? selector : null, callback,
+      });
     }));
+    return this;
+  };
+  // Without an argument, removes all handlers; otherwise those of a namespace such as '.menu'.
+  proto.off = function off(namespace) {
+    this.each((_, node) => {
+      for (let i = handlers.length - 1; i >= 0; i -= 1) {
+        const h = handlers[i];
+        if (h.node === node && (!namespace || `.${h.namespace}` === namespace)) handlers.splice(i, 1);
+      }
+    });
     return this;
   };
   ['keydown', 'mousedown', 'mouseup', 'click'].forEach((type) => {
@@ -46,7 +59,7 @@ function createJQuery() {
     const chain = ancestry(target);
     const calls = [];
     chain.forEach((current, i) => {
-      handlers.filter((x) => x.node === current && x.types.includes(type)).forEach((h) => {
+      handlers.filter((x) => x.node === current && x.type === type).forEach((h) => {
         const targets = h.selector
           ? chain.slice(0, i).filter((el) => doc(el).is(h.selector))
           : [current];

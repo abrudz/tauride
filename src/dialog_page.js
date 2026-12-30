@@ -3,6 +3,10 @@ const ESC = {
   '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;',
 };
 const esc = (s) => s.replace(/[<>&'"]/g, (x) => ESC[x]);
+// As D.util.dialogText.
+const dialogText = (text) => [].concat(text || '')
+  .map((x) => (x.code === undefined ? esc(x) : `<span class=dlg_code>${esc(x.code)}</span>`))
+  .join('');
 
 const qp = require('querystring').parse(window.location.search.slice(1));
 // eslint-disable-next-line import/no-unresolved
@@ -106,11 +110,14 @@ function show(x) {
   value = x.defaultValue || null;
   gdFooter.hidden = !task;
   if (task) {
-    gdContent.innerHTML = esc(x.text || '') + (x.subtext ? `<div class=task_subtext>${esc(x.subtext)}</div>` : '');
-    const btns = (x.buttonText || []).map((y) => {
+    gdContent.innerHTML = dialogText(x.text) + (x.subtext ? `<div class=task_subtext>${esc(x.subtext)}</div>` : '');
+    const btns = (x.buttonText || []).map((y, i) => {
       const [caption, ...details] = esc(y).split('\n');
-      return '<button class=task><div class="btn_icon"><span class="fas fa-chevron-circle-right"></span></div>'
-        + `${caption}<br><div class="task_detail">${details.join('<br>')}</div></button>`;
+      const icon = x.buttonIcons
+        ? `<span class=btn_char aria-hidden=true>${esc(x.buttonIcons[i])}</span>`
+        : '<span class="fas fa-chevron-circle-right"></span>';
+      return `<button class=task><div class=btn_icon>${icon}</div>`
+        + `<div>${caption}<div class=task_detail>${details.join('<br>')}</div></div></button>`;
     }).join('');
     gdBtns.innerHTML = btns;
     gdFooterBtns.innerHTML = x.options.map((y) => `<button>${esc(y)}</button>`).join('');
@@ -135,8 +142,8 @@ function show(x) {
 
     gdBtns.querySelector('button').focus();
   } else {
-    gdContent.innerText = x.text || '';
-    gdContent.insertAdjacentHTML('beforeend', `<br><input ${x.pass ? 'type=password' : ''}>`);
+    gdContent.innerHTML = dialogText(x.text).replace(/\r?\n/g, '<br>');
+    gdContent.insertAdjacentHTML('beforeend', `<br><input ${x.pass ? 'type=password' : ''} ${x.code ? 'class=dlg_code' : ''}>`);
     const inp = gdContent.querySelector('input');
     inp.value = x.initialValue || '';
     gdBtns.innerHTML = '<button>OK</button><button>Cancel</button>';

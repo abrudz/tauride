@@ -17,6 +17,12 @@
       '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;',
     },
     esc(s) { return s.replace(/[<>&'"]/g, (x) => D.util.ESC[x]); },
+    // The text of a dialog: a string, or a list of strings and of { code } for names.
+    dialogText(text) {
+      return [].concat(text || '')
+        .map((x) => (x.code === undefined ? D.util.esc(x) : `<span class=dlg_code>${D.util.esc(x.code)}</span>`))
+        .join('');
+    },
     dlg(d, opts) {
       let o = opts || {}; // .dlg(d) shows an element d in a movable dom-only dialog
       d.style.zIndex = zCtr;
@@ -189,10 +195,10 @@
       }
       const value = x.defaultValue || null;
       I.gd_title_text.textContent = x.title || '';
-      I.gd_content.innerText = x.text || '';
+      I.gd_content.innerHTML = D.util.dialogText(x.text).replace(/\r?\n/g, '<br>');
       I.gd_icon.style.display = 'none';
       I.gd_footer.hidden = true;
-      I.gd_content.insertAdjacentHTML('beforeend', '<br><input>');
+      I.gd_content.insertAdjacentHTML('beforeend', `<br><input ${x.code ? 'class=dlg_code' : ''}>`);
       const inp = I.gd_content.querySelector('input');
       inp.value = x.initialValue || '';
       I.gd_btns.innerHTML = '<button>OK</button><button>Cancel</button>';
@@ -303,7 +309,7 @@
     },
     taskDialog(x, f) {
       const conf = D.prf.confirmations();
-      const response = conf[x.questionkey];
+      const response = x.questionkey && conf[x.questionkey];
       if (response) {
         f(response);
         return;
@@ -336,15 +342,21 @@
       I.gd_title_text.textContent = x.title || 'Task';
       I.gd_icon.style.display = 'none';
       I.gd_footer.hidden = false;
-      I.gd_content.innerHTML = esc(x.text || '') + (x.subtext ? `<div class=task_subtext>${esc(x.subtext)}</div>` : '');
-      let content = (x.buttonText || []).map((y) => {
+      I.gd_content.innerHTML = D.util.dialogText(x.text) + (x.subtext ? `<div class=task_subtext>${esc(x.subtext)}</div>` : '');
+      let content = (x.buttonText || []).map((y, i) => {
         const [caption, ...details] = esc(y).split('\n');
-        return '<button class=task><div class="btn_icon"><span class="fas fa-chevron-circle-right"></span></div>'
-          + `${caption}<br><div class="task_detail">${details.join('<br>')}</div></button>`;
+        const icon = x.buttonIcons
+          ? `<span class=btn_char aria-hidden=true>${esc(x.buttonIcons[i])}</span>`
+          : '<span class="fas fa-chevron-circle-right"></span>';
+        return `<button class=task><div class=btn_icon>${icon}</div>`
+          + `<div>${caption}<div class=task_detail>${details.join('<br>')}</div></div></button>`;
       }).join('');
       content += (x.footer ? `<div class=task_footer>${esc(x.footer)}</div>` : '');
       I.gd_btns.innerHTML = content;
       I.gd_footer_btns.innerHTML = x.options.map((y) => `<button>${esc(y)}</button>`).join('');
+      // The remember-this-answer box only for a request that has a key to remember.
+      I.gd_footer_qn.hidden = !x.questionkey;
+      I.gd_footer_qn_lbl.hidden = !x.questionkey;
       I.gd_footer_qn_lbl.textContent = x.questionlabel || '';
       I.gd_footer_qn.checked = false;
 

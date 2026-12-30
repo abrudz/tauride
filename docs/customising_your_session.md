@@ -357,7 +357,7 @@ Minimal Boxing =SILEX(⎕SE.UCMD'box on -style=min')
 Link Project   =SILEX(⎕SE.Link.Create # '/path/to/project')
 ```
 
-The expression follows `=SILEX(` and runs to the last `)` on the line, so it can use `#`, braces and quotes freely; an optional condition such as `{mac}` may follow. It must fit on one line. While it runs, the status bar shows **Busy**, the entry and other silent entries are greyed out, and anything you type waits until it has finished. Its result is not shown; an error is reported in a notification. Interrupt ends a slow expression, and an expression that asks for `⎕` or `⍞` input is ended and reported, since there is nowhere to answer it.
+The expression follows `=SILEX(` and runs to the last `)` on the line, so it can use `#`, braces and quotes freely; an optional condition such as `{mac}` may follow. It must fit on one line. While it runs, the status bar shows **Busy**, the entry and other silent entries are greyed out, and anything you type waits until it has finished. Its result is not shown; an error is reported in a notification. To print a result in the Session, do so from another thread, for example with `=SILEX({⍞←⍵}&⎕SE.UCMD'box ?')`. Interrupt ends a slow expression, and an expression that asks for `⎕` or `⍞` input is ended and reported, since there is nowhere to answer it.
 
 PF keys accept the same in angle brackets, alongside text and command codes: `<SILEX(⎕SE.UCMD'rows on -style=cut')>`. Here the expression runs to the first `)>`.
 

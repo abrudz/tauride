@@ -276,12 +276,19 @@
     return systemIsDark() ? D.prf.colourSchemeDark() : D.prf.colourSchemeLight();
   };
   let aplFont = D.prf.customAplFont();
+  // The style sheet is disabled, not its link: a browser drops the sheet of a disabled link and
+  // requests the file again later, which the interpreter's web server refuses while Ride is
+  // connected.
+  const enableTheme = (id, on) => {
+    const { sheet } = document.getElementById(id);
+    if (sheet) sheet.disabled = !on;
+  };
   const updStl = () => { // update global style from what's in prefs.json
     const s = activeSchemeName();
     const a = SCMS.concat(D.prf.colourSchemes().map(decScm));
     const schema = a.find((x) => x.name === s) || a[0];
-    document.getElementById('theme_dark').disabled = schema.theme !== 'dark';
-    document.getElementById('theme_light').disabled = schema.theme !== 'light';
+    enableTheme('theme_dark', schema.theme === 'dark');
+    enableTheme('theme_light', schema.theme === 'light');
     D.theme = schema.theme;
     if (nativeTheme) {
       nativeTheme.themeSource = followsSystem() ? 'system' : schema.theme;
