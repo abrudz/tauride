@@ -93,6 +93,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Monaco is upgraded from 0.31 to 0.57. [Tauride PR #111](https://github.com/xpqz/tauride/pull/111)
 - Align Comments no longer duplicates comments or moves lines outside the selection. [Ride #745](https://github.com/Dyalog/ride/issues/745), [Tauride #4](https://github.com/xpqz/tauride/issues/4), [Tauride #39](https://github.com/xpqz/tauride/issues/39)
 - Auto-indent preferences apply while typing. [Ride #1393](https://github.com/Dyalog/ride/issues/1393), [Tauride #24](https://github.com/xpqz/tauride/issues/24)
+- The editor of the second namespace or class of a source has its own name in the title, not that of the first. † [Tauride #449](https://github.com/xpqz/tauride/issues/449)
 - One message, with the reason, when a function cannot be fixed. [Ride #1251](https://github.com/Dyalog/ride/issues/1251), [Tauride #15](https://github.com/xpqz/tauride/issues/15)
 - Line breaks inside a character literal no longer split the line. [Ride #1406](https://github.com/Dyalog/ride/issues/1406) *(partly)*, [Tauride #34](https://github.com/xpqz/tauride/issues/34)
 - Show Value Tip shows the tip at the cursor. † [Tauride #272](https://github.com/xpqz/tauride/issues/272)
