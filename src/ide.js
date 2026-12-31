@@ -801,9 +801,10 @@ D.IDE = function IDE(opts = {}) {
   });
   // A page in a frame that is clicked sends this window no other event.
   window.addEventListener('blur', () => notePane({ target: document.activeElement }));
+  const usesPane = () => !!lastPane && lastPane.componentName !== 'win' && lastPane.element[0].isConnected;
   // Closes that pane as its x does, unless it is the Session or an editor, which have a command.
   ide.closePane = () => {
-    if (!lastPane || lastPane.componentName === 'win' || !lastPane.element[0].isConnected) return false;
+    if (!usesPane()) return false;
     lastPane.container.tab.closeElement.click();
     restoreMRUFocus();
     return true;
@@ -1098,6 +1099,8 @@ D.IDE = function IDE(opts = {}) {
     // So does a box inside an editor, such as Find or the command palette.
     const hasBox = ({ me }) => me && me.hasWidgetFocus() && !me.hasTextFocus();
     if (Object.values(ide.wins).some(hasBox)) return;
+    // A pane that was clicked in the meantime stays the one that Close window closes.
+    if (usesPane()) return;
     const focused = ide.focusedWin;
     const w = focused && ide.wins[focused.id] === focused ? focused : ide.getMRUWin();
     w && w.focus();

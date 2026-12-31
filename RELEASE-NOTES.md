@@ -169,6 +169,7 @@ These mostly concern the new desktop shell, the Monaco upgrade or features that 
 - Floating windows on Windows and Linux no longer have an empty strip above the editor. † [Tauride #342](https://github.com/xpqz/tauride/issues/342)
 - Dialogs fit their content. [Tauride #187](https://github.com/xpqz/tauride/issues/187), [Tauride PR #223](https://github.com/xpqz/tauride/pull/223)
 - Find, Go to Line or the command palette opened just after start-up keeps the keyboard on macOS. † [Tauride #422](https://github.com/xpqz/tauride/issues/422)
+- Close window closes the side panel that was clicked just after start-up on macOS. It closed the whole window. † [Tauride #359](https://github.com/xpqz/tauride/issues/359)
 - A reused dialog window no longer cuts off its buttons on macOS. † [Tauride #358](https://github.com/xpqz/tauride/issues/358)
 - Dialogs open over their window on Windows and Linux. [Tauride #225](https://github.com/xpqz/tauride/issues/225), [Tauride #246](https://github.com/xpqz/tauride/issues/246)
 - The New Item name dialog closes before the kind dialog opens on Windows. [Tauride #230](https://github.com/xpqz/tauride/issues/230)
