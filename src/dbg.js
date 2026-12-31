@@ -1,6 +1,8 @@
 {
   const encodeHTML = (i) => $('<div/>').text(i).html();
 
+  const NOT_READY = 'The interpreter is busy or waits for input. Interrupt it first.';
+
   // Each button of a pane's toolbar runs the method of the pane that its class tb_XXX names.
   const toolbar = (u) => {
     u.tb = $(u.dom).find('a');
@@ -65,6 +67,46 @@
         return `<td class=stack_desc> ${encodeHTML(item.description)}</td>`;
       },
     });
+    toolbar(u);
+  };
+  D.SIStack.prototype = {
+    // Clears the stack of all threads. The interpreter closes the tracers. What runs or waits for
+    // input is ended first, except ⎕ input: that ignores an interrupt, but takes a system command.
+    SIC() {
+      const { ide } = D;
+      const { promptType } = ide;
+      if (!ide.connected || ide.dead) return;
+      if (promptType === 1 && !this.list.items.length) return;
+      if (!D.silexCore.supports(D.remoteIdentification)) {
+        if (promptType === 1 || promptType === 2) ide.exec(['      )SIC\n'], 0);
+        else toastr.warning(NOT_READY, 'Clear stack');
+        return;
+      }
+      if (promptType === 3) D.commands.WI(); // multi-line input ignores a strong interrupt
+      else if (promptType !== 1 && promptType !== 2 && D.commands.SI() === false) return;
+      if (this.clearing) return;
+      this.clearing = true;
+      D.silex(')SIC', { raw: true, atQuad: true })
+        .catch((e) => toastr.error(e.message, 'Clear stack'))
+        .finally(() => { this.clearing = false; });
+    },
+    // The interpreter quits a function when its tracer is closed. Each thread has a tracer of its
+    // own, and the pane shows the stack of the current thread. The number of that thread can be out
+    // of date just after its last function was quit.
+    QT() {
+      if (!this.list.items.length) return;
+      const { ide } = D;
+      const tracers = Object.values(ide.wins).filter((w) => w.tc);
+      const w = tracers.find((x) => x.tid === ide.threadId) || ide.getMRUWin(true);
+      if (w) {
+        w.focus();
+        D.send('CloseWindow', { win: w.id });
+      } else if (!ide.canRunOutputCommand()) {
+        toastr.warning(NOT_READY, 'Quit top function');
+      } else ide.openTracerToQuit();
+    },
+    WI() { D.commands.WI(); },
+    SI() { D.commands.SI(); },
   };
 
   // A number as APL writes it with ⎕PP←17, which is enough for all digits.
@@ -123,7 +165,7 @@
       else {
         // The types come as text, as ⎕JSON can round the greatest number up to infinity.
         const number = (type) => Number(type.replace(/¯/g, '-'));
-        D.silex('{⎕PP←17 ⋄ (⍕¨⍺),≢⍵}⌸,⎕TPOOL', { quiet: true }).then(
+        D.silex('{⎕PP←17 ⋄ (⍕¨⍺),≢⍵}⌸,⎕TPOOL', { background: true }).then(
           (pool) => this.show(pool.map(([type, count]) => [number(type), count])),
           (e) => say('error', e.message),
         );

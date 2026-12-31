@@ -143,23 +143,39 @@ test('cancel rejects the query in flight and those queued, and drops held sends'
   assert.equal(sent.length, 1);
 });
 
-test('a quiet query is not reported, but one that the user runs meanwhile is', async () => {
+test('a background query is not reported, but one that the user runs meanwhile is', async () => {
   const { s, busy } = fake();
   const answer = () => {
     s.filter('AppendSessionOutput', { result: 'T1-RIDE:[0,1]\n' });
     s.filter('SetPromptType', { type: 1 });
   };
-  const quiet = s.run('⎕TPOOL', { quiet: true });
-  assert.deepEqual([s.busy(), s.shown(), busy], [true, false, []]);
-  answer(); await quiet;
+  const background = s.run('⎕TPOOL', { background: true });
+  assert.deepEqual([s.running(), s.busy(), busy], [true, false, []]);
+  answer(); await background;
   assert.deepEqual(busy, []);
-  const first = s.run('⎕TPOOL', { quiet: true });
+  const first = s.run('⎕TPOOL', { background: true });
   const second = s.run('1');
-  assert.deepEqual([s.shown(), busy], [true, [true]]);
+  assert.deepEqual([s.busy(), busy], [true, [true]]);
   answer(); await first;
-  assert.deepEqual([s.shown(), busy], [true, [true]]);
+  assert.deepEqual([s.busy(), busy], [true, [true]]);
   answer(); await second;
-  assert.deepEqual([s.busy(), s.shown(), busy], [false, false, [true, false]]);
+  assert.deepEqual([s.running(), s.busy(), busy], [false, false, [true, false]]);
+});
+
+test('a background query does not count as busy, and holds what the user sends', async () => {
+  const { s, sent, busy } = fake();
+  const p = s.run('1', { background: true });
+  assert.equal(s.running(), true);
+  assert.equal(s.holds(), true);
+  assert.equal(s.busy(), false);
+  s.send('Execute', { text: '      ]box on\n' });
+  assert.equal(sent.length, 1, 'held until the query ends');
+  s.filter('AppendSessionOutput', { result: 'T1-RIDE:[0,1]\n' });
+  s.filter('SetPromptType', { type: 1 });
+  assert.equal(await p, 1);
+  assert.equal(sent[1][1].text, '      ]box on\n');
+  assert.equal(s.running(), false);
+  assert.deepEqual(busy, [], 'nothing was reported');
 });
 
 test('reports when it starts and stops being busy', async () => {
@@ -255,6 +271,35 @@ test('a query after SetThread runs without waiting for a prompt', () => {
   s.run('1+1');
   assert.deepEqual(sent.map(([n]) => n), ['SetThread', 'Execute']);
 });
+
+test('a system command can run at ⎕ input, and the IDE gets the new prompt', async () => {
+  const { s, sent } = fake(2);
+  const p = s.run(')SIC', { raw: true, atQuad: true });
+  assert.deepEqual(sent.map(([n]) => n), ['Execute']);
+  assert.ok(s.filter('AppendSessionOutput', echo(sent)));
+  assert.ok(s.filter('SetPromptType', { type: 0 }));
+  assert.equal(s.filter('SetPromptType', { type: 1 }), false);
+  assert.equal(await p, undefined);
+});
+
+test('other queries wait during ⎕ input, and all of them during other input', () => {
+  const sentAt = (prompt, options) => {
+    const { s, sent } = fake(prompt);
+    s.run('1', options);
+    return sent.length;
+  };
+  assert.deepEqual([2, 3, 4].map((x) => sentAt(x)), [0, 0, 0]);
+  assert.deepEqual([3, 4].map((x) => sentAt(x, { raw: true, atQuad: true })), [0, 0]);
+});
+
+for (const name of ['TraceForward', 'TraceBackward', 'SetSIStack', 'Cutback']) {
+  test(`a query after ${name}, which gets no prompt, runs without waiting for one`, () => {
+    const { s, sent } = fake();
+    s.send(name, { win: 1 });
+    s.run('1');
+    assert.deepEqual(sent.map(([n]) => n), [name, 'Execute']);
+  });
+}
 
 // While threads are suspended the interpreter sends a ready prompt where the busy
 // one belongs, before the expression runs (#323).
