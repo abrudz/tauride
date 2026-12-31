@@ -1576,6 +1576,7 @@ D.IDE.prototype = {
       // A floating window that is still being shown takes the OS focus when it appears, so the
       // session asks for it afterwards.
       const focus = () => { D.wm && D.wm.main().focus(); this.wins[0].focus(); };
+      delete this.wins[0].opening;
       D.ipcShown ? D.ipcShown.then(focus, focus) : focus();
       delete this.wins[0].errorPending;
       this.hadErr = -1;

@@ -496,8 +496,9 @@ D.Se.prototype = {
     this.held = false;
     this.replay();
   },
-  // The interpreter has opened window `w`. For a moment nothing has the focus, and then the
-  // formatted text replaces the text of `w`, so keys are kept until both are done.
+  // The interpreter has opened window `w`. Until `w` gets the focus, nothing or the Session has it,
+  // and then the formatted text replaces the text of `w`, so keys are kept until both are done.
+  // After an error, ide.focusWin gives the focus to the Session instead, and ends the wait.
   willFocus(w) {
     this.opening = w;
     this.openingTries = 200;
@@ -509,7 +510,7 @@ D.Se.prototype = {
     const inSession = se.hasFocus();
     // A key that is pressed during the replay waits behind those that are left.
     const isEarly = (inSession && (se.held || se.taBuffer.length))
-      || (opening && (document.activeElement === document.body || opening.hasFocus()))
+      || (opening && (inSession || document.activeElement === document.body || opening.hasFocus()))
       || (heir && heir.hasFocus());
     if (!isEarly || e === se.replayed) return;
     if (['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) return;
@@ -536,7 +537,7 @@ D.Se.prototype = {
     clearTimeout(se.taTid);
     if (opening) {
       const isReady = hasFocus(opening) ? !opening.firstOpen
-        : document.activeElement !== document.body;
+        : document.activeElement !== document.body && !hasFocus(se);
       if (!isReady && se.openingTries) {
         se.openingTries -= 1;
         goOn(10);
@@ -552,7 +553,8 @@ D.Se.prototype = {
     const win = se.heir || se;
     if (win === se && se.held) return; // the rest waits for the next prompt
     const k = taBuffer.shift();
-    if (typeof k === 'string') win.insert(k);
+    // A read-only window says why it does not take the text.
+    if (typeof k === 'string') win.me.trigger('editor', 'type', { text: k });
     else if (hasFocus(win)) {
       se.replayed = k;
       document.activeElement.dispatchEvent(k);
