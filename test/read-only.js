@@ -3,7 +3,9 @@
 const test = require('ava');
 const { Key } = require('webdriverio');
 const { tauriOnly } = require('./_target');
-const { tfw, keys, clickAt } = require('./_utils');
+const {
+  tfw, keys, clickAt, doubleClick,
+} = require('./_utils');
 
 const floatingTest = tauriOnly(test, 'floating windows');
 
@@ -208,7 +210,9 @@ const clickNumber = async (c, clicks) => {
     const number = dom.querySelector('.margin-view-overlays .line-numbers').getBoundingClientRect();
     return { x: number.x + number.width / 2, y: number.y + number.height / 2 };
   });
-  for (let i = 0; i < clicks; i += 1) await clickAt(c, x, y);
+  // Monaco counts clicks up to 400 ms apart as one, so the first two are sent together.
+  await doubleClick(c, { x, y });
+  if (clicks === 3) await clickAt(c, x, y);
 };
 
 for (const [how, act] of [
