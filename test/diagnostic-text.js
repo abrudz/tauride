@@ -4,6 +4,8 @@ const { tfw, readClipboard, setFieldValue } = require('./_utils');
 const { tauriOnly } = require('./_target');
 
 const tauriTest = tauriOnly(test, 'helper windows');
+// On Windows, Find opens the Find bar of WebView2, which is not part of the page.
+const findTest = process.platform === 'win32' ? test.skip : tauriTest;
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -165,7 +167,7 @@ async function mainEditorState(c) {
   });
 }
 
-tauriTest('About Find count is readable in both themes', async (t) => {
+findTest('About Find count is readable in both themes', async (t) => {
   const c = t.context.app.client;
   await openWindow(c, 'ABT');
   await (await button(c, 'Find')).click();
@@ -200,10 +202,8 @@ tauriTest('About Find count is readable in both themes', async (t) => {
   t.true(countContrast.dark >= 4.5, 'the match count is readable in the dark theme');
 });
 
-tauriTest('About distinguishes Copy from Copy All and supports Find', async (t) => {
+tauriTest('About distinguishes Copy from Copy All', async (t) => {
   const c = t.context.app.client;
-  const main = await c.getWindowHandle();
-  const baseline = await c.getWindowHandles();
   await openWindow(c, 'ABT');
   const all = await c.execute(() => document.querySelector('textarea[readonly]').value);
   t.true(all.includes('Git commit:'));
@@ -227,7 +227,13 @@ tauriTest('About distinguishes Copy from Copy All and supports Find', async (t) 
     document.execCommand('copy');
   });
   t.is(await readClipboard(), 'Git commit:');
+});
 
+findTest('About supports Find', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  const baseline = await c.getWindowHandles();
+  await openWindow(c, 'ABT');
   await (await button(c, 'Find')).click();
   const query = await c.$('input[type=search]');
   await query.waitForDisplayed();
@@ -302,7 +308,7 @@ tauriTest('About distinguishes Copy from Copy All and supports Find', async (t) 
   );
 });
 
-tauriTest('Log retains an active match and selection as protocol messages arrive', async (t) => {
+findTest('Log retains an active match and selection as protocol messages arrive', async (t) => {
   const c = t.context.app.client;
   const main = await c.getWindowHandle();
   const log = await openWindow(c, 'LOG');
@@ -467,10 +473,7 @@ tauriTest('Log retains an active match and selection as protocol messages arrive
     0,
     'browsing earlier log text without a selection does not jump',
   );
-  await c.execute(() => {
-    const field = document.querySelector('textarea[readonly]');
-    field.scrollTop = field.scrollHeight;
-  });
+  await c.execute(() => document.getElementById('log_auto_scroll').click());
   await c.switchToWindow(main);
   await c.waitUntil(async () => c.execute(() => D.ide.promptType === 1));
   await c.execute(() => D.ide.exec(['45+45'], 0));
@@ -482,7 +485,155 @@ tauriTest('Log retains an active match and selection as protocol messages arrive
   t.true(await c.execute(() => {
     const field = document.querySelector('textarea[readonly]');
     return field.scrollHeight - field.clientHeight - field.scrollTop < 3;
-  }), 'Log follows new output while already at the bottom');
+  }), 'Log follows new output once Auto-scroll is ticked again');
+});
+
+// The types of a status message give it its colour.
+const [INFO, ERROR] = [1, 2];
+async function openStatus(c, messages) {
+  await c.execute(() => D.prf.statusWindow(1));
+  await c.waitUntil(() => c.execute(() => !!(D.stw_bw && D.stw_bw.socket)), {
+    timeout: 10000, timeoutMsg: 'the status output did not open',
+  });
+  const main = await c.getWindowHandle();
+  const label = await c.execute(() => D.stw_bw.win.label);
+  await c.switchToWindow(label);
+  const add = async (list) => {
+    const length = await c.execute(() => document.querySelectorAll('#status > div').length);
+    await c.switchToWindow(main);
+    await c.execute((x) => x.forEach(([text, flags]) => {
+      D.ide.handlers.StatusOutput({ text, flags });
+    }), list);
+    await c.switchToWindow(label);
+    await c.waitUntil(() => c.execute(
+      (n) => document.querySelectorAll('#status > div').length === n,
+      length + list.length,
+    ), { timeout: 10000, timeoutMsg: 'the messages did not reach the status output' });
+  };
+  await add(messages);
+  return { main, label, add };
+}
+const selected = (c) => c.execute(() => window.getSelection().toString());
+const scrolled = (c) => c.execute(() => {
+  const field = document.getElementById('status');
+  return { top: field.scrollTop, left: field.scrollHeight - field.clientHeight - field.scrollTop };
+});
+
+tauriTest('Status Output copies the selected text or all of it, and keeps the colours', async (t) => {
+  const c = t.context.app.client;
+  await openStatus(c, [['first message', INFO], ['second message', ERROR], ['third message', INFO]]);
+  t.false(await (await button(c, 'Copy')).isEnabled());
+  await (await button(c, 'Copy All')).click();
+  await expectClipboard(c, 'first message\nsecond message\nthird message');
+  t.false(await (await button(c, 'Copy')).isEnabled(), 'Copy All selects nothing');
+  await c.execute(() => {
+    const [, second, third] = document.querySelectorAll('#status > div');
+    window.getSelection().setBaseAndExtent(second.firstChild, 7, third.firstChild, 5);
+  });
+  await c.waitUntil(async () => (await button(c, 'Copy')).isEnabled(), {
+    timeout: 5000, timeoutMsg: 'a selection does not enable Copy',
+  });
+  await (await button(c, 'Copy')).click();
+  await expectClipboard(c, 'message\nthird');
+  const [info, error] = await c.execute(() => [...document.querySelectorAll('#status > div')]
+    .map((x) => getComputedStyle(x).color));
+  t.not(info, error);
+});
+
+tauriTest('Status Output follows new messages, unless earlier ones are being read', async (t) => {
+  const c = t.context.app.client;
+  const { add } = await openStatus(c, Array.from({ length: 60 }, (_, i) => [`message ${i}`, INFO]));
+  t.true((await scrolled(c)).left < 3);
+  await add([['one more', INFO]]);
+  t.true((await scrolled(c)).left < 3);
+  await c.execute(() => { document.getElementById('status').scrollTop = 40; });
+  await add([['another', INFO]]);
+  // The position is a whole number of device pixels, so at a scale of 120% it is not exactly 40.
+  const { top } = await scrolled(c);
+  t.true(Math.abs(top - 40) <= 1, `at ${top}`);
+});
+
+findTest('Status Output has the same Find as the other windows', async (t) => {
+  const c = t.context.app.client;
+  await openStatus(c, [
+    ['An Error here', ERROR], ...Array.from({ length: 60 }, (_, i) => [`message ${i}`, INFO]), ['error there', ERROR],
+  ]);
+  await focusNativeWindow(c); // the selection to copy is shown only in the active window
+  await (await button(c, 'Find')).click();
+  const query = await c.$('input[type=search]');
+  await setFieldValue(c, query, 'eRRor');
+  const count = () => c.execute(() => document.querySelector('[data-diagnostic=count]').textContent);
+  // The mark lies on the text of the match, in view. The box of a text can be higher than its line,
+  // and then starts less than a pixel above the first line.
+  const marks = (line) => c.execute((i) => {
+    const mark = document.querySelector('[data-diagnostic-current-match]');
+    const [a, view] = [mark, document.getElementById('status')].map((x) => x.getBoundingClientRect());
+    const node = document.querySelectorAll('#status > div')[i].firstChild;
+    const range = document.createRange();
+    const from = node.data.toLowerCase().indexOf('error');
+    range.setStart(node, from);
+    range.setEnd(node, from + 5);
+    const b = range.getBoundingClientRect();
+    return !mark.hidden && b.top >= view.top - 1 && b.bottom <= view.bottom + 1
+      && ['left', 'top', 'width', 'height'].every((side) => Math.abs(a[side] - b[side]) < 2);
+  }, line);
+  t.is(await count(), '1 of 2');
+  t.true(await marks(0));
+  await (await button(c, 'Next')).click();
+  t.is(await count(), '2 of 2');
+  t.true(await marks(61));
+  await (await button(c, 'Copy')).click();
+  await expectClipboard(c, 'error');
+  await keydown(c, 'input[type=search]', 'Escape');
+  t.false(await query.isDisplayed());
+  t.is(await selected(c), 'error', 'the match stays selected');
+});
+
+// The browser and WebView2 have their own Find on F3.
+findTest('F3 opens Find in each of the windows, and goes to the next match', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  const works = async (name, selector, text) => {
+    await keydown(c, selector, 'F3');
+    const query = await c.$('input[type=search]');
+    t.true(await query.isDisplayed(), name);
+    await setFieldValue(c, query, text);
+    const first = (await c.execute(() => document.querySelector('[data-diagnostic=count]').textContent));
+    t.regex(first, /^1 of [^1]/, name);
+    await keydown(c, 'input[type=search]', 'F3');
+    t.is(await c.execute(() => document.querySelector('[data-diagnostic=count]').textContent), first.replace('1', '2'), name);
+    await keydown(c, 'input[type=search]', 'F3', true);
+    t.is(await c.execute(() => document.querySelector('[data-diagnostic=count]').textContent), first, name);
+    await c.switchToWindow(main);
+  };
+  await openStatus(c, [['a message', INFO], ['a message', INFO]]);
+  await works('Status Output', '#status', 'message');
+  await openWindow(c, 'LOG');
+  await c.waitUntil(
+    () => c.execute(() => !!document.querySelector('textarea').value),
+    { timeout: 10000, timeoutMsg: 'the log has no messages' },
+  );
+  await works('Protocol Log', 'textarea', 'e');
+  await openWindow(c, 'ABT');
+  await works('About', 'textarea', 'version');
+});
+
+findTest('the count of Find has the font of its label in each of the windows', async (t) => {
+  const c = t.context.app.client;
+  const main = await c.getWindowHandle();
+  const hasLabelFont = async (name) => {
+    const [label, count] = await c.execute(() => ['label', '[data-diagnostic=count]']
+      .map((x) => getComputedStyle(document.querySelector(`[data-diagnostic=find-bar] ${x}`)))
+      .map((x) => x.fontFamily.split(',')[0]));
+    t.is(count, label, name);
+    await c.switchToWindow(main);
+  };
+  await openStatus(c, [['a message', INFO]]);
+  await hasLabelFont('Status Output');
+  await openWindow(c, 'LOG');
+  await hasLabelFont('Protocol Log');
+  await openWindow(c, 'ABT');
+  await hasLabelFont('About');
 });
 
 if (process.platform === 'darwin') {

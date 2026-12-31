@@ -31,6 +31,8 @@
   D.defineSyntaxRegex = () => {
     s.idiomsRE = RegExp(`^(?:${s.idioms.sort((x, y) => y.length - x.length).map(escIdiom).join('|')})`, 'i');
     s.tradFnRE = RegExp(`(${s.name}|\\( *${s.name} +(${s.name})(?: +${s.name})? *\\)) *(?:${s.name}|\\( *${s.name}(?: +${s.name})* *\\))? *$`);
+    // the first line of a script, with its name if it has one
+    s.scriptHeader = RegExp(`^:(?:(?:Class[ :]*|Namespace|Interface) +(${s.name}))?`, 'i');
     // best effort to tell the difference between a dfn vs tradfn header
     s.dfnHeader = RegExp(`^\\s*${s.name}\\s*←\\s*\\{\\s*`
       + `(?:${end}|`

@@ -155,6 +155,7 @@ test('status output waits for the helper and retains the first message with auto
     el: {},
     ipc: { server: { emit: (...args) => emitted.push(args) } },
     prf: { statusWindow: () => 0, autoStatus: () => 0 },
+    outputPanes: { inPane: () => false },
     ensureHelper(kind) {
       assert.equal(kind, 'status');
       D.stw_bw = { socket: 'status', win: { show() {} } };
@@ -178,6 +179,74 @@ test('status output waits for the helper and retains the first message with auto
   );
 });
 
+test('the pane and the window of the status output each get every message once, in order', async () => {
+  const shown = { pane: [], window: [] };
+  let place = 'window';
+  const helper = { socket: 'status' };
+  const D = {
+    el: {},
+    ipc: { server: { emit: (socket, name, x) => shown.window.push(x.text) } },
+    prf: { statusWindow: () => 1, autoStatus: () => 1 },
+    ensureHelper: () => Promise.resolve(helper),
+    outputPanes: {
+      inPane: () => place === 'pane',
+      view: () => ({ add: (x) => shown.pane.push(x.text) }),
+    },
+  };
+  const ide = { dead: false };
+  D.ide = ide;
+  const { StatusOutput } = ideCore.statusOutputHandlers({ ide, D, $: {} });
+  const move = (to) => { place = to; ide.deliverStatus(); };
+  StatusOutput({ text: 'a' });
+  move('pane');
+  StatusOutput({ text: 'b' });
+  StatusOutput({ text: 'c' });
+  move('window');
+  StatusOutput({ text: 'd' });
+  await tick();
+  assert.deepEqual(shown, { pane: ['a', 'b', 'c'], window: ['a', 'b', 'c', 'd'] });
+  move('pane');
+  assert.deepEqual(shown.pane, ['a', 'b', 'c', 'd']);
+});
+
+test('clearing the status output removes its messages from the pane and the window', async () => {
+  const shown = { pane: [], window: [] };
+  let place = 'window';
+  const helper = { socket: 'status' };
+  const D = {
+    el: {},
+    stw_bw: helper,
+    ipc: {
+      server: {
+        emit: (socket, name, x) => {
+          if (name === 'clear') shown.window = []; else shown.window.push(x.text);
+        },
+      },
+    },
+    prf: { statusWindow: () => 1, autoStatus: () => 1 },
+    ensureHelper: () => Promise.resolve(helper),
+    outputPanes: {
+      inPane: () => place === 'pane',
+      view: () => ({ add: (x) => shown.pane.push(x.text) }),
+      clearStatus() { shown.pane = []; },
+    },
+  };
+  const ide = { dead: false };
+  D.ide = ide;
+  const { StatusOutput } = ideCore.statusOutputHandlers({ ide, D, $: {} });
+  const move = (to) => { place = to; ide.deliverStatus(); };
+  StatusOutput({ text: 'a' });
+  move('pane');
+  StatusOutput({ text: 'b' });
+  ide.clearStatus();
+  await tick();
+  assert.deepEqual(shown, { pane: [], window: [] });
+  StatusOutput({ text: 'c' });
+  move('window');
+  await tick();
+  assert.deepEqual(shown, { pane: ['c'], window: ['c'] });
+});
+
 test('status helper finishing after interpreter replacement does not steal focus', async () => {
   const ready = gate();
   const shown = [];
@@ -186,8 +255,13 @@ test('status helper finishing after interpreter replacement does not steal focus
     if (typeof arg === 'function') { changed = arg; return undefined; }
     return 1;
   };
-  const ide = { dead: false, focusMRUWin() {} };
-  const D = { ide, prf: { statusWindow }, ensureHelper: () => ready.promise };
+  const ide = { dead: false, focusMRUWin() {}, showOutputPane() {} };
+  const D = {
+    ide,
+    prf: { statusWindow },
+    ensureHelper: () => ready.promise,
+    outputPanes: { inPane: () => false },
+  };
   const text = source('src/ide.js');
   const start = text.indexOf('  D.prf.statusWindow((x) => {');
   const end = text.indexOf('  D.prf.menu(updMenu);', start);

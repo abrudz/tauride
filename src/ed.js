@@ -22,7 +22,9 @@ D.Ed = function Ed(ide, opts) { // constructor
   ed.focusTS = 0;
   D.createContextMenu(ed.dom, ed);
   ed.oText = '';
-  ed.oStop = []; // remember original text and "stops" to avoid pointless saving on EP
+  // The text and the marks in the margin as the interpreter has them, so that EP saves only
+  // what has changed.
+  ed.oMarks = { stop: [], trace: [], monitor: [] };
   ed.monitor = new Set();
   ed.stop = new Set();
   ed.trace = new Set();
@@ -113,7 +115,7 @@ D.Ed = function Ed(ide, opts) { // constructor
     const { range } = evt.changes[0];
     const wasModified = ed.isModified;
     ed.isModified = !ed.firstOpen;
-    if (ed.isCode && range.startLineNumber === 1) {
+    if (ed.isCode && !ed.hasSeveralFunctions && range.startLineNumber === 1) {
       const content = me.getModel().getLineContent(1);
       const [s] = content.match(/[^⍝\n\r;]*/);
       if (!s) {
@@ -121,9 +123,9 @@ D.Ed = function Ed(ide, opts) { // constructor
       } else if (D.syntax.dfnHeader.test(s)) {
         ed.title = s.split('←')[0].trim(' ');
       } else {
-        const cds = s.match(RegExp(`^:((?:Class[ :]*|Namespace|Interface) +(${D.syntax.name}))?`, 'i'));
+        const cds = s.match(D.syntax.scriptHeader);
         if (cds) {
-          ed.title = cds[2] || ed.name;
+          ed.title = (!ed.startsWithAnother && cds[1]) || ed.name;
         } else {
           const [, fn, op] = s.match(D.syntax.tradFnRE) || [];
           ed.title = op || fn || ed.name;
@@ -180,6 +182,7 @@ D.Ed = function Ed(ide, opts) { // constructor
     ed.focusTS = +new Date();
     ed.ide.focusedWin = ed;
     ed.ide.showPosition(ed, true);
+    ed.askMarks();
   });
   ed.processAutocompleteReply = D.ac(me);
   ed.tb = $(ed.dom).find('a');
@@ -215,12 +218,24 @@ D.Ed.prototype = {
   getStops() { // returns an array of line numbers
     return [...this.stop].sort((x, y) => x - y);
   },
-  updStops() { // update stops from line decorations
+  getMarks() { // the lines with each kind of mark, in order
+    const lines = (x) => [...x].sort((a, b) => a - b);
+    return { stop: this.getStops(), trace: lines(this.trace), monitor: lines(this.monitor) };
+  },
+  isSaved() { // whether the interpreter has the text and the marks as they are
+    return this.me.getValue() === this.oText
+      && Object.entries(this.getMarks()).every(([k, lines]) => `${lines}` === `${this.oMarks[k]}`);
+  },
+  // Updates the marks from their decorations, which follow the lines as the text changes.
+  updStops() {
     const ed = this;
-    const model = ed.me.getModel();
-    ed.stop = new Set(model.getAllDecorations()
-      .filter((d) => d.options.glyphMarginClassName === 'breakpoint')
+    const decorations = ed.me.getModel().getAllDecorations();
+    const lines = (className) => new Set(decorations
+      .filter((d) => d.options.glyphMarginClassName === className)
       .map((d) => d.range.startLineNumber - 1));
+    ed.stop = lines('breakpoint');
+    ed.trace = lines('tracepoint');
+    ed.monitor = lines('monitorpoint');
   },
   cursorActivity(e) { // handle "cursor activity" event
     // xline:the line number of the empty line inserted when you press <down> at eof
@@ -351,12 +366,8 @@ D.Ed.prototype = {
   setLineAttributes() {
     const ed = this;
     if (ed.tc) {
-      D.send('SetLineAttributes', {
-        win: ed.id,
-        monitor: [...ed.monitor],
-        stop: ed.getStops(),
-        trace: [...ed.trace],
-      });
+      ed.oMarks = ed.getMarks();
+      D.send('SetLineAttributes', { win: ed.id, ...ed.oMarks });
     }
   },
   setDecorations() {
@@ -456,11 +467,16 @@ D.Ed.prototype = {
       64: 'mixarr',
       128: 'charvec',
     }[ee.entityType];
-    ed.isCode = [1, 256, 512, 1024, 2048, 4096, 262144].indexOf(ee.entityType) >= 0;
-    ed.isScript = [256, 512, 1024].indexOf(ee.entityType) >= 0;
+    ed.isCode = [1, 256, 512, 1024, 2048, 4096, 16384, 262144].indexOf(ee.entityType) >= 0;
+    // The text is the whole source, and the first line can be that of another function.
+    ed.hasSeveralFunctions = ee.entityType === 16384;
+    ed.isScript = [256, 512, 1024, 16384].indexOf(ee.entityType) >= 0;
     ed.canBeAplan = [2, 4, 8, 16, 128, 256].indexOf(ee.entityType) >= 0;
     const isAplan = ee.entityType === 262144;
     ed.hasStops = ed.isCode && !isAplan; // only lines that run can stop, be traced or be monitored
+    // The source of a script can have others before it. The title does not follow their names.
+    const [, first] = (ee.text[0] || '').match(D.syntax.scriptHeader) || [];
+    ed.startsWithAnother = !!first && first !== ee.name;
     model.setValue(ed.oText);
     if (/(\.|\\|\/)/.test(ee.name)) {
       me.setModel(monaco.editor.createModel(ed.oText, null, monaco.Uri.file(ee.name)));
@@ -487,10 +503,10 @@ D.Ed.prototype = {
       && /\s?[a-z|@]+$/.test(ee.text[0])) col = ee.text[0].length;
     me.setPosition({ lineNumber: line + 1, column: col + 1 });
     me.revealLineInCenter(line + 1);
-    ed.oStop = (ee.stop || []).slice(0).sort((x, y) => x - y);
-    ed.stop = new Set(ed.oStop);
+    ed.stop = new Set(ee.stop || []);
     ed.monitor = new Set(ee.monitor || []);
     ed.trace = new Set(ee.trace || []);
+    ed.oMarks = ed.getMarks();
     ed.setStop();
   },
   update(x) {
@@ -568,8 +584,8 @@ D.Ed.prototype = {
       ed.isClosing = 0;
       !explained && $.err('Cannot save changes');
     } else {
-      ed.oText = ed.me.getValue();
-      ed.oStop = ed.getStops(); // saved stops are now known to the interpreter
+      ed.oText = ed.sent.text;
+      ed.oMarks = ed.sent.marks;
       if (ed.isNew) { ed.isNew = false; ed.updateTitle(); }
       ed.isClosing && D.send('CloseWindow', { win: ed.id });
     }
@@ -587,8 +603,11 @@ D.Ed.prototype = {
   },
   prompt(x) {
     this.promptType = x;
+    if (x) this.marksCanDiffer = true;
     this.setRO(this.tc || !x);
     this.setPendent(!x);
+    // In a tracer, this would delay every step.
+    if (x && !this.tc && this.hasFocus()) this.askMarks();
   },
   die() {
     this.setRO(1);
@@ -640,8 +659,7 @@ D.Ed.prototype = {
     const ed = this;
     const { me } = ed;
     if (ed.closePromptPending) return;
-    const v = me.getValue();
-    if (ed.tc || (v === ed.oText && `${ed.getStops()}` === `${ed.oStop}`)) {
+    if (ed.tc || ed.isSaved()) {
       ed.EP(me);
     } else {
       ed.closePromptPending = true;
@@ -771,23 +789,20 @@ D.Ed.prototype = {
   EP(me) { this.isClosing = 1; this.FX(me); },
   FX(me) {
     const ed = this;
-    const v = me.getValue();
     ed.updStops();
-    const stop = ed.getStops();
     ed.isModified = false;
     ed.updateTitle();
-    const isUnchanged = v === ed.oText && `${stop}` === `${ed.oStop}`;
     // FX creates a new item without changes. EP only closes it, as in the Windows IDE.
-    if (ed.tc || (isUnchanged && (ed.isClosing || !ed.isNew))) {
+    if (ed.tc || (ed.isSaved() && (ed.isClosing || !ed.isNew))) {
       ed.isClosing && D.send('CloseWindow', { win: ed.id });
       return;
     }
+    // The user can go on typing before the interpreter replies.
+    ed.sent = { text: me.getValue(), marks: ed.getMarks() };
     D.send('SaveChanges', {
       win: ed.id,
-      text: v.split(me.getModel().getEOL()),
-      monitor: [...ed.monitor],
-      stop,
-      trace: [...ed.trace],
+      text: ed.sent.text.split(me.getModel().getEOL()),
+      ...ed.sent.marks,
     });
   },
   TL(me) { // toggle localisation
@@ -878,20 +893,84 @@ D.Ed.prototype = {
   BH() { D.send('ContinueTrace', { win: this.id }); },
   RM() { D.send('Continue', { win: this.id }); },
   MA() { D.send('RestartThreads', {}); },
-  countUnsavedStops() {
+  countUnsavedMarks() { // the marks that the interpreter does not know of
     this.updStops();
-    return this.tc ? 0 : this.getStops().filter((l) => !this.oStop.includes(l)).length;
+    const count = (lines, saved) => (this.tc ? 0 : lines.filter((l) => !saved.includes(l)).length);
+    const { stop, trace, monitor } = this.getMarks();
+    return {
+      stops: count(stop, this.oMarks.stop),
+      traces: count(trace, this.oMarks.trace),
+      monitors: count(monitor, this.oMarks.monitor),
+    };
   },
-  clearAllStops() {
-    this.stop.clear();
+  removeMarks() {
+    [this.stop, this.trace, this.monitor].forEach((x) => x.clear());
     this.setStop();
-    this.oStop = [];
   },
-  CBP() { // Clear stops for this object
+  clearAllMarks() { // the interpreter has cleared those of all objects
+    this.removeMarks();
+    this.oMarks = this.getMarks();
+  },
+  // The name and the saved text, by which the object is found in the workspace.
+  object() { return { name: this.name, text: this.oText, isScript: this.isScript }; },
+  CBP() { // clear the marks of this object
     const ed = this;
-    ed.stop.clear();
-    ed.setStop();
+    ed.removeMarks();
     ed.setLineAttributes();
+    // The interpreter takes the marks of an editor only together with a text to save.
+    if (ed.tc || !ed.isCode) return;
+    ed.ide.silexFor(ed.id, 'marksCleared', D.ideCore.clearMarks(ed.object()));
+  },
+  marksCleared(ok) { // the reply to CBP: whether the workspace no longer has the marks
+    if (ok) this.oMarks = { stop: [], trace: [], monitor: [] };
+    else if (Object.values(this.oMarks).some((x) => x.length)) {
+      toastr.warning('This takes effect when you save.', 'Clear trace/stop/monitor for active object');
+    }
+  },
+  // The interpreter does not report the marks that are set in the Session or by a function, so
+  // the editor asks for them if something has run since it last asked: when it gets the focus,
+  // and when the interpreter is ready while it has the focus.
+  askMarks() {
+    const ed = this;
+    if (!ed.marksCanDiffer || !ed.hasStops) return;
+    ed.marksCanDiffer = false;
+    ed.askedMarks = ed.oMarks;
+    ed.ide.silexFor(ed.id, 'gotMarks', D.ideCore.getMarks(ed.object()));
+  },
+  gotMarks(reply) {
+    const ed = this;
+    const lines = D.ideCore.marksFrom(reply, ed.isScript);
+    if (!lines) return;
+    // The user has set or saved marks since the question, so the reply can be out of date.
+    if (ed.oMarks !== ed.askedMarks) { ed.marksCanDiffer = true; ed.askMarks(); return; }
+    const [stop, trace, monitor] = lines;
+    const marks = { stop, trace, monitor };
+    if (JSON.stringify(marks) === JSON.stringify(ed.oMarks)) return;
+    ed.updStops();
+    // Only what is new is changed, as the user can have set or cleared other marks.
+    Object.keys(marks).forEach((k) => {
+      const [was, is] = [ed.oMarks[k], marks[k]];
+      was.filter((l) => !is.includes(l)).forEach((l) => ed[k].delete(ed.lineNow(l)));
+      is.filter((l) => !was.includes(l)).map((l) => ed.lineNow(l))
+        .forEach((l) => l != null && ed[k].add(l));
+    });
+    ed.oMarks = marks;
+    ed.askedMarks = marks; // the replies to later questions are newer
+    ed.setStop();
+  },
+  // Where a line of the saved text is now, or null if that is not known: it is between the first
+  // and the last change, and the number of lines is not the same.
+  lineNow(l) {
+    const model = this.me.getModel();
+    const saved = this.oText.split(model.getEOL());
+    const now = model.getLinesContent();
+    const added = now.length - saved.length;
+    let first = 0;
+    while (first < saved.length && saved[first] === now[first]) first += 1;
+    let last = saved.length - 1;
+    while (last >= first && saved[last] === now[last + added]) last -= 1;
+    if (!added || l < first) return l;
+    return l > last ? l + added : null;
   },
   BP(me) { // toggle breakpoint
     const ed = this;
