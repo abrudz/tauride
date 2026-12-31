@@ -72,6 +72,13 @@ const type = async (c, text) => {
     { timeout, timeoutMsg: 'the editor did not get the keyboard' },
   );
   await keys(c, text);
+  await c.waitUntil(
+    () => c.execute((x) => {
+      const { me } = Object.values(D.ide.wins).find((w) => w.id);
+      return me.getValue().includes(x);
+    }, text),
+    { timeout, timeoutMsg: `${text} was not typed` },
+  );
 };
 
 test('the tab of an editor starts with the glyph of its type', async (t) => {
