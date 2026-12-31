@@ -120,6 +120,8 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Go to Line takes the number shown beside the line, and Previous Location goes back. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
 - The numbers of lines within the functions of a script can be shown without the other line numbers, or hidden. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
 - Toggle fold opens a closed block again, and there are commands to expand and collapse all outlines. † [Tauride #372](https://github.com/xpqz/tauride/issues/372)
+- Typing in an editor or a tracer that does not take text says why. † [Tauride #434](https://github.com/xpqz/tauride/issues/434)
+- Edit in column 1, or a double-click on the line numbers, switches an array to array notation and back. † [Tauride #434](https://github.com/xpqz/tauride/issues/434)
 
 ## Syntax colouring
 
