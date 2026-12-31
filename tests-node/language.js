@@ -240,6 +240,17 @@ test('method indentation inherits general width and supports explicit zero and p
     assert.equal(indentAt(api, m, 3), expected);
   }
 });
+test('a ∇ on the first line opens a function, as on any other line', () => {
+  const lines = ['∇ r←f;x', 'x←1', '∇', '', '∇ r←g', 'x←1', '∇'];
+  const results = tokenizeLines(loadLanguage(), lines, 'apl');
+  const open = results.map(({ endState }) => endState.a.length - 1);
+  assert.deepEqual(open, [1, 1, 0, 0, 1, 1, 0]);
+  assert.equal(scopes(lines[0], results[0])[0], 'identifier.tradfn.apl');
+  assert.equal(scopes(lines[0], results[0])[4], 'identifier.global.apl', 'the name of the function');
+  assert.equal(scopes(lines[1], results[1])[0], 'identifier.local.apl');
+  assert.equal(scopes(lines[5], results[5])[0], 'identifier.global.apl');
+});
+
 test('preference changes refresh already tokenized model indentation', () => {
   const api = loadLanguage({ indent: 7, indentMethods: 20 });
   const m = api.model(classLines);
