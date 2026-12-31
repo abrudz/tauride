@@ -133,7 +133,8 @@
       change(f) {
         const top = field.scrollTop;
         const end = isAtEnd() || (atEnd && top >= scrolledTo);
-        const first = [...field.children].find((x) => x.offsetTop + x.offsetHeight > top);
+        // At a fractional display scale, less than a pixel of the message above can be in view.
+        const first = [...field.children].find((x) => x.offsetTop + x.offsetHeight > top + 1);
         f();
         if (end || !first) toEnd(); else field.scrollTop = first.offsetTop;
         text.layoutChanged();
