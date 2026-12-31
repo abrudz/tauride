@@ -414,14 +414,17 @@
           contextIsolation: true,
           nodeIntegration: false,
         },
-      }, `file://${__dirname}/log.html`);
+      }, `file://${__dirname}/log.html?appid=${D.ipc.config.appspace}`);
       const cn = nodeRequire(`${__dirname}/src/cn`);
       D.logw = w;
-      const f = (x) => {
-        const t = JSON.stringify(`${x}\n`);
-        w.eval(`window.diagnosticText.append(${t})`);
-      };
-      f(cn.getLog().filter((x) => x).join('\n'));
+      const call = (name, x) => { w.eval(`window.protocolLog.${name}(${JSON.stringify(x)})`); };
+      const f = (x) => { call('add', [x]); };
+      call('start', {
+        entries: cn.getLog().filter((x) => x),
+        filter: D.prf.logFilter(),
+        autoScroll: D.prf.logAutoScroll(),
+        wrap: D.prf.logWrap(),
+      });
       cn.addLogListener(f);
       w.onClosed(() => { if (D.logw === w) delete D.logw; cn.rmLogListener(f); });
     },

@@ -50,6 +50,9 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['lbarOrder', D.lb.order],
   ['breakPts', 1],
   ['lineNums', 1],
+  ['logAutoScroll', 1], // whether new messages scroll the protocol log
+  ['logFilter', []], // messages that the protocol log leaves out, e.g. "send Execute"
+  ['logWrap', 0], // whether the protocol log wraps long messages
   ['matchBrackets', 1], // whether to highlight matching brackets
   ['minimapEnabled', 0], // show minimap
   ['minimapRenderCharacters', 1], // minimap render characters
