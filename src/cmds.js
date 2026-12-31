@@ -38,7 +38,7 @@ D.cmds = [
   ['BT', 'Back Tab between windows',['Ctrl+Shift+Tab']],
   ['CAM','Clear all trace/stop/monitor',[]],
   ['CAW','Close All Windows',[]],
-  ['CBP','Clear stops for active object',[]],
+  ['CBP','Clear trace/stop/monitor for active object',[]],
   ['CLS','Close window',            D.mac?['Cmd+W']:[]],
   ['CNC','Connect',                 []],
   ['CVH','Clear Visible History',   []],

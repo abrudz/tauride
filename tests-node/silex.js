@@ -19,7 +19,7 @@ const fake = (prompt = 1) => {
 const echo = (sent) => ({ result: sent.at(-1)[1].text, type: 14 });
 
 test('wraps the expression and doubles its quotes', () => {
-  assert.equal(silex.wrap('T:', "⍴'a'"), "{⍞←'T:',({0 1000::⎕JSON 1 ⎕DMX.EM ⎕DMX.Message⋄85::⎕JSON,2⋄⎕JSON⍠'HighRank' 'Split'⊢0(1(85⌶)⍵)}⍵),⎕UCS 10}'⍴''a'''");
+  assert.equal(silex.wrap('T:', "⍴'a'"), "{⍞←'T:',({0 1E3::⎕JSON⎕DMX.(1 EM Message)⋄85::'[2]'⋄⎕JSON⍠'HighRank' 'Split'⊢0(1(85⌶)⍵)}⍵),⎕UCS 10}'⍴''a'''");
 });
 
 test('a tag has eight characters whatever the random number', (t) => {
