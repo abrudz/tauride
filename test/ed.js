@@ -889,6 +889,107 @@ test(
   },
 );
 
+const openBox = async (c, action) => {
+  await c.execute(() => D.ide.exec(["      ⎕ED'boxFoo'"], 0));
+  await waitForEditor(c);
+  const token = await c.execute(() => Object.keys(D.ide.wins).find((k) => D.ide.wins[k].name === 'boxFoo'));
+  await c.execute((k, id) => {
+    const { me } = D.ide.wins[k];
+    me.setValue('boxFoo\n one two\n three');
+    me.setPosition({ lineNumber: 2, column: 3 });
+    me.focus();
+    me.trigger('test', id);
+  }, token, action);
+  await c.waitUntil(
+    () => c.execute(() => !!document.activeElement.closest('.quick-input-widget')),
+    { timeout: 10000, timeoutMsg: 'the box did not open' },
+  );
+  return token;
+};
+
+const boxIsOpen = () => [...document.querySelectorAll('.quick-input-widget')].some((w) => w.offsetParent);
+
+for (const [box, action] of [
+  ['Go to Line', 'editor.action.gotoLine'], ['the command palette', 'editor.action.quickCommand'],
+]) {
+  test(
+    `Escape closes ${box} and leaves the editor open`,
+    async (t) => {
+      const c = t.context.app.client;
+      const token = await openBox(c, action);
+      await keys(c, Key.Escape);
+      await c.waitUntil(async () => !(await c.execute(boxIsOpen)), { timeout: 10000, timeoutMsg: 'the box is still open' });
+      await c.execute(() => D.ide.exec(['      1+1'], 0));
+      await c.waitUntil(async () => (await c.execute(sessionLastLines, 2))[0] === '2', { timeout: 10000 });
+      t.true(await c.execute((k) => !!D.ide.wins[k], token), 'the editor is open');
+      t.true(await c.execute((k) => !!D.ide.wins[k].isModified, token), 'its changes are not saved');
+    },
+  );
+}
+
+test(
+  'the keys that edit and choose in the command palette leave the editor alone',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await openBox(c, 'editor.action.quickCommand');
+    const editor = () => c.execute((k) => {
+      const w = D.ide.wins[k];
+      return w && [w.me.getValue(), w.me.getSelection().toString(), Object.keys(D.ide.wins).length];
+    }, token);
+    const chosen = () => c.execute(() => {
+      const row = document.querySelector('.quick-input-widget .monaco-list-row.focused');
+      return row && +row.dataset.index;
+    });
+    const before = await editor();
+    await c.waitUntil(async () => (await chosen()) === 0, { timeout: 10000, timeoutMsg: 'no command is chosen' });
+    await keys(c, Key.ArrowDown);
+    await c.waitUntil(async () => (await chosen()) === 1, { timeout: 10000, timeoutMsg: 'Down did not choose the next command' });
+    for (const chord of [[Key.ArrowRight], [Key.Home], [Key.End], [Key.Tab], [Key.Ctrl, 'a'], [Key.Ctrl, 'z'],
+      [Key.Ctrl, Key.ArrowUp], [Key.Shift, Key.Escape]]) {
+      await keys(c, ...chord);
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      t.deepEqual(await editor(), before, `the editor after ${chord.join(' ')}`);
+    }
+  },
+);
+
+for (const [what, expression, hasColumn] of [
+  ['a function', "⎕FX'stopsOf' '⍝'", true],
+  ['an array in array notation', 'stopsOf←(1 1)(1 2)', false],
+  ['a namespace in array notation', 'stopsOf←⎕NS⍬ ⋄ stopsOf.x←1 2', false],
+]) {
+  test(
+    `the editor of ${what} has ${hasColumn ? 'a' : 'no'} column for stops`,
+    async (t) => {
+      const c = t.context.app.client;
+      await c.execute((x, kind) => {
+        D.prf.breakPts(1);
+        D.ide.exec([`      ${x} ⋄ ${kind}⎕ED'stopsOf'`], 0);
+      }, expression, hasColumn ? '' : "'⋄'");
+      await waitForEditor(c);
+      const column = () => c.execute(() => {
+        const w = Object.values(D.ide.wins).find((x) => x.name === 'stopsOf');
+        return w && w.entityType && {
+          width: w.me.getLayoutInfo().glyphMarginWidth, type: w.entityType, id: w.id,
+        };
+      });
+      let found;
+      await c.waitUntil(async () => { found = await column(); return found; }, { timeout: 10000 });
+      t.is(found.type, hasColumn ? 1 : 262144);
+      t.is(found.width > 0, hasColumn);
+      // Showing the column again and Toggle Breakpoint leave it that way.
+      const stops = await c.execute((id) => {
+        D.prf.breakPts(0); D.prf.breakPts(1);
+        const w = D.ide.wins[id];
+        D.commands.BP(w.me);
+        return w.getStops();
+      }, found.id);
+      t.deepEqual(stops, hasColumn ? [0] : []);
+      t.is((await column()).width > 0, hasColumn);
+    },
+  );
+}
+
 // Runs New item with the given answers: names in turn, then the type by its place in the list,
 // each a moment after its question, as a person's are. When the names run out, the dialog is
 // cancelled. The page keeps the questions in window.nwiAsked.

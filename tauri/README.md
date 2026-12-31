@@ -611,10 +611,17 @@ palette and are the defaults when following the system. Electron Ride 4.8
 reads the same `prefs.json`; it ignores the follow-system keys and, not
 knowing the Dyalog schemes, keeps its default styling when one is chosen.
 
-The APL font preference (`customAplFont`) is a comma-separated list of names
-for CSS `local()`, ahead of the bundled APL385 Unicode. The Style tab offers
-the fonts `fonts.rs` finds and stores one by its full and PostScript names:
-WebView2 matches only those, not family names, and WebKitGTK answers an
+Three APL fonts are bundled. `fonts.less` makes APL387 Unicode the font `apl`,
+which code has, and APL335 Unicode the font `apl335`, for text with APL
+characters in which columns need not line up (`@APL_TEXT_FONT`). APL385
+Unicode can be chosen instead of APL387. Preferences > Style offers APL387 and
+APL385, and in the desktop app also the installed fonts that `fonts.rs` finds.
+
+The APL font preference (`customAplFont`) is a comma-separated list of names,
+or empty for APL387. The name of a bundled font stands for the bundled file,
+since an installed font of that name can be another version. The others are
+for CSS `local()`. An installed font is stored by its full and PostScript
+names: WebView2 matches only those, not family names, and WebKitGTK answers an
 unknown name with fontconfig's nearest match. A name that matches no listed
 font is flagged. A family is listed only if its upright face nearest regular
 weight qualifies, so the stored font never renders bold or italic. The last

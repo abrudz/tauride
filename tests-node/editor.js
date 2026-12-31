@@ -299,7 +299,7 @@ function asking(saved, now = saved) {
   return Object.assign(editor(D), {
     id: 1,
     name: 'f',
-    isCode: true,
+    hasStops: true,
     oText: saved.join('\n'),
     ide: { silexFor: (id, method, expr) => asked.push(expr) },
     asked,

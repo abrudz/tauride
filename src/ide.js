@@ -63,6 +63,9 @@ D.IDE = function IDE(opts = {}) {
         ide.refreshInlineInspectionState();
       }
       if (name === 'SaveChanges') ide.saveRequests.set(payload.win, { explained: false });
+      if (ide.promptType === 3 && /^(ExitMultilineInput|WeakInterrupt|StrongInterrupt)$/.test(name)) {
+        ide.wins[0].abandoned = true;
+      }
       send(name, payload);
     };
     // Commands held before a disconnect are not sent to a later session.
@@ -143,6 +146,19 @@ D.IDE = function IDE(opts = {}) {
       ide.getStats();
     }
   };
+  // Quits the function at the top of the stack when it is not open in a tracer. An empty line that
+  // is traced opens the tracer, and OpenWindow then asks for it to be closed. The interpreter sends
+  // no prompt after that line, so it bypasses what waits for one.
+  ide.openTracerToQuit = () => {
+    const request = {};
+    ide.quitTracer = request;
+    ide.rawSend('Execute', { trace: 1, text: '\n' });
+    setTimeout(() => {
+      if (ide.quitTracer !== request || ide.dead) return;
+      ide.quitTracer = null;
+      toastr.warning('The tracer did not open, so the function was not quit.', 'Quit top function');
+    }, 3000);
+  };
   ide.host = ''; ide.port = ''; ide.wsid = '';
   ide.wins = {};
   if (ide.floating) {
@@ -170,6 +186,13 @@ D.IDE = function IDE(opts = {}) {
       I.sb_cc.hidden = !x;
       I.sb_gc.hidden = I.sb_cc.hidden;
     };
+    // A click on the bar leaves the keyboard where it is.
+    I.sb.onmousedown = (e) => { e.preventDefault(); };
+    // The second click of a double-click would undo the first.
+    I.sb_threads.onclick = (e) => { if (e.detail < 2) D.commands.THR(); };
+    I.sb_sis.onclick = (e) => { if (e.detail < 2) D.commands.SIS(); };
+    // Modified assignment changes the ⎕IO in use, although silent execution runs in a dfn.
+    I.sb_io.ondblclick = () => { D.runSilex('⎕IO=←0'); };
     D.prf.showCCGC(ide.showCCGC);
     ide.showCCGC(D.prf.showCCGC());
     ide.wins[0] = new D.Se(ide);
@@ -804,13 +827,24 @@ D.IDE = function IDE(opts = {}) {
   // The status bar shows the size of both.
   const wantStack = () => !!(D.prf.sistack() || D.prf.sbar());
   const wantThreads = () => !!(D.prf.threads() || D.prf.sbar());
+  const wantStatus = () => D.prf.sbar() || /\{TID\}/i.test(D.prf.title());
   const requestStats = () => {
     wantStack() && D.send('GetSIStack', {});
     wantThreads() && D.send('GetThreads', {});
   };
+  // The interpreter reports its status after a line has run, not when Ride subscribes. One that
+  // was idle when Ride connected gets an empty line to run.
+  const askStatus = () => {
+    if (ide.statusKnown || !ide.hasSubscribe || !wantStatus()) return;
+    if (!ide.connected || !ide.promptReceived || ide.promptType !== 1) return;
+    if (!silex.run || !D.silexCore.supports(D.remoteIdentification)) return;
+    ide.statusKnown = true; // one line at most
+    silex.run('', { raw: true, background: true }).catch(() => {});
+  };
   ide.getStats = $.debounce(100, () => {
     if (ide.floating) ide.ipc.emit('getStats');
     else if (statsTid) requestStats();
+    else askStatus();
   });
   // Asks even an interpreter that reports status changes itself: it reports
   // none when a function is quit from the tracer, for example.
@@ -819,7 +853,8 @@ D.IDE = function IDE(opts = {}) {
   });
   const toggleStats = () => {
     if (ide.floating) return;
-    const statusFields = D.prf.sbar() || /\{TID\}/i.test(D.prf.title());
+    const statusFields = wantStatus();
+    if (!statusFields) ide.statusKnown = false; // it will be out of date when it is wanted again
     if ((!statusFields || !ide.hasSubscribe) && ide.threadId !== undefined) {
       ide.threadId = undefined;
       ide.updTitle();
@@ -834,6 +869,7 @@ D.IDE = function IDE(opts = {}) {
       ];
       const sbarReq = { status: sbarFields }; // Heartbeat not currently used.
       D.send('Subscribe', sbarReq);
+      ide.getStats();
     } else if (wantStack() || wantThreads()) { // Fallback code
       statsTid = statsTid || setInterval(ide.getStats, 5000);
       ide.getStats();
@@ -1067,6 +1103,9 @@ D.IDE = function IDE(opts = {}) {
     // A dialog that was opened in the meantime keeps the keyboard.
     const active = document.activeElement;
     if (active && active !== document.body && !I.ide.contains(active)) return;
+    // So does a box inside an editor, such as Find or the command palette.
+    const hasBox = ({ me }) => me && me.hasWidgetFocus() && !me.hasTextFocus();
+    if (Object.values(ide.wins).some(hasBox)) return;
     const focused = ide.focusedWin;
     const w = focused && ide.wins[focused.id] === focused ? focused : ide.getMRUWin();
     w && w.focus();
@@ -1258,6 +1297,10 @@ D.IDE = function IDE(opts = {}) {
         ide.hadErr += 2 + (D.prf.ilf() && D.prf.indentOnOpen());
       }
       const w = ee.token;
+      if (ee.debugger && ide.quitTracer) {
+        ide.quitTracer = null;
+        D.send('CloseWindow', { win: w }); // the reply waits until this window is ready
+      }
       let done;
       const editorOpts = {
         id: w,
