@@ -123,9 +123,9 @@ D.Ed = function Ed(ide, opts) { // constructor
       } else if (D.syntax.dfnHeader.test(s)) {
         ed.title = s.split('←')[0].trim(' ');
       } else {
-        const cds = s.match(RegExp(`^:((?:Class[ :]*|Namespace|Interface) +(${D.syntax.name}))?`, 'i'));
+        const cds = s.match(D.syntax.scriptHeader);
         if (cds) {
-          ed.title = cds[2] || ed.name;
+          ed.title = (!ed.startsWithAnother && cds[1]) || ed.name;
         } else {
           const [, fn, op] = s.match(D.syntax.tradFnRE) || [];
           ed.title = op || fn || ed.name;
@@ -472,6 +472,9 @@ D.Ed.prototype = {
     ed.canBeAplan = [2, 4, 8, 16, 128, 256].indexOf(ee.entityType) >= 0;
     const isAplan = ee.entityType === 262144;
     ed.hasStops = ed.isCode && !isAplan; // only lines that run can stop, be traced or be monitored
+    // The source of a script can have others before it. The title does not follow their names.
+    const [, first] = (ee.text[0] || '').match(D.syntax.scriptHeader) || [];
+    ed.startsWithAnother = !!first && first !== ee.name;
     model.setValue(ed.oText);
     if (/(\.|\\|\/)/.test(ee.name)) {
       me.setModel(monaco.editor.createModel(ed.oText, null, monaco.Uri.file(ee.name)));
