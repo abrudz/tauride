@@ -8,7 +8,7 @@
 // swallowed; other messages (e.g. OpenWindow from ⎕ED) pass through. Loads as
 // a plain script (D.silexCore) and as a node module.
 (function silexModule(root) {
-  const wrap = (tag, expr) => `{⍞←'${tag}',({0 1000::⎕JSON 1 ⎕DMX.EM ⎕DMX.Message⋄85::⎕JSON,2⋄⎕JSON⍠'HighRank' 'Split'⊢0(1(85⌶)⍵)}⍵),⎕UCS 10}'${expr.replace(/'/g, "''")}'`;
+  const wrap = (tag, expr) => `{⍞←'${tag}',({0 1E3::⎕JSON⎕DMX.(1 EM Message)⋄85::'[2]'⋄⎕JSON⍠'HighRank' 'Split'⊢0(1(85⌶)⍵)}⍵),⎕UCS 10}'${expr.replace(/'/g, "''")}'`;
 
   // Messages that move the interpreter on, held while a query runs. Most end in a new prompt.
   const RESUME = new Set(['Execute', 'RunCurrentLine', 'StepInto', 'TracePrimitive', 'TraceBackward', 'TraceForward', 'Continue', 'ContinueTrace', 'RestartThreads', 'Cutback', 'SetThread', 'SetSIStack']);

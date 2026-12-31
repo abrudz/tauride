@@ -5463,6 +5463,8 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "ttf-parser",
+ "webview2-com",
+ "windows-core 0.62.2",
  "windows-sys 0.61.2",
  "x509-parser",
  "zbus",

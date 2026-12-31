@@ -553,6 +553,7 @@ function docking({ prefs = {}, floating = false, windowWidth = 1280 } = {}) {
     toggleStats() {},
     notePanels() {},
     DEBUG: ['threads', 'sistack', 'tokens'],
+    OUTPUT: ['log', 'status'],
     endsInDebug: () => false,
     restoreFocus() {},
     document: { hidden: false, addEventListener() {} },

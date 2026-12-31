@@ -1,0 +1,25 @@
+#log_filter {
+  background-color: @MENU_BOX_BG;
+  border: 1px solid @MENU_BORDER;
+  box-shadow: 0 2px 8px fade(black, 30%);
+  .log_filter_all { background-color: @MENU_BOX_BG; }
+}
+// Messages are left out.
+#log_filter_button.active {
+  background: @THEME_ACTION;
+  color: @RAISIN;
+}
+// Some of the messages are ticked.
+#log_filter [type=checkbox]:indeterminate {
+  background-color: @CHECKBOX_COL;
+  border-color: @CHECKBOX_COL;
+  &::after {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 4px;
+    width: 8px;
+    height: 2px;
+    background: white;
+  }
+}

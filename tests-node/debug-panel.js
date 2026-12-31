@@ -196,6 +196,7 @@ const stacked = (options = {}) => {
   const api = setup();
   const { D, sistack } = api;
   const runs = [];
+  const waiting = [];
   sistack.list.render([{ description: '#.f[1]*' }]);
   Object.assign(D, {
     commands: { WI: () => runs.push('WI'), SI: () => { runs.push('SI'); return options.interrupts; } },
@@ -205,7 +206,9 @@ const stacked = (options = {}) => {
   Object.assign(D.ide, {
     connected: 1,
     promptType: options.prompt == null ? 1 : options.prompt,
-    canRunOutputCommand: () => options.prompt == null,
+    canRunOutputCommand: () => options.prompt == null && !options.unhandled,
+    // options.unhandled: messages of the interpreter wait to be handled.
+    whenQuiescent: (f) => { if (options.unhandled) waiting.push(f); else f(); },
     exec: (...x) => runs.push(['exec', ...x]),
     openTracerToQuit: () => runs.push('open tracer'),
     threadId: 2,
@@ -216,7 +219,13 @@ const stacked = (options = {}) => {
     currentTarget: { matches: (s) => s === '.tb_btn', className: `tb_btn tb_${name}` },
   });
   const plain = () => JSON.parse(JSON.stringify(runs));
-  return { ...api, runs: plain, press };
+  const handleMessages = () => {
+    options.unhandled = false;
+    waiting.splice(0).forEach((f) => f());
+  };
+  return {
+    ...api, runs: plain, press, handleMessages,
+  };
 };
 
 test('Clear stack runs )SIC silently, or in the Session if the interpreter cannot', () => {
@@ -302,6 +311,27 @@ test('Quit top function opens the tracer first when there is none, if the Sessio
   busy.press('QT');
   assert.deepEqual([busy.runs(), busy.sent], [[], []]);
   assert.match(busy.messages[0], /busy or waits for input/);
+});
+
+test('Quit top function waits until the messages received are handled, and a second click changes nothing', () => {
+  const wins = { 0: {} };
+  const api = stacked({ wins, unhandled: true });
+  api.press('QT');
+  api.press('QT');
+  assert.deepEqual([api.runs(), api.sent, api.messages], [[], [], []]);
+  api.handleMessages();
+  assert.deepEqual([api.runs(), api.sent, api.messages], [['open tracer'], [], []]);
+});
+
+test('Quit top function closes a tracer that opens before the messages received are handled', () => {
+  const wins = { 0: {} };
+  const api = stacked({ wins, unhandled: true });
+  api.press('QT');
+  wins[7] = {
+    id: 7, tid: 2, tc: 1, focus() {},
+  };
+  api.handleMessages();
+  assert.deepEqual([api.runs(), api.sent], [[], [['CloseWindow', { win: 7 }]]]);
 });
 
 test('the two interrupts of the SI Stack pane run their commands', () => {

@@ -129,6 +129,14 @@ test('Refresh now shows a change at once', async (t) => {
   await lists(c, ['7: 1 token'], 3000);
 });
 
+// The same text can be at places that differ by a fraction of a pixel.
+const same = (t, places, expected, message) => {
+  t.true(
+    places.length === expected.length && places.every((x, i) => Math.abs(x - expected[i]) < 1),
+    `${message}: ${JSON.stringify(places)}, not ${JSON.stringify(expected)}`,
+  );
+};
+
 // Where the word token begins in each row, and where the pane ends, from the left edge of the pane.
 const words = (c) => c.execute(() => {
   const pane = I.tokens.getBoundingClientRect();
@@ -138,7 +146,7 @@ const words = (c) => c.execute(() => {
       .filter((x) => x.data.includes('token'));
     const at = word.data.indexOf('token');
     range.setStart(word, at); range.setEnd(word, at + 5);
-    return Math.round(range.getBoundingClientRect().left - pane.left);
+    return range.getBoundingClientRect().left - pane.left;
   });
   return { lefts, width: pane.width };
 });
@@ -157,10 +165,10 @@ test('the counts stay in place whatever the tokens are', async (t) => {
   t.true(place > width / 2 && place < width, `${place} of ${width}`);
   await run(c, '⎕TPUT 2');
   await lists(c, ['2: 2 tokens']);
-  t.deepEqual((await words(c)).lefts, [place], 'with a second token');
+  same(t, (await words(c)).lefts, [place], 'with a second token');
   await run(c, '⎕TPUT (-⌊/⍬),12⍴7'); // the longest type there is
   await lists(c, ['2: 2 tokens', '7: 12 tokens', '¯1.7976931348623157E308: 1 token']);
-  t.deepEqual((await words(c)).lefts, [place, place, place], 'with a longer type and a longer count');
+  same(t, (await words(c)).lefts, [place, place, place], 'with a longer type and a longer count');
 });
 
 test('a positive type lines up with its negative equivalent', async (t) => {
@@ -175,10 +183,10 @@ test('a positive type lines up with its negative equivalent', async (t) => {
       range.setStart(cell.firstChild, data.indexOf('25'));
       range.setEnd(cell.firstChild, data.length);
       const { left, right } = range.getBoundingClientRect();
-      return [left, right].map(Math.round);
+      return [left, right];
     }),
   );
-  t.deepEqual(positive, negative);
+  same(t, positive, negative, 'the digits of the two');
 });
 
 test('all counts are abbreviated while a type does not fit beside its count', async (t) => {
@@ -241,9 +249,9 @@ test('the counts are at the right edge until the pane has room for the longest t
     return (await words(c)).lefts[0];
   };
   const [narrow, wider] = [await at(200), await at(250)];
-  t.is(wider - narrow, 50);
+  same(t, [wider - narrow], [50], 'the way that the word moves with the edge');
   const [wide, widest] = [await at(700), await at(900)];
-  t.is(widest, wide);
+  same(t, [widest], [wide], 'the word in a pane that is wider still');
   const long = '2'.repeat(24);
   const room = await c.execute((text) => {
     const cell = I.tokens.querySelector('.token_type');
@@ -253,7 +261,7 @@ test('the counts are at the right edge until the pane has room for the longest t
     range.selectNodeContents(cell);
     const { right } = range.getBoundingClientRect();
     cell.textContent = before;
-    return Math.round(right - I.tokens.getBoundingClientRect().left);
+    return right - I.tokens.getBoundingClientRect().left;
   }, long);
   t.true(room < wide && wide < room + 100, `24 characters end at ${room}, the word begins at ${wide}`);
 });

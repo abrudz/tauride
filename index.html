@@ -279,7 +279,7 @@
   <button id=rbn_left class=rbn_scroll type=button tabindex=-1 aria-label="Scroll left" hidden></button>
   <button id=rbn_right class=rbn_scroll type=button tabindex=-1 aria-label="Scroll right" hidden></button>
 </div>
-<div id=rbn_fold hidden><div id=rbn_fold_name></div><div id=rbn_fold_items></div></div>
+<div id=rbn_fold role=group hidden><div id=rbn_fold_items></div></div>
 <div id=lb_tip hidden><div id=lb_tip_desc></div><hr><div id=lb_tip_body><pre id=lb_tip_text></pre></div></div>
 <div id=sb hidden>
   <div id=sb_left >
@@ -287,7 +287,7 @@
       <span id=sb_busy_icon aria-hidden=true>
         <span data-name=circle-xmark hidden><span class="fas fa-times-circle"></span></span>
         <span data-name=circle-exclamation hidden><span class="fas fa-exclamation-circle"></span></span>
-        <span data-name=clock hidden><span class="fas fa-clock"></span></span>
+        <span data-name=clock hidden><span class="fas fa-clock"></span><span class="fas fa-stop-circle"></span></span>
         <span data-name=circle-check hidden><span class="fas fa-check-circle"></span></span>
         <span data-name=circle-quad hidden>
           <svg class="svg-inline--fa fa-w-16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
@@ -445,7 +445,7 @@
     <a href=# class='tb_btn tb_SI tc_only' title='Strong interrupt'>
       <span class="fas fa-hand-paper" data-fa-transform="shrink-2"></span>
     </a>
-    <a href=# class='tb_btn tb_CBP code_only' title='Clear stops for this object'>
+    <a href=# class='tb_btn tb_CBP code_only' title='Clear trace/stop/monitor for this object'>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
         <g id="level-1">
           <g class="cls-1">
@@ -646,6 +646,7 @@
     <a href=#col>Style</a>
     <a href=#title>Title</a>
     <a href=#pmenu>Menu</a>
+    <a href=#pribbon>Ribbon</a>
     <a href=#wins>Trace/Edit</a>
   </div>
   <div id=prf_content>
@@ -769,6 +770,12 @@
       <p><input id=code_ssm type=checkbox><label for=code_ssm>Show session <u>m</u>argin</label></p>
       <p><input id=code_sqp type=checkbox><label for=code_sqp>Show <u>q</u>uit prompt</label></p>
       <p><input id=code_coq type=checkbox><label for=code_coq>Connect on quit</label></p>
+      <div id=code_panes>
+        <hr>
+        <h2>Panes</h2>
+        <p><input id=code_plp type=checkbox><label for=code_plp>Show Protocol Log as a pane</label></p>
+        <p><input id=code_sop type=checkbox><label for=code_sop>Show Status Output as a pane</label></p>
+      </div>
       <div id=code_agent hidden>
         <hr>
         <h2>Integration</h2>
@@ -879,6 +886,16 @@
         <label>Menu configuration:</label>
       </div>
       <div id=pmenu_ta_wr><textarea id=pmenu_ta wrap=off></textarea></div>
+    </div>
+
+    <!--Ribbon-->
+    <div id=pribbon hidden>
+      <div><button id=pribbon_rst><u>R</u>eset</button>
+        <label>Ribbon configuration:</label>
+        <label id=pribbon_rows_lb for=pribbon_rows>Max number of rows:</label>
+        <input id=pribbon_rows type=number min=0 max=9 step=1>
+      </div>
+      <div id=pribbon_ta_wr><textarea id=pribbon_ta wrap=off spellcheck=false></textarea></div>
     </div>
    
     <!--Trace/Edit-->
@@ -1001,6 +1018,12 @@
 <script src=src/hlp.js        ></script>
 <script src=src/util.js       ></script>
 <script src=src/diagnostic.js></script>
+<script src=src/font_size.js  ></script>
+<script src=src/message_log.js></script>
+<script src=src/log_messages.js></script>
+<script src=src/log_view.js   ></script>
+<script src=src/status_view.js></script>
+<script src=src/output_panes.js></script>
 <script src=src/abt.js        ></script>
 <script src=src/prf_core.js   ></script>
 <script src=src/menu_dsl.js   ></script>
@@ -1022,6 +1045,7 @@
 <script src=src/prf_col.js    ></script>
 <script src=src/prf_title.js  ></script>
 <script src=src/prf_menu.js   ></script>
+<script src=src/prf_ribbon.js ></script>
 <script src=src/prf_wins.js   ></script>
 <script src=src/ed.js         ></script>
 <script src=src/html_output.js></script>

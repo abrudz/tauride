@@ -90,10 +90,17 @@
         .catch((e) => toastr.error(e.message, 'Clear stack'))
         .finally(() => { this.clearing = false; });
     },
+    // Which tracers are open, and whether the interpreter is ready, is known once the messages
+    // received are handled. Another click until then changes nothing.
+    QT() {
+      if (this.quitting) return;
+      this.quitting = true;
+      D.ide.whenQuiescent(() => { this.quitting = false; this.quit(); });
+    },
     // The interpreter quits a function when its tracer is closed. Each thread has a tracer of its
     // own, and the pane shows the stack of the current thread. The number of that thread can be out
     // of date just after its last function was quit.
-    QT() {
+    quit() {
       if (!this.list.items.length) return;
       const { ide } = D;
       const tracers = Object.values(ide.wins).filter((w) => w.tc);

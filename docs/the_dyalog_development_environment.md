@@ -30,7 +30,9 @@ Multi-line input can be terminated by correctly terminating the input. For examp
 
 ## Status Bar
 
-Below it, you will find the status bar which provides situational awareness. Items turn blue if non-default:
+Below it, you will find the status bar which provides situational awareness. On the left, it shows whether the interpreter is ready, busy or waiting for input. While it is busy, the icon becomes a stop sign under the mouse pointer: click it for a weak interrupt (`<WI>`), and double-click for a strong interrupt (`<SI>`).
+
+Items on the right turn blue if non-default:
 
 | Item | Description |
 | --- | --- |
@@ -99,9 +101,13 @@ Click on an item to type it. Hover your mouse over an item for a description. Qu
 - `()`, `[]`, `{}` and `''` take the cursor inside. If text is selected, they enclose it, and it stays selected. `''` also doubles each quote in it.
 - `[;]`, `[⋄]`, `(⋄)` and `(:)` have the character in the middle selected, so that typing replaces it. If text is selected, it goes before that character, and both are then selected.
 
-The ribbon shows as much as fits in the width of the window. In a narrower window the groups on the right show fewer items, and then only an icon and a short name. Click on the arrow below a group, or anywhere on its icon, to see the items that are not shown. If there is not even room for all the icons, the ribbon scrolls: use the mouse wheel, or the arrow at either end.
+The ribbon shows as much as fits in the width of the window. If that is every item and there is room to spare, the groups get more columns and the ribbon gets lower. In a narrower window the groups on the right show fewer items, and then only an icon and a short name. Click on the arrow below a group, or anywhere on its icon, to see the items that are not shown. If there is not even room for all the icons, the ribbon scrolls: use the mouse wheel, or the arrow at either end.
+
+In a low window, the ribbon leaves two lines of the Session: room for a result and the next input line. If its rows then have too little room, they scroll with the mouse wheel or the scroll bar, and the names of the groups stay in view.
 
 Items that the connected interpreter does not support are not shown.
+
+The groups, their items and the maximum number of rows can be changed in the [Ribbon tab](customising_your_session.md/#ribbon-tab) of the Preferences dialog box.
 
 ## Keyboard Mappings for APL Glyphs
 
