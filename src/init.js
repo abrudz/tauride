@@ -314,14 +314,20 @@ const Console = console;
           const h = n.innerHTML;
           if (h !== c && h !== C) return undefined;
           let $i = $(n).closest(':input,label,a').eq(0);
-          if ($i.is('label')) $i = $(`#${$i.attr('for')}`).add($i.find(':input')).not(':disabled').eq(0);
+          if ($i.is('label')) {
+            const $inputs = $(`#${$i.attr('for')}`).add($i.find(':input'))
+              .add($(`[aria-labelledby="${$i.attr('id')}"] :radio`)).not(':disabled');
+            // The label of a group of radio buttons leads to the chosen one.
+            const $chosen = $inputs.filter(':radio:checked');
+            $i = ($chosen.length ? $chosen : $inputs).eq(0);
+          }
           return $i[0];
         });
         if ($a.length > 1) {
           $a.eq(($a.index(':focus') + 1) % $a.length).focus();
         } else if ($a.is(':checkbox')) {
           $a.focus().prop('checked', !$a.prop('checked')).change();
-        } else if ($a.is(':text,:password,textarea,select')) {
+        } else if ($a.is(':text,:password,:radio,textarea,select')) {
           $a.focus();
         } else { $a.click(); }
         return !$a.length;

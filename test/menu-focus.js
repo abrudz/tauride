@@ -1,13 +1,15 @@
 const test = require('ava');
 const { Key } = require('webdriverio');
 const {
-  tfw, keys, click, moveTo,
+  tfw, keys, click, moveTo, parkPointer,
 } = require('./_utils');
 const { target } = require('./_target');
 
 // The desktop app on macOS has a native menu, which does not take the focus from the page.
 const htmlMenuTest = process.platform === 'darwin' && target !== 'zf' ? test.skip : test;
 tfw.init({ src: 'se', interpreter: true });
+// The tooltip of the language bar covers the menu, and stays open while the pointer is on it.
+test.beforeEach((t) => parkPointer(t.context.app.client));
 
 const WAIT = { timeout: 10000, interval: 50 };
 
