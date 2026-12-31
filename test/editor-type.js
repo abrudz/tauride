@@ -1,6 +1,6 @@
 const test = require('ava');
 const {
-  tfw, keys, pointAt, click,
+  tfw, keys, pointAt, click, doubleClick,
 } = require('./_utils');
 const { tauriOnly } = require('./_target');
 
@@ -169,6 +169,30 @@ test('a new array switches to array notation when it is saved', async (t) => {
     await run(c, ')ERASE y');
   }
 });
+
+// Both switch an array that is saved to array notation, also when the line starts with a name.
+for (const [name, ask] of [
+  ['Edit at the start of a line', async (c) => {
+    await c.execute(() => {
+      Object.values(D.ide.wins).find((w) => w.id).me.setPosition({ lineNumber: 1, column: 1 });
+    });
+    await command(c, 'ED');
+  }],
+  ['a double-click on a line number', async (c) => {
+    await doubleClick(c, await c.$('.ride_win.variable .margin-view-overlays .line-numbers'));
+  }],
+]) {
+  test(`${name} asks to save a new array first`, async (t) => {
+    const c = t.context.app.client;
+    await open(c, '→x', 'x');
+    await type(c, 'other');
+    await ask(c);
+    await c.waitUntil(async () => !!await message(c), { timeout: 5000 }).catch(() => {});
+    t.is(await message(c), 'New item (save first)');
+    t.is(`${await isAlive(c)}`, 'yes');
+    t.is((await tabs(c)).length, 1);
+  });
+}
 
 test('Edit on a name in a new array opens that name', async (t) => {
   const c = t.context.app.client;

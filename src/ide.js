@@ -1083,15 +1083,6 @@ D.IDE = function IDE(opts = {}) {
     const end = p.contentItems[p.contentItems.length - 1];
     return !!end && DEBUG.some((name) => end.getComponentsByName(name).length > 0);
   };
-  // The pane of APLcart is above all others, over the whole width. This is the item below it, which
-  // panels and editors are added to; without that pane, it is the whole layout.
-  const mainItem = () => {
-    const [item] = gl.root.contentItems;
-    const [top, main, ...others] = item.contentItems;
-    const above = item.type === 'column' && !others.length
-      && top.contentItems.length === 1 && top.contentItems[0].componentName === 'aplcart';
-    return above ? main : item;
-  };
   // Puts a new one of those panels in a column with those that are open, if they stand alone in a
   // row, each in a stack of its own. The result is the name of one of the others.
   const joinPanels = (config, group) => {
@@ -1121,6 +1112,15 @@ D.IDE = function IDE(opts = {}) {
     item.callDownwards('setSize');
     item.emitBubblingEvent('stateChanged');
     return mate;
+  };
+  // The pane of APLcart is above all others, over the whole width. This is the item below it, which
+  // panels and editors are added to; without that pane, it is the whole layout.
+  const mainItem = () => {
+    const [item] = gl.root.contentItems;
+    const [top, main, ...others] = item.contentItems;
+    const above = item.type === 'column' && !others.length
+      && top.contentItems.length === 1 && top.contentItems[0].componentName === 'aplcart';
+    return above ? main : item;
   };
   const openPanel = (compName, compTitle, left, w) => {
     // A maximised stack covers the panel, and is out of the row that the panel goes into.
