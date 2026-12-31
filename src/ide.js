@@ -1529,6 +1529,7 @@ D.IDE.prototype = {
       ][ide.isBusy() ? 0 : ide.promptType] || ['Input status unknown', 'circle'];
     }
     I.sb_input_state.textContent = text;
+    I.sb_busy.classList.toggle('busy', ide.isBusy());
     I.sb_busy.title = ide.isBusy()
       ? `${text} (click for a weak interrupt, double-click for a strong one)` : text;
     [...I.sb_busy_icon.children].forEach((e) => { e.hidden = e.dataset.name !== icon; });

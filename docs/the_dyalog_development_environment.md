@@ -30,7 +30,7 @@ Multi-line input can be terminated by correctly terminating the input. For examp
 
 ## Status Bar
 
-Below it, you will find the status bar which provides situational awareness. On the left, it shows whether the interpreter is ready, busy or waiting for input. While it is busy, click there for a weak interrupt (`<WI>`), and double-click for a strong interrupt (`<SI>`).
+Below it, you will find the status bar which provides situational awareness. On the left, it shows whether the interpreter is ready, busy or waiting for input. While it is busy, the icon becomes a stop sign under the mouse pointer: click it for a weak interrupt (`<WI>`), and double-click for a strong interrupt (`<SI>`).
 
 Items on the right turn blue if non-default:
 
