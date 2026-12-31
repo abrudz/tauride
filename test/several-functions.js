@@ -131,8 +131,9 @@ test('a stop on a line stops the function that has the line', async (t) => {
 test('the title is the name that was opened, whatever the first line is', async (t) => {
   const c = t.context.app.client;
   await open(c, 'fB');
+  // The name is the last word: the glyph of a type can come before it.
   const title = () => c.execute(() => [...document.querySelectorAll('.lm_tab .lm_title')]
-    .map((x) => x.textContent).filter((x) => x !== 'Session').join());
+    .map((x) => x.textContent.split(' ').pop()).filter((x) => x !== 'Session').join());
   t.is(await title(), 'fB');
   await c.execute(() => Object.values(D.ide.wins).find((w) => w.id).me
     .executeEdits('test', [{ range: new monaco.Range(1, 1, 1, 9), text: '∇ r←other' }]));
