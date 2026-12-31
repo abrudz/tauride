@@ -1,5 +1,8 @@
 const test = require('ava');
-const { tfw, openPreferences, setPageSize } = require('./_utils');
+const { Key } = require('webdriverio');
+const {
+  tfw, keys, openPreferences, setPageSize,
+} = require('./_utils');
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -46,6 +49,7 @@ const TABS = {
   col: ['col_rst', 'col_scm', 'col_me'],
   title: ['title_rst'],
   pmenu: ['pmenu_rst', 'pmenu_ta_wr'],
+  pribbon: ['pribbon_rst', 'pribbon_rows', 'pribbon_ta_wr'],
   wins: ['wins_rst'],
 };
 const middle = (b) => (b.top + b.bottom) / 2;
@@ -106,6 +110,7 @@ const CONTROLS = {
   col: 'label[for=col_fnt_sel],#col_fnt,#col_fnt_sel',
   title: 'label[for=title_inp],#title_inp',
   pmenu: 'label[for=pmenu_ta]',
+  pribbon: 'label[for=pribbon_ta],#pribbon_rows_lb,#pribbon_rows',
 };
 
 test('controls at the top of a tab are beside its buttons, or below for lack of room', async (t) => {
@@ -148,7 +153,7 @@ test('the names of the tabs have as much space on the right as on the left', asy
   const c = t.context.app.client;
   await maximise(c, 1000, 640);
   const names = await tabNames(c);
-  t.is(names.length, 7);
+  t.is(names.length, 8);
   names.forEach((x) => t.true(Math.abs(x.left - x.right) <= 2, JSON.stringify(x)));
 });
 
@@ -156,7 +161,7 @@ test('the names of the tabs are in the font of the rest of Preferences', async (
   const c = t.context.app.client;
   await maximise(c, 1000, 640);
   const font = await c.execute(() => getComputedStyle(document.querySelector('#code label')).fontFamily.split(',')[0]);
-  t.deepEqual((await tabNames(c)).map((x) => x.font), Array(7).fill(font));
+  t.deepEqual((await tabNames(c)).map((x) => x.font), Array(8).fill(font));
 });
 
 test('the buttons stay in place while a tab is scrolled, which is only downwards', async (t) => {
@@ -340,4 +345,17 @@ test('an empty shortcut search says so right under the search field (#335)', asy
   );
   const r = await measure(c, 'shc', ['shc_ctrls', 'shc_no_res']);
   t.true(Math.abs(r.shc_no_res.top - r.shc_ctrls.bottom) <= 1);
+});
+
+test('a check box shows that Tab gave it the focus', async (t) => {
+  const c = t.context.app.client;
+  await openPreferences(c, 'code');
+  await c.execute(() => { I.code_mb.focus(); });
+  await keys(c, Key.Tab);
+  const next = await c.execute(() => {
+    const box = document.activeElement;
+    const { outlineStyle, outlineWidth } = getComputedStyle(box);
+    return { type: box.type, moved: box !== I.code_mb, outline: `${outlineWidth} ${outlineStyle}` };
+  });
+  t.deepEqual(next, { type: 'checkbox', moved: true, outline: '2px solid' });
 });

@@ -13,7 +13,9 @@
 //    key         the property of the preference that the field stands for, if it is an object
 //    get(x)      what to show for the value x of the preference
 //    set(x)      the value of the preference for what is shown, x
-//    check(x)    returns what is wrong with x, if anything: it is then reported, and not saved
+//    check(x)    returns what is wrong with x, if anything: it is then reported, and not saved.
+//                Either a text, or {msg,show}: the text, and a function that brings the fault into
+//                view, if there is one
 //    live        whether a pause in typing is enough for a change, without leaving the field
 //  prefs       names of the preferences that the page changes besides those of its fields
 //  init(el, changed)
@@ -94,9 +96,9 @@
   };
   const saveField = (p, f) => {
     let x = valueOf(f.el);
-    const msg = f.check && f.check(x);
-    report(p, f.el, msg);
-    if (msg) return;
+    const fault = f.check && f.check(x);
+    report(p, f.el, fault && (fault.msg || fault), fault && fault.show);
+    if (fault) return;
     if (f.set) x = f.set(x);
     D.prf[f.pref](f.key ? { ...D.prf[f.pref](), [f.key]: x } : x);
   };

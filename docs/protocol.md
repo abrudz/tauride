@@ -283,7 +283,8 @@ Constants for `entityType`:
 | `8` |  mixed simple array | | `1024` |  APL interface
 | `16` |  nested array | | `2048` |  APL session
 | `32` |  [`⎕OR`](http://help.dyalog.com/latest/Content/Language/System%20Functions/or.htm) object | | `4096` |  external function
-| `64` |  native file | | `262144` | array notation (APLAN)
+| `64` |  native file | | `16384` |  several functions from one source
+| | | | `262144` | array notation (APLAN)
 
 :red_circle: TODO: describe the other arguments
 
@@ -781,7 +782,7 @@ interpreter.  Then it can send back commands to open or focus an editor window.
 ## Status window
 
 ### StatusOutput <a name=StatusOutput></a>
-The interpreter may request the display of messages in a separate "Status Output" window.
+The interpreter may request the display of messages in a separate "Status Output" window or pane.
 ```json
 ["StatusOutput",{"text":"some very important message\r\n","flags":2}] // Interpreter -> Ride
 ```

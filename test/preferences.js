@@ -16,8 +16,8 @@ tfw.init({
 });
 
 const WAIT = { timeout: 10000, interval: 50 };
-const PAGES = ['code', 'lyt', 'shc', 'col', 'title', 'pmenu', 'wins'];
-const TITLES = ['General', 'Keyboard', 'Shortcuts', 'Style', 'Title', 'Menu', 'Trace/Edit'];
+const PAGES = ['code', 'lyt', 'shc', 'col', 'title', 'pmenu', 'pribbon', 'wins'];
+const TITLES = ['General', 'Keyboard', 'Shortcuts', 'Style', 'Title', 'Menu', 'Ribbon', 'Trace/Edit'];
 
 // Waits until the function f of the page gives the expected value, and reports the last one if it
 // does not.
@@ -391,6 +391,7 @@ const CHANGES = {
   }),
   title: (c) => field(c, 'title_inp', 'Mine'),
   pmenu: (c) => field(c, 'pmenu_ta', 'File\n  Preferences=PRF'),
+  pribbon: (c) => field(c, 'pribbon_rows', '2'),
   wins: (c) => press(c, 'wins_dce'),
 };
 
@@ -399,7 +400,7 @@ test('Revert undoes what was changed on its tab since Preferences was opened, an
   // Not the defaults, so that Revert differs from Reset.
   await c.execute(() => {
     D.prf.cursorBlinking('solid'); D.prf.prefixKey('¤'); D.prf.pfkeys(D.prf.pfkeys().map((x, i) => (i === 3 ? 'three' : x)));
-    D.prf.colourScheme('Nord'); D.prf.title('Yours'); D.prf.menu(`${D.prf.menu.getDefault()}\n# mine`); D.prf.indent(2);
+    D.prf.colourScheme('Nord'); D.prf.title('Yours'); D.prf.menu(`${D.prf.menu.getDefault()}\n# mine`); D.prf.ribbonRows(3); D.prf.indent(2);
   });
   await openPreferences(c);
   const start = await c.execute(saved);
@@ -438,7 +439,8 @@ test('Reset gives a tab its defaults, which Revert undoes', async (t) => {
     D.prf.prefixKey('¤'); D.prf.keys({ UND: ['Ctrl+U'] });
     D.prf.customAplFont('Mine'); D.prf.colourScheme('Own');
     D.prf.colourSchemes([{ name: 'Own', theme: 'dark', styles: 'norm=fg:f,bg:0' }]);
-    D.prf.title('Yours'); D.prf.menu('File\n  Preferences=PRF'); D.prf.indent(2); D.prf.confirmations({ q: 1 });
+    D.prf.title('Yours'); D.prf.menu('File\n  Preferences=PRF'); D.prf.indent(2);
+    D.prf.ribbonItems('Mine\n  _  ⍳  _'); D.prf.ribbonRows(2); D.prf.confirmations({ q: 1 });
   });
   await openPreferences(c);
   const start = await c.execute(saved);
@@ -449,6 +451,7 @@ test('Reset gives a tab its defaults, which Revert undoes', async (t) => {
     col: [['customAplFont', ''], ['colourSchemeFollowSystem', 1]],
     title: [['title', '{CAPTION}']],
     pmenu: [['menu', await c.execute(() => D.prf.menu.getDefault())]],
+    pribbon: [['ribbonItems', await c.execute(() => D.prf.ribbonItems.getDefault())], ['ribbonRows', 4]],
     wins: [['indent', 4], ['confirmations', {}]],
   };
   for (const page of PAGES) {
