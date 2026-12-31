@@ -175,7 +175,10 @@ const Console = console;
             `file://${__dirname}/status.html?appid=${D.ipc.config.appspace}`,
             fail,
           ),
-        })).then(() => nodeRequire(`${__dirname}/src/cn`)())
+        })).then(() => {
+          window.fontSize.serve(D.ipc.server);
+          return nodeRequire(`${__dirname}/src/cn`)();
+        })
           .catch((error) => $.err(error.message, 'Connection'));
       }
     } else {

@@ -3,6 +3,8 @@ const { tfw, clickAt, setFieldValue } = require('./_utils');
 const { tauriOnly } = require('./_target');
 
 const tauriTest = tauriOnly(test, 'helper windows');
+// On Windows, Find opens the Find bar of WebView2, which is not part of the page.
+const findTest = process.platform === 'win32' ? test.skip : tauriTest;
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -254,7 +256,7 @@ tauriTest('Wrap shows long messages whole', async (t) => {
   t.is(await sideways(c), 0);
 });
 
-tauriTest('Find marks a match in a wrapped message where it is', async (t) => {
+findTest('Find marks a match in a wrapped message where it is', async (t) => {
   const c = t.context.app.client;
   const main = await c.getWindowHandle();
   const log = await openLog(c);

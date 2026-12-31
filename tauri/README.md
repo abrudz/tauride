@@ -746,6 +746,9 @@ Ride's frontend changes:
   WKWebView and WebKitGTK have no such bar, and a page in a browser cannot open
   the browser's, so the page has a Find of its own there. It also serves where
   the WebView2 runtime is too old to open its bar on request.
+- `log.html` and `status.html` have the font size of the session.
+  `src/font_size.js` in the session window sends it to them, with the shortcuts
+  that change it, and runs the commands that keys and the wheel stand for there.
 - `dialog.html` sizes its hidden window to its content before showing it. A
   hidden WebKitGTK view reports `innerWidth` 1, so the page is laid out at the
   window's inner width rather than its own, and the window follows later
