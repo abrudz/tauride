@@ -61,6 +61,13 @@ const opened = (c) => c.waitUntil(
 const openedText = (c) => c.execute(
   () => Object.values(D.ide.wins).find((w) => w.id).me.getValue(),
 );
+// Gives the focus to the Session for a moment, between when it loses it to a new window and when
+// that window gets it.
+const focusSessionMeanwhile = (c) => c.execute(() => {
+  D.ide.wins[0].dom.addEventListener('focusout', () => {
+    setTimeout(() => D.ide.wins[0].focus(), 0);
+  }, { once: true });
+});
 const tracedLine = (c) => c.execute(
   () => Object.values(D.ide.wins).find((w) => w.id).HIGHLIGHT.lineStart,
 );
@@ -140,6 +147,25 @@ test('text typed right after a line that opens an editor goes to the editor', as
   await ends(t, ['      )ED foo', '      ']);
 });
 
+test('text typed right after a line that opens a read-only editor shows that it is not taken', async (t) => {
+  const c = t.context.app.client;
+  await line(c, 'v←2 3⍴⍳6');
+  await keys(c, Key.Enter);
+  await line(c, "⎕ED'v'⊣⎕DL .5");
+  await keys(c, Key.Enter);
+  await prompt(c, 0);
+  await keys(c, 'x');
+  await opened(c);
+  const shown = () => c.execute(() => {
+    const e = Object.values(D.ide.wins).find((w) => w.id).dom
+      .querySelector('.monaco-editor-overlaymessage .message');
+    return !!e && e.textContent !== '';
+  });
+  await c.waitUntil(shown, { timeout: TIMEOUT }).catch(() => {});
+  t.true(await shown(), 'no message');
+  t.is(await openedText(c), '1 2 3\n4 5 6');
+});
+
 test('lines typed while a function runs to a stop run in the Session', async (t) => {
   const c = t.context.app.client;
   await line(c, "⎕FX 'foo' '⎕DL .5' 'a←1' 'b←2'");
@@ -177,6 +203,49 @@ test('Enter pressed while a traced line starts runs the first line in the tracer
   await opened(c);
   await c.waitUntil(async () => await tracedLine(c) === 3, { timeout: TIMEOUT }).catch(() => {});
   t.is(await tracedLine(c), 3);
+});
+
+test('a key goes to a new tracer also if the Session gets the focus while it opens', async (t) => {
+  const c = t.context.app.client;
+  await line(c, "⎕FX 'foo' 'a←1' 'b←2'");
+  await keys(c, Key.Enter);
+  await line(c, 'foo⊣⎕DL .5');
+  await keys(c, Key.Control, Key.Enter);
+  await prompt(c, 0);
+  await focusSessionMeanwhile(c);
+  await keys(c, Key.Enter);
+  await opened(c);
+  await c.waitUntil(async () => await tracedLine(c) === 3, { timeout: TIMEOUT }).catch(() => {});
+  t.is(await tracedLine(c), 3);
+});
+
+test('text goes to a new editor also if the Session gets the focus while it opens', async (t) => {
+  const c = t.context.app.client;
+  await line(c, "⎕ED'foo'⊣⎕DL .5");
+  await keys(c, Key.Enter);
+  await prompt(c, 0);
+  await focusSessionMeanwhile(c);
+  await keys(c, 'xyz');
+  await opened(c);
+  await c.waitUntil(
+    async () => (await openedText(c)).length === 7,
+    { timeout: TIMEOUT },
+  ).catch(() => {}); // the assertion shows what is there
+  t.is(await openedText(c), ' fooxyz');
+});
+
+test('text typed before a line fails in a function is on the next line of the Session', async (t) => {
+  const c = t.context.app.client;
+  await line(c, "⎕FX 'foo' '⎕DL .5' '÷0'");
+  await keys(c, Key.Enter);
+  await line(c, 'foo');
+  await keys(c, Key.Enter);
+  await prompt(c, 0);
+  await keys(c, 'abc');
+  await opened(c);
+  const start = Date.now();
+  await ends(t, ['      abc']);
+  t.true(Date.now() - start < 1500, 'the text does not wait for the tracer to get the focus');
 });
 
 test('a PF key pressed while a line runs acts once', async (t) => {
