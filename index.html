@@ -761,6 +761,12 @@
       <p><input id=code_ssm type=checkbox><label for=code_ssm>Show session <u>m</u>argin</label></p>
       <p><input id=code_sqp type=checkbox><label for=code_sqp>Show <u>q</u>uit prompt</label></p>
       <p><input id=code_coq type=checkbox><label for=code_coq>Connect on quit</label></p>
+      <div id=code_panes>
+        <hr>
+        <h2>Panes</h2>
+        <p><input id=code_plp type=checkbox><label for=code_plp>Show Protocol Log as a pane</label></p>
+        <p><input id=code_sop type=checkbox><label for=code_sop>Show Status Output as a pane</label></p>
+      </div>
       <div id=code_agent hidden>
         <hr>
         <h2>Integration</h2>
@@ -993,7 +999,12 @@
 <script src=src/hlp.js        ></script>
 <script src=src/util.js       ></script>
 <script src=src/diagnostic.js></script>
-<script src=src/font_size.js ></script>
+<script src=src/font_size.js  ></script>
+<script src=src/message_log.js></script>
+<script src=src/log_messages.js></script>
+<script src=src/log_view.js   ></script>
+<script src=src/status_view.js></script>
+<script src=src/output_panes.js></script>
 <script src=src/abt.js        ></script>
 <script src=src/prf_core.js   ></script>
 <script src=src/menu_dsl.js   ></script>

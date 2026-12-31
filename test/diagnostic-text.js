@@ -609,6 +609,10 @@ findTest('F3 opens Find in each of the windows, and goes to the next match', asy
   await openStatus(c, [['a message', INFO], ['a message', INFO]]);
   await works('Status Output', '#status', 'message');
   await openWindow(c, 'LOG');
+  await c.waitUntil(
+    () => c.execute(() => !!document.querySelector('textarea').value),
+    { timeout: 10000, timeoutMsg: 'the log has no messages' },
+  );
   await works('Protocol Log', 'textarea', 'e');
   await openWindow(c, 'ABT');
   await works('About', 'textarea', 'version');

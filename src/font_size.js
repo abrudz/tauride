@@ -23,14 +23,14 @@
     const key = parts.pop();
     return [...parts.map((x) => ALIASES[x] || x).sort(), key].join('+');
   };
-  // The command that a key press stands for. keys has a list of shortcuts for each command.
-  const commandOf = (event, keys) => {
+  // The one of some commands that a key press stands for. keys has a list of shortcuts for each.
+  const commandOf = (event, keys, commands = COMMANDS) => {
     const name = keyName(event.keyCode);
     if (!name) return undefined;
     const pressed = normal([
       event.ctrlKey && 'Ctrl', event.shiftKey && 'Shift', event.altKey && 'Alt', event.metaKey && 'Meta', name,
     ].filter(Boolean));
-    return COMMANDS.find((command) => (keys[command] || [])
+    return commands.find((command) => (keys[command] || [])
       .some((stroke) => normal(stroke.replace(/\+(.)/g, '\n$1').split('\n')) === pressed));
   };
 
