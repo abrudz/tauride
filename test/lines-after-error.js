@@ -1,8 +1,8 @@
 // What happens to the lines below one that gives an error, when several lines run with one Enter.
 const test = require('ava');
 const { Key } = require('webdriverio');
-const { target, tauriOnly } = require('./_target');
-const { tfw, keys } = require('./_utils');
+const { tauriOnly } = require('./_target');
+const { tfw, keys, openPreferences } = require('./_utils');
 
 const tauriTest = tauriOnly(test, 'pasted definitions that are fixed with ⎕FX');
 
@@ -326,22 +326,12 @@ for (const choice of ['keep', 'run']) {
 test('the choice is in Preferences', async (t) => {
   const c = t.context.app.client;
   await prompt(c);
-  // On the desktop, Preferences is a window of its own.
-  await c.execute(() => { D.prf_ui('code'); });
-  if (target !== 'zf') {
-    await c.waitUntil(() => c.execute(() => !!(D.prf_bw && D.prf_bw.socket)), { timeout: TIMEOUT });
-    await c.switchToWindow(await c.execute(() => D.prf_bw.win.label));
-  }
-  await c.waitUntil(
-    () => c.execute(() => !I.prf_dlg.hidden && I.code_err_discard.offsetWidth > 0),
-    { timeout: TIMEOUT, timeoutMsg: 'the choice did not appear' },
-  );
+  await openPreferences(c, 'code');
   const checked = () => c.execute(() => ['discard', 'keep', 'run']
     .filter((x) => I[`code_err_${x}`].checked));
   t.deepEqual(await checked(), ['discard']);
   await c.execute(() => { I.code_err_keep.click(); });
   t.deepEqual(await checked(), ['keep']);
-  await c.execute(() => { I.prf_dlg_ok.click(); });
   await c.waitUntil(
     () => c.execute(() => D.prf.afterError() === 'keep'),
     { timeout: TIMEOUT, timeoutMsg: 'the choice was not saved' },
