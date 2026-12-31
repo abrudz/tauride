@@ -221,6 +221,7 @@ D.IDE = function IDE(opts = {}) {
   // Creating a floating window can only be done asynchronously and it's possible that a message
   // for it comes in before the window is ready.
   const mq = []; // mq:message queue
+  const afterMessages = []; // what waits until the queue is empty
   // Our Execute bypasses the IDE's send, whose bookkeeping (inputOperation,
   // pending lines) belongs to the user's input; the user's sends go through
   // silex so they wait while a silent execute is in flight.
@@ -332,6 +333,7 @@ D.IDE = function IDE(opts = {}) {
       if (!mq.length && !blk) {
         ide.sendHeld && ide.sendHeld();
         ide.refreshInlineInspectionState();
+        afterMessages.splice(0).forEach((f) => { f(); });
       }
       if (mq.length && !blk) tid = setTimeout(rd, 20);
     }
@@ -346,6 +348,8 @@ D.IDE = function IDE(opts = {}) {
   // (src/integration.js) sees messages at D.recv, ahead of this queue, and acts on
   // ide.promptType and ide.wins only once they have caught up.
   ide.quiescent = () => !mq.length && !blk;
+  // Runs f when that is so. Until then, the prompt type and the windows can be out of date.
+  ide.whenQuiescent = (f) => { if (ide.quiescent()) f(); else afterMessages.push(f); };
   ide.tracer = () => ide.getMRUWin(1);
   // The panels at the sides of the Session keep their widths in pixels: the width wanted for 'wse'
   // is ide.wsew, and so on. GoldenLayout keeps percentages of the row, which stay the same when the
