@@ -4,18 +4,31 @@
   // Is this now Preferences > General?
 
   let q; // DOM elements whose ids start with "code_", keyed by the rest of the id
+  // The values of the groups of radio buttons. The id of a button has the group and the value.
+  const CHOICES = {
+    ac: ['off', 'classic', 'shell'],
+    cb: ['blink', 'smooth', 'phase', 'expand', 'solid'],
+    rlh: ['none', 'gutter', 'line', 'all'],
+    mmss: ['always', 'mouseover'],
+  };
+  const buttons = (group) => CHOICES[group].map((x) => q[`${group}_${x}`]);
+  // It is undefined, which leaves a preference as it is, if the stored value is not in the group.
+  const chosen = (group) => CHOICES[group].find((x) => q[`${group}_${x}`].checked);
+  const choose = (group, value) => {
+    CHOICES[group].forEach((x) => { q[`${group}_${x}`].checked = x === value; });
+  };
+  const updateAutocompletion = () => {
+    q.acd.disabled = chosen('ac') !== 'classic';
+    q.acl.disabled = chosen('ac') !== 'classic';
+  };
   D.prf_tabs.code = {
     name: 'Code',
     init() {
       q = J.code;
-      q.ac.onchange = () => {
-        q.acd.disabled = q.ac.value !== 'classic';
-        q.acl.disabled = q.ac.value !== 'classic';
-        q.ac.value === 'classic' && q.acd.select();
-      };
+      buttons('ac').forEach((x) => { x.onchange = updateAutocompletion; });
       q.mme.onchange = () => {
         q.mmrc.disabled = !q.mme.checked;
-        q.mmss.disabled = !q.mme.checked;
+        buttons('mmss').forEach((x) => { x.disabled = !q.mme.checked; });
       };
       q.ph.onchange = () => {
         q.phs.disabled = !q.ph.checked;
@@ -36,15 +49,15 @@
       q.mb.checked = !!p.matchBrackets();
       q.mme.checked = !!p.minimapEnabled();
       q.mmrc.checked = !!p.minimapRenderCharacters();
-      q.mmss.value = p.minimapShowSlider();
+      choose('mmss', p.minimapShowSlider());
       q.acbr.checked = !!p.autoCloseBrackets();
-      q.ac.value = p.autocompletion();
+      choose('ac', p.autocompletion());
       q.acd.value = p.autocompletionDelay();
       q.acl.value = p.autoCompleteCharacterLimit();
       q.bc.checked = !!p.blockCursor();
-      q.cb.value = p.cursorBlinking();
+      choose('cb', p.cursorBlinking());
       q.coq.checked = !!p.connectOnQuit();
-      q.rlh.value = p.renderLineHighlight();
+      choose('rlh', p.renderLineHighlight());
       q.apw.checked = !!p.autoPW();
       q.ph.checked = !!p.persistentHistory();
       q.phs.value = p.persistentHistorySize();
@@ -63,7 +76,7 @@
       q.agl_control.checked = level === 'control';
       q.agk.checked = !!p.agentConfirm();
       q.agk.disabled = level !== 'control';
-      q.ac.onchange();
+      updateAutocompletion();
       q.mme.onchange();
     },
     activate() { q.mb.focus(); },
@@ -71,18 +84,18 @@
       const p = D.prf;
       p.autoStart(q.ast.checked);
       p.blockCursor(q.bc.checked);
-      p.cursorBlinking(q.cb.value);
+      p.cursorBlinking(chosen('cb'));
       p.matchBrackets(q.mb.checked);
       p.minimapEnabled(q.mme.checked);
       p.minimapRenderCharacters(q.mmrc.checked);
-      p.minimapShowSlider(q.mmss.value);
+      p.minimapShowSlider(chosen('mmss'));
       p.autoCloseBrackets(q.acbr.checked);
-      p.autocompletion(q.ac.value);
+      p.autocompletion(chosen('ac'));
       p.autoPW(q.apw.checked);
       p.autocompletionDelay(q.acd.value);
       p.autoCompleteCharacterLimit(q.acl.value);
       p.connectOnQuit(q.coq.checked);
-      p.renderLineHighlight(q.rlh.value);
+      p.renderLineHighlight(chosen('rlh'));
       p.persistentHistory(q.ph.checked);
       p.persistentHistorySize(q.phs.value);
       p.valueTips(q.vt.checked);
@@ -104,8 +117,8 @@
         const n = +x;
         return Number.isInteger(n) && n >= -(2 ** 31) && n < 2 ** 31 && n >= minX;
       };
-      if (q.ac.value === 'classic' && !isInt(q.acd.value, 0)) return { msg: 'Autocompletion delay must be a non-negative integer.', el: q.acd };
-      if (q.ac.value === 'classic' && !isInt(q.acl.value, 0)) return { msg: 'Autocompletion after N characters must be a non-negative integer.', el: q.acl };
+      if (!q.acd.disabled && !isInt(q.acd.value, 0)) return { msg: 'Autocompletion delay must be a non-negative integer.', el: q.acd };
+      if (!q.acl.disabled && !isInt(q.acl.value, 0)) return { msg: 'Autocompletion after N characters must be a non-negative integer.', el: q.acl };
       if (q.ph.checked && !isInt(q.phs.value, 1)) return { msg: 'Persistent history size must be a positive integer.', el: q.phs };
       return null;
     },

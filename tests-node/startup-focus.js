@@ -9,10 +9,11 @@ const start = source.indexOf('  D.mac && !ide.floating && setTimeout(');
 const timerSource = source.slice(start, source.indexOf('  D.prf.lineNums(', start));
 
 async function restore({
-  active = true, stale = false, closed = false, browser = false,
+  active = true, stale = false, closed = false, browser = false, text = false, widget = false,
 } = {}) {
   const focused = [];
-  const current = { id: 1, focus() { focused.push('current'); } };
+  const me = { hasTextFocus: () => text, hasWidgetFocus: () => text || widget };
+  const current = { id: 1, me, focus() { focused.push('current'); } };
   const fallback = { id: 0, focus() { focused.push('fallback'); } };
   const ide = { focusedWin: current, wins: { 0: fallback }, getMRUWin: () => fallback };
   if (!stale) ide.wins[1] = current;
@@ -48,4 +49,10 @@ test('startup restoration respects the active native window and live editor', as
 test('browser startup restoration respects document focus', async () => {
   assert.deepEqual(await restore({ browser: true }), ['current']);
   assert.deepEqual(await restore({ browser: true, active: false }), []);
+});
+
+test('startup restoration leaves the keyboard to a box inside an editor', async () => {
+  assert.deepEqual(await restore({ widget: true }), []);
+  assert.deepEqual(await restore({ widget: true, browser: true }), []);
+  assert.deepEqual(await restore({ text: true }), ['current']);
 });
