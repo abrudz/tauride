@@ -115,7 +115,7 @@ D.Ed = function Ed(ide, opts) { // constructor
     const { range } = evt.changes[0];
     const wasModified = ed.isModified;
     ed.isModified = !ed.firstOpen;
-    if (ed.isCode && range.startLineNumber === 1) {
+    if (ed.isCode && !ed.hasSeveralFunctions && range.startLineNumber === 1) {
       const content = me.getModel().getLineContent(1);
       const [s] = content.match(/[^⍝\n\r;]*/);
       if (!s) {
@@ -454,7 +454,8 @@ D.Ed.prototype = {
     // 1 DefinedFunction      32 QuadORObject        1024 AplInterface
     // 2 SimpleCharArray      64 NativeFile          2048 AplSession
     // 4 SimpleNumericArray  128 SimpleCharVector    4096 ExternalFunction
-    // 8 MixedSimpleArray    256 AplNamespace      262144 APLAN
+    // 8 MixedSimpleArray    256 AplNamespace       16384 SeveralFunctions
+    //                                             262144 APLAN
     const etype = {
       2: ed.isReadOnlyEntity ? 'chararr' : 'charmat',
       4: 'numarr',
@@ -464,8 +465,10 @@ D.Ed.prototype = {
       64: 'mixarr',
       128: 'charvec',
     }[ee.entityType];
-    ed.isCode = [1, 256, 512, 1024, 2048, 4096, 262144].indexOf(ee.entityType) >= 0;
-    ed.isScript = [256, 512, 1024].indexOf(ee.entityType) >= 0;
+    ed.isCode = [1, 256, 512, 1024, 2048, 4096, 16384, 262144].indexOf(ee.entityType) >= 0;
+    // The text is the whole source, and the first line can be that of another function.
+    ed.hasSeveralFunctions = ee.entityType === 16384;
+    ed.isScript = [256, 512, 1024, 16384].indexOf(ee.entityType) >= 0;
     ed.canBeAplan = [2, 4, 8, 16, 128, 256].indexOf(ee.entityType) >= 0;
     const isAplan = ee.entityType === 262144;
     ed.hasStops = ed.isCode && !isAplan; // only lines that run can stop, be traced or be monitored

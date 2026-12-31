@@ -104,6 +104,7 @@ What has changed since Tauride was forked from [Dyalog Ride](https://github.com/
 - Auto-indent preferences apply while typing. [Ride #1393](https://github.com/Dyalog/ride/issues/1393), [Tauride #24](https://github.com/xpqz/tauride/issues/24)
 - One message, with the reason, when a function cannot be fixed. [Ride #1251](https://github.com/Dyalog/ride/issues/1251), [Tauride #15](https://github.com/xpqz/tauride/issues/15)
 - Line breaks inside a character literal no longer split the line. [Ride #1406](https://github.com/Dyalog/ride/issues/1406) *(partly)*, [Tauride #34](https://github.com/xpqz/tauride/issues/34)
+- The source of several functions is shown as code: with colours, folding, stops, and line numbers for the source and for each function. † [Tauride #442](https://github.com/xpqz/tauride/issues/442)
 - Show Value Tip shows the tip at the cursor. † [Tauride #272](https://github.com/xpqz/tauride/issues/272)
 - Outlining chevrons are smaller, in a narrower column, and are shown whole at large font sizes. † [Tauride #382](https://github.com/xpqz/tauride/issues/382)
 - Go to Line and the command palette: Escape no longer closes the editor too, and the arrow keys, Home, End, Tab, Select All and Undo work in the box, not in the editor behind it. † [Tauride #363](https://github.com/xpqz/tauride/issues/363)
