@@ -424,6 +424,8 @@ D.Ed.prototype = {
     ed.specialWindow = ee.special_window;
     ed.dom.classList.toggle('inline-inspection', ed.specialWindow >= 16 && ed.specialWindow <= 24);
     ed.updSize();
+    ed.item = ee;
+    if (ed.isNew === undefined) ed.isNew = !ed.tc && D.edType.looksNew(ee);
     // Check if a filename for a source file is provided.
     // Make sure it isn't duplicated in the existing name.
     if (ee.filename && (ed.name.indexOf(ee.filename) === -1) && D.prf.filenameInTitle()) {
@@ -443,7 +445,8 @@ D.Ed.prototype = {
     // 1 DefinedFunction      32 QuadORObject        1024 AplInterface
     // 2 SimpleCharArray      64 NativeFile          2048 AplSession
     // 4 SimpleNumericArray  128 SimpleCharVector    4096 ExternalFunction
-    // 8 MixedSimpleArray    256 AplNamespace      262144 APLAN
+    // 8 MixedSimpleArray    256 AplNamespace       16384 SeveralFunctions
+    //                                             262144 APLAN
     const etype = {
       2: ed.isReadOnlyEntity ? 'chararr' : 'charmat',
       4: 'numarr',
@@ -496,21 +499,42 @@ D.Ed.prototype = {
     ed.container && ed.container.setTitle(x.name);
     ed.me_ready.then(() => ed.open(x));
   },
+  // The name, after the glyph of the type in an editor. A tracer on a thread other than 0 names its
+  // thread, as the Windows IDE does.
+  fullTitle() {
+    const { title, tid } = this;
+    if (this.tc) return tid > 0 ? `${title}: ${tid}` : title;
+    const glyph = this.item ? D.edType.glyph(this.item) : '';
+    return glyph ? `${glyph} ${title}` : title;
+  },
+  updateTab() {
+    const ed = this;
+    const { tab } = ed.container;
+    ed.container.setTitle(ed.fullTitle());
+    if (ed.item && !ed.tc) {
+      const description = D.edType.describe(ed.item, ed);
+      tab.element.attr('title', ed.filename ? `${description}\n${ed.filename}` : description);
+    }
+    tab.closeElement.toggleClass('new', !!ed.isNew);
+    tab.closeElement.toggleClass('modified', ed.isModified && !ed.isNew);
+  },
   updateTitle() {
     const ed = this;
     const filename = ed.filename ? ` in ${ed.filename}` : '';
-    // A floating editor gets its container after it opens (pendingEditor in
-    // src/ipc.js); its tab then takes the title from the component state.
-    // A tracer on a thread other than 0 names its thread, as the Windows IDE does.
-    const title = ed.tc && ed.tid > 0 ? `${ed.title}: ${ed.tid}` : ed.title;
+    // A floating editor gets its container after it opens (pendingEditor in src/ipc.js).
     if (ed.container) {
-      ed.container.setTitle(title);
+      ed.updateTab();
       ed.container.tab.header.parent.trigger('resize');
-      if (ed.filename) ed.container.tab.titleElement[0].title = ed.filename;
-      ed.container.tab.closeElement.toggleClass('modified', ed.isModified);
     }
-    const docTitle = `${ed.isModified ? '⬤ ' : ''}${title}${filename} - ${ed.ide.caption}`;
+    const mark = (ed.isNew && ' ✦') || (ed.isModified && ' ⬤') || '';
+    const docTitle = `${ed.fullTitle()}${mark}${filename} - ${ed.ide.caption}`;
     D.ide.floating && $('title', ed.dom.ownerDocument).text(docTitle);
+  },
+  // The item in this window existed when it was opened.
+  exists(name) {
+    if (this.name !== name || !this.isNew) return;
+    this.isNew = false;
+    this.updateTitle();
   },
   blockCursor(x) { this.me.updateOptions({ cursorStyle: x ? 'block' : 'line' }); },
   cursorBlinking(x) { this.me.updateOptions({ cursorBlinking: x }); },
@@ -546,6 +570,7 @@ D.Ed.prototype = {
     } else {
       ed.oText = ed.me.getValue();
       ed.oStop = ed.getStops(); // saved stops are now known to the interpreter
+      if (ed.isNew) { ed.isNew = false; ed.updateTitle(); }
       ed.isClosing && D.send('CloseWindow', { win: ed.id });
     }
   },
@@ -698,7 +723,27 @@ D.Ed.prototype = {
       });
     }
   },
+  // Whether Edit is certain to open the name at the cursor. The interpreter opens only some of the
+  // names with a dot, and no system names.
+  isAtPlainName(me) {
+    const { lineNumber, column } = me.getPosition();
+    const text = me.getModel().getLineContent(lineNumber);
+    const part = `[.⎕${D.syntax.letter}\\d]*`;
+    const [left] = RegExp(`${part}$`).exec(text.slice(0, column - 1));
+    const [right] = RegExp(`^${part}`).exec(text.slice(column - 1));
+    return !!D.ide.cword(me) && !/[.⎕]/.test(left + right);
+  },
+  // Whether an array has to be saved before it can switch to array notation, with a message if so.
+  // The interpreter ends if it does not have the array yet.
+  refusesToSwitchNew(me) {
+    if (!this.isNew || ![2, 16, 128].includes(this.entityType)) return false;
+    me.getContribution('editor.contrib.messageController')
+      .showMessage('New item (save first)', me.getPosition());
+    return true;
+  },
   ED(me, inEmptySpace) {
+    if (this.isNew && (inEmptySpace || !this.isAtPlainName(me))
+      && this.refusesToSwitchNew(me)) return;
     this.addJump();
     const c = me.getPosition();
     const model = me.getModel();
@@ -708,6 +753,7 @@ D.Ed.prototype = {
     D.ide.Edit({ win: this.id, pos, text });
   },
   EDA() {
+    if (this.refusesToSwitchNew(this.me)) return;
     D.send('ShowAsArrayNotation', { win: this.id });
   },
   EMI() {},
@@ -730,7 +776,9 @@ D.Ed.prototype = {
     const stop = ed.getStops();
     ed.isModified = false;
     ed.updateTitle();
-    if (ed.tc || (v === ed.oText && `${stop}` === `${ed.oStop}`)) { // if tracer or unchanged
+    const isUnchanged = v === ed.oText && `${stop}` === `${ed.oStop}`;
+    // FX creates a new item without changes. EP only closes it, as in the Windows IDE.
+    if (ed.tc || (isUnchanged && (ed.isClosing || !ed.isNew))) {
       ed.isClosing && D.send('CloseWindow', { win: ed.id });
       return;
     }
