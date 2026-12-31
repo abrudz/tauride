@@ -23,7 +23,7 @@ function load() {
     cn: {},
     ide: { hidden: true, classList: { add() {} } },
     sb: { hidden: false },
-    sb_busy: { hidden: true },
+    sb_busy: { hidden: true, classList: { toggle() {} } },
     sb_input_state: { textContent: '' },
     sb_busy_icon: {
       hidden: page('#sb_busy_icon').is('[hidden]'),
