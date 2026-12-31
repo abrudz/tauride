@@ -67,16 +67,15 @@
       changed = f;
       // The integration port (tauri/integration.md) exists in Tauride only.
       q.agent.hidden = !window.__RIDE__;
-      q.ac.onchange = () => { this.update(); q.acd.disabled || q.acd.select(); };
       q.ph.onchange = () => { this.update(); q.phs.disabled || q.phs.select(); };
     },
     load: showLevel,
     update() {
-      q.acd.disabled = q.ac.value !== 'classic';
-      q.acl.disabled = q.ac.value !== 'classic';
+      q.acd.disabled = !q.ac_classic.checked;
+      q.acl.disabled = !q.ac_classic.checked;
       q.phs.disabled = !q.ph.checked;
       q.mmrc.disabled = !q.mme.checked;
-      q.mmss.disabled = !q.mme.checked;
+      [q.mmss_always, q.mmss_mouseover].forEach((x) => { x.disabled = !q.mme.checked; });
     },
     activate() { q.ast.focus(); },
     save(el) {

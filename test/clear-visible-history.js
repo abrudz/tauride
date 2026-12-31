@@ -1,5 +1,5 @@
 const test = require('ava');
-const { tfw } = require('./_utils');
+const { tfw, parkPointer } = require('./_utils');
 const { tauriOnly } = require('./_target');
 
 const tauriTest = tauriOnly(test, 'floating windows');
@@ -7,6 +7,8 @@ const tauriTest = tauriOnly(test, 'floating windows');
 const nativeTest = process.platform === 'darwin' ? tauriOnly(test, 'native menu') : test.skip;
 
 tfw.init({ src: 'se', interpreter: true });
+// A notice stays open while the pointer is on it.
+test.beforeEach((t) => parkPointer(t.context.app.client));
 
 async function session(c) {
   return c.execute(() => {

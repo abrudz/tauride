@@ -309,16 +309,20 @@
       <span id=sb_input_state></span>
     </div>
   </div>
-  <div id=sb_right >
-    <div id=sb_gc title="Garbage collections" hidden>GC:</div>
-    <div id=sb_cc title="Compaction Count" hidden>CC:</div>
-    <div id=sb_threads title="Thread Count" hidden>&:</div>
-    <div id=sb_dq title="Dequeue Events" hidden>⎕DQ:</div>
-    <div id=sb_trap title="Trap Event" hidden>⎕TRAP</div>
-    <div id=sb_sis title="State Indicator" hidden>⎕SI:</div>
-    <div id=sb_io title="Index Origin" hidden>⎕IO:</div>
-    <div id=sb_ml title="Migration Level" hidden>⎕ML:</div>
-    <div id=sb_cp></div>
+  <div id=sb_view>
+    <div id=sb_right>
+      <div id=sb_gc title="Garbage collections" hidden>GC:</div>
+      <div id=sb_cc title="Compaction Count" hidden>CC:</div>
+      <div id=sb_threads title="Thread Count (click to show or hide Threads)" hidden>&:</div>
+      <div id=sb_dq title="Dequeue Events" hidden>⎕DQ:</div>
+      <div id=sb_trap title="Trap Event" hidden>⎕TRAP</div>
+      <div id=sb_sis title="State Indicator (click to show or hide SI Stack)" hidden>⎕SI:</div>
+      <div id=sb_io title="Index Origin (double-click to switch between 0 and 1)" hidden>⎕IO:</div>
+      <div id=sb_ml title="Migration Level" hidden>⎕ML:</div>
+      <div id=sb_cp></div>
+    </div>
+    <button id=sb_scroll_left class=rbn_scroll type=button tabindex=-1 aria-label="Scroll left" hidden></button>
+    <button id=sb_scroll_right class=rbn_scroll type=button tabindex=-1 aria-label="Scroll right" hidden></button>
   </div>
 </div>
 <div id=ed_tmpl class="ride_win edit_trace" style=display:none>
@@ -426,7 +430,7 @@
         </g>
       </svg>
     </a>
-    <a href=# class='tb_btn tb_WI tc_only' title='Interrupt'>
+    <a href=# class='tb_btn tb_WI tc_only' title='Weak interrupt'>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
         <g id="level-1">
           <g class="cls-1">
@@ -436,6 +440,9 @@
           <path fill="currentColor" class="light" d="M12.5,3h-3L9,3.5v9l.5.5h3l.5-.5v-9ZM12,12H10V4h2ZM6.5,3h-3L3,3.5v9l.5.5h3l.5-.5v-9ZM6,12H4V4H6Z" />
         </g>
       </svg>
+    </a>
+    <a href=# class='tb_btn tb_SI tc_only' title='Strong interrupt'>
+      <span class="fas fa-hand-paper" data-fa-transform="shrink-2"></span>
     </a>
     <a href=# class='tb_btn tb_CBP code_only' title='Clear stops for this object'>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
@@ -499,6 +506,33 @@
   <div id=threads hidden></div>
 </div>
 <div id=sistack_pane class=debug_pane hidden>
+  <div class=toolbar>
+    <a href=# class='tb_btn tb_SIC' title='Clear stack'>
+      <span class="fas fa-trash-alt" data-fa-transform="shrink-2"></span>
+    </a>
+    <a href=# class='tb_btn tb_QT' title='Quit top function'>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+        <g id="level-1">
+          <path fill="currentColor" d="M7.854,7.146l-.708.708L2,2.707V6H1V1.5L1.5,1H6V2H2.707Z" />
+          <path fill="currentColor" d="M12.5,10.5a2,2,0,1,1-2,2A2,2,0,0,1,12.5,10.5Z" />
+        </g>
+      </svg>
+    </a>
+    <a href=# class='tb_btn tb_WI' title='Weak interrupt'>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+        <g id="level-1">
+          <g class="cls-1">
+            <path fill="currentColor" d="M6.5,3.5v9h-3v-9Z" />
+            <path fill="currentColor" d="M12.5,3.5v9h-3v-9Z" />
+          </g>
+          <path fill="currentColor" class="light" d="M12.5,3h-3L9,3.5v9l.5.5h3l.5-.5v-9ZM12,12H10V4h2ZM6.5,3h-3L3,3.5v9l.5.5h3l.5-.5v-9ZM6,12H4V4H6Z" />
+        </g>
+      </svg>
+    </a>
+    <a href=# class='tb_btn tb_SI' title='Strong interrupt'>
+      <span class="fas fa-hand-paper" data-fa-transform="shrink-2"></span>
+    </a>
+  </div>
   <div id=sistack hidden></div>
 </div>
 <div id=gst hidden><!--Getting Started, src/gst.js-->
@@ -713,9 +747,7 @@
       </div>
       <div class=prf_body>
       <h2>Session</h2>
-      <p><input id=code_ast type=checkbox><label for=code_ast>
-        Auto-start top-most configuration when Ride starts</label>
-      </p>
+      <p><input id=code_ast type=checkbox><label for=code_ast>Auto-start top-most configuration when Ride starts</label></p>
       <p><input id=code_apw type=checkbox><label for=code_apw>Auto <u>P</u>W</label></p>
       <p><input id=code_ph  type=checkbox><label for=code_ph >Persistent history</label>
         <input id=code_phs size=4><label for=code_phs> lines</label>
@@ -728,19 +760,14 @@
       <p><input id=code_coq type=checkbox><label for=code_coq>Connect on quit</label></p>
       <hr>
       <h2>Contextual help</h2>
-      <p><input id=code_mb   type=checkbox><label for=code_mb  >
-        <u>H</u>ighlight matching brackets: <tt>()[]{}</tt></label>
-      </p>
-      <p><input id=code_acbr type=checkbox><label for=code_acbr>Au<u>t</u>o-close brackets</label></p>
-      <p><label>Autocom<u>p</u>letion
-        <select id=code_ac>
-          <option value="off">off</option>
-          <option value="classic">classic</option>
-          <option value="shell">shell</option>
-        </select>
-      </label></p>
-      <p><label>Autocompletion a<u>f</u>ter <input id=code_acd size=5>ms</label></p>
-      <p><label>Make suggestions a<u>f</u>ter <input id=code_acl size=5>characters</label></p>
+      <p><input id=code_mb   type=checkbox><label for=code_mb  ><u>H</u>ighlight matching brackets: <tt>()[]{}</tt></label></p>
+      <p><input id=code_acbr type=checkbox><label for=code_acbr>Au<u>t</u>o-close brackets: <tt>()[]{}</tt></label></p>
+      <p id=code_ac role=radiogroup aria-labelledby=code_ac_l><label id=code_ac_l>Autocom<u>p</u>letion:</label>
+        <span><input id=code_ac_off type=radio name=code_ac value=off><label for=code_ac_off>Off</label></span>
+        <span><input id=code_ac_classic type=radio name=code_ac value=classic><label for=code_ac_classic>Classic</label></span>
+        <span><input id=code_ac_shell type=radio name=code_ac value=shell><label for=code_ac_shell>Shell</label></span></p>
+      <p><label>Autocompletion a<u>f</u>ter <input id=code_acd size=4> ms</label></p>
+      <p><label>Make suggestions a<u>f</u>ter <input id=code_acl size=1> characters</label></p>
       <p><input id=code_ss  type=checkbox><label for=code_ss >Autocomplete control structures with snippets</label></p>
       <p><input id=code_sh  type=checkbox><label for=code_sh >Highlight matching words</label></p>
       <p><input id=code_vt  type=checkbox><label for=code_vt >Show <u>v</u>alue tips</label></p>
@@ -748,43 +775,32 @@
       <div id=code_agent hidden>
         <hr>
         <h2>Integration</h2>
-        <p><input id=code_agl_off type=radio name=code_agl><label for=code_agl_off>Off</label>
-          <input id=code_agl_observe type=radio name=code_agl><label for=code_agl_observe>Read only</label>
-          <input id=code_agl_control type=radio name=code_agl><label for=code_agl_control>Full control</label></p>
+        <p role=radiogroup aria-label=Integration><span><input id=code_agl_off type=radio name=code_agl><label for=code_agl_off>Off</label></span>
+          <span><input id=code_agl_observe type=radio name=code_agl><label for=code_agl_observe>Read only</label></span>
+          <span><input id=code_agl_control type=radio name=code_agl><label for=code_agl_control>Full control</label></span></p>
         <p><input id=code_agk type=checkbox><label for=code_agk>Confirm each action</label></p>
       </div>
       <hr>
       <h2>Cursor</h2>
       <p><input id=code_bc type=checkbox><label for=code_bc><u>B</u>lock cursor</label></p>
-      <p><label>Cursor blinking
-        <select id=code_cb>
-          <option value="blink">blink</option>
-          <option value="smooth">smooth</option>
-          <option value="phase">phase</option>
-          <option value="expand">expand</option>
-          <option value="solid">solid</option>
-        </select>
-      </label></p>
-      <p><label>Highlight current line
-        <select id=code_rlh>
-          <option value="none">none</option>
-          <option value="gutter">gutter</option>
-          <option value="line">line</option>
-          <option value="all">all</option>
-        </select>
-      </label></p>
+      <p id=code_cb role=radiogroup aria-labelledby=code_cb_l><label id=code_cb_l>Cursor blinking:</label>
+        <span><input id=code_cb_blink type=radio name=code_cb value=blink><label for=code_cb_blink>Blink</label></span>
+        <span><input id=code_cb_smooth type=radio name=code_cb value=smooth><label for=code_cb_smooth>Smooth</label></span>
+        <span><input id=code_cb_phase type=radio name=code_cb value=phase><label for=code_cb_phase>Phase</label></span>
+        <span><input id=code_cb_expand type=radio name=code_cb value=expand><label for=code_cb_expand>Expand</label></span>
+        <span><input id=code_cb_solid type=radio name=code_cb value=solid><label for=code_cb_solid>Solid</label></span></p>
+      <p id=code_rlh role=radiogroup aria-labelledby=code_rlh_l><label id=code_rlh_l>Highlight current line:</label>
+        <span><input id=code_rlh_none type=radio name=code_rlh value=none><label for=code_rlh_none>None</label></span>
+        <span><input id=code_rlh_gutter type=radio name=code_rlh value=gutter><label for=code_rlh_gutter>Gutter</label></span>
+        <span><input id=code_rlh_line type=radio name=code_rlh value=line><label for=code_rlh_line>Line</label></span>
+        <span><input id=code_rlh_all type=radio name=code_rlh value=all><label for=code_rlh_all>All</label></span></p>
       <hr>
       <h2>Minimap</h2>
       <p><input id=code_mme  type=checkbox><label for=code_mme>Minimap enabled</label></p>
       <p><input id=code_mmrc type=checkbox class="sub"><label for=code_mmrc>Render characters</label></p>
-      <p>
-        <label class="sub">Show slider
-          <select id=code_mmss>
-            <option value="always">always</option>
-            <option value="mouseover">mouseover</option>
-          </select>
-        </label>
-      </p>
+      <p id=code_mmss role=radiogroup aria-labelledby=code_mmss_l><label id=code_mmss_l class=sub>Show slider:</label>
+        <span><input id=code_mmss_always type=radio name=code_mmss value=always><label for=code_mmss_always>Always</label></span>
+        <span><input id=code_mmss_mouseover type=radio name=code_mmss value=mouseover><label for=code_mmss_mouseover>Mouseover</label></span></p>
       </div>
     </div>
 
@@ -792,7 +808,7 @@
     <div id=col>
       <div class=prf_bar>
         <div class="prf_ctl prf_fill">
-          <label for=col_fnt_sel>APL <u>f</u>ont:</label><select id=col_fnt_sel hidden></select><input id=col_fnt placeholder="APL385 Unicode">
+          <label for=col_fnt_sel>APL <u>f</u>ont:</label><select id=col_fnt_sel hidden></select><input id=col_fnt placeholder="APL387 Unicode">
         </div>
         <div class=prf_btns>
           <button id=col_rvt title="Undo the changes made on this tab since Preferences was opened">Revert</button>
@@ -1016,6 +1032,7 @@
 <script src=src/km.js         ></script>
 <script src=src/ribbon_core.js></script>
 <script src=src/ribbon.js     ></script>
+<script src=src/status_bar.js ></script>
 <script src=src/ide_core.js   ></script>
 <script src=src/ide.js        ></script>
 <script src=src/ipc.js        ></script>

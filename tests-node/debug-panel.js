@@ -16,6 +16,7 @@ function setup() {
   const classes = [];
   const stats = [];
   const toolbar = {};
+  const stackToolbar = {};
   const element = () => ({
     hidden: true, innerHTML: '', className: '', querySelectorAll: () => [],
   });
@@ -23,12 +24,13 @@ function setup() {
     threads_pane: element(), sistack_pane: element(), sistack: element(), threads: element(),
   };
   const $ = Object.assign((arg) => {
-    if (arg === I.threads_pane) {
+    if (arg === I.threads_pane || arg === I.sistack_pane) {
+      const handlers = arg === I.threads_pane ? toolbar : stackToolbar;
       return {
         find: () => ({
-          mousedown: (f) => { toolbar.mousedown = f; },
-          on: (events, f) => { toolbar[events] = f; },
-          click: (f) => { toolbar.click = f; },
+          mousedown: (f) => { handlers.mousedown = f; },
+          on: (events, f) => { handlers[events] = f; },
+          click: (f) => { handlers.click = f; },
         }),
       };
     }
@@ -38,7 +40,12 @@ function setup() {
       addClass: (c) => { classes.push(['add', c]); },
     };
   }, { extend: Object.assign });
-  const { D } = loadFrontend({ files: ['src/listview.js', 'src/dbg.js'], extra: { I, $ } });
+  const messages = [];
+  const say = (x) => messages.push(x);
+  const toastr = { info: say, warning: say, error: say };
+  const { D } = loadFrontend({
+    files: ['src/listview.js', 'src/dbg.js'], extra: { I, $, toastr },
+  });
   D.send = (name, args) => sent.push([name, JSON.parse(JSON.stringify(args))]);
   D.ide = { refreshStats: () => stats.push(1) };
   const threads = new D.Threads();
@@ -49,7 +56,7 @@ function setup() {
     parentNode: list,
   });
   return {
-    D, threads, sistack, I, sent, classes, stats, toolbar, row,
+    D, threads, sistack, I, sent, classes, stats, toolbar, stackToolbar, row, messages,
   };
 }
 
@@ -167,6 +174,125 @@ test('a toolbar button click runs the command named in its class and is consumed
   assert.deepEqual(sent, [['Continue', { win: 3 }], ['RestartThreads', {}]]);
   assert.equal(toolbar.click({ currentTarget: { matches: () => false, className: 'other' } }), true);
   assert.equal(toolbar.click({ currentTarget: button('ZZ') }), false, 'an unknown button does nothing');
+});
+
+const stacked = (options = {}) => {
+  const api = setup();
+  const { D, sistack } = api;
+  const runs = [];
+  sistack.list.render([{ description: '#.f[1]*' }]);
+  Object.assign(D, {
+    commands: { WI: () => runs.push('WI'), SI: () => { runs.push('SI'); return options.interrupts; } },
+    silexCore: { supports: () => options.silent !== false },
+    silex: (...x) => { runs.push(x); return Promise.resolve(); },
+  });
+  Object.assign(D.ide, {
+    connected: 1,
+    promptType: options.prompt == null ? 1 : options.prompt,
+    canRunOutputCommand: () => options.prompt == null,
+    exec: (...x) => runs.push(['exec', ...x]),
+    openTracerToQuit: () => runs.push('open tracer'),
+    threadId: 2,
+    wins: options.wins || {},
+    getMRUWin: () => options.recent || false,
+  });
+  const press = (name) => api.stackToolbar.click({
+    currentTarget: { matches: (s) => s === '.tb_btn', className: `tb_btn tb_${name}` },
+  });
+  const plain = () => JSON.parse(JSON.stringify(runs));
+  return { ...api, runs: plain, press };
+};
+
+test('Clear stack runs )SIC silently, or in the Session if the interpreter cannot', () => {
+  const api = stacked();
+  api.press('SIC');
+  assert.deepEqual(api.runs(), [[')SIC', { raw: true, atQuad: true }]]);
+  const visible = stacked({ silent: false });
+  visible.press('SIC');
+  assert.deepEqual(visible.runs(), [['exec', ['      )SIC\n'], 0]]);
+});
+
+test('Clear stack first interrupts what runs, and ⍞ input, but not ⎕ input, which takes )SIC', () => {
+  const clear = [')SIC', { raw: true, atQuad: true }];
+  const runs = (prompt) => {
+    const api = stacked({ prompt });
+    api.press('SIC');
+    return api.runs();
+  };
+  assert.deepEqual([0, 4, 2].map(runs), [['SI', clear], ['SI', clear], [clear]]);
+});
+
+test('Clear stack does nothing more at input that cannot be interrupted', () => {
+  const api = stacked({ prompt: 4, interrupts: false });
+  api.press('SIC');
+  assert.deepEqual(api.runs(), ['SI']);
+});
+test('Clear stack first ends multi-line input with a weak interrupt, as a strong one is ignored there', () => {
+  const api = stacked({ prompt: 3 });
+  api.press('SIC');
+  assert.deepEqual(api.runs(), ['WI', [')SIC', { raw: true, atQuad: true }]]);
+});
+
+test('Clear stack interrupts a function that runs while the pane has no stack yet', () => {
+  const api = stacked({ prompt: 0 });
+  api.sistack.list.render([]);
+  api.press('SIC');
+  assert.equal(api.runs()[0], 'SI');
+});
+
+test('Clear stack clicked again while it waits only interrupts again', () => {
+  const api = stacked({ prompt: 0 });
+  api.press('SIC');
+  api.press('SIC');
+  assert.deepEqual(api.runs(), ['SI', [')SIC', { raw: true, atQuad: true }], 'SI']);
+});
+
+test('Clear stack says so when an interpreter that cannot run lines silently is busy', () => {
+  const api = stacked({ prompt: 0, silent: false });
+  api.press('SIC');
+  assert.deepEqual(api.runs(), []);
+  assert.match(api.messages[0], /busy or waits for input/);
+});
+
+test('Clear stack and Quit top function do nothing at the prompt without a stack', () => {
+  const empty = stacked();
+  empty.sistack.list.render([]);
+  ['SIC', 'QT'].forEach(empty.press);
+  assert.deepEqual([empty.runs(), empty.sent, empty.messages], [[], [], []]);
+});
+
+test('Quit top function focuses and closes the tracer of the current thread, or else the last one used', () => {
+  const focused = [];
+  const tracer = (id, tid) => ({
+    id, tid, tc: 1, focus: () => focused.push(id),
+  });
+  const wins = {
+    0: {}, 4: tracer(4, 1), 5: tracer(5, 2), 6: { id: 6 },
+  };
+  const api = stacked({ wins, recent: wins[4] });
+  api.press('QT');
+  delete wins[5];
+  api.press('QT');
+  assert.deepEqual(api.sent, [['CloseWindow', { win: 5 }], ['CloseWindow', { win: 4 }]]);
+  assert.deepEqual(focused, [5, 4]);
+});
+
+test('Quit top function opens the tracer first when there is none, if the Session is at its prompt', () => {
+  const wins = { 0: {}, 6: { id: 6 } };
+  const api = stacked({ wins });
+  api.press('QT');
+  assert.deepEqual([api.runs(), api.sent, api.messages], [['open tracer'], [], []]);
+  const busy = stacked({ wins, prompt: 0 });
+  busy.press('QT');
+  assert.deepEqual([busy.runs(), busy.sent], [[], []]);
+  assert.match(busy.messages[0], /busy or waits for input/);
+});
+
+test('the two interrupts of the SI Stack pane run their commands', () => {
+  const api = stacked();
+  api.press('WI');
+  api.press('SI');
+  assert.deepEqual(api.runs(), ['WI', 'SI']);
 });
 
 test('toolbar buttons show an armed state while the mouse is down', () => {

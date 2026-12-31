@@ -6,8 +6,9 @@
 // element, and the tabs have the order in which those files load. A change takes effect when it is
 // made. A page can have the following properties:
 //  name        title of the tab
-//  fields      the elements that stand for one preference each, by the rest of their id. A field
-//              is the name of the preference, or an object:
+//  fields      the elements that stand for one preference each, by the rest of their id. The
+//              element can be a group of radio buttons, whose values are those of the preference.
+//              A field is the name of the preference, or an object:
 //    pref        name of the preference
 //    key         the property of the preference that the field stands for, if it is an object
 //    get(x)      what to show for the value x of the preference
@@ -73,15 +74,26 @@
     p.tab && p.tab.classList.toggle('prf_wrong', !!p.faults.size);
   };
 
+  const isGroup = (el) => el.getAttribute('role') === 'radiogroup';
+  const radios = (el) => [...el.querySelectorAll('[type=radio]')];
+  // For a group of radio buttons, it is undefined if none is chosen.
+  const valueOf = (el) => {
+    if (isGroup(el)) return (radios(el).find((x) => x.checked) || {}).value;
+    return el.type === 'checkbox' ? +el.checked : el.value;
+  };
+  const isPartOf = (el, field) => field === el || (isGroup(field) && field.contains(el));
+
   const showField = (p, f) => {
     let x = D.prf[f.pref]();
     if (f.key) x = x[f.key];
     if (f.get) x = f.get(x);
-    if (f.el.type === 'checkbox') f.el.checked = !!x; else f.el.value = x;
+    if (isGroup(f.el)) radios(f.el).forEach((e) => { e.checked = e.value === x; });
+    else if (f.el.type === 'checkbox') f.el.checked = !!x;
+    else f.el.value = x;
     report(p, f.el, null);
   };
   const saveField = (p, f) => {
-    let x = f.el.type === 'checkbox' ? +f.el.checked : f.el.value;
+    let x = valueOf(f.el);
     const msg = f.check && f.check(x);
     report(p, f.el, msg);
     if (msg) return;
@@ -109,7 +121,7 @@
     p.t.update && p.t.update();
     p.fields.forEach((f) => f.el.disabled && p.faults.has(f.el) && showField(p, f));
     change(p, () => {
-      const field = p.fields.find((f) => f.el === el);
+      const field = p.fields.find((f) => isPartOf(el, f.el));
       if (field) { saveField(p, field); return; }
       const fault = p.t.save && p.t.save(el);
       if (p.fault && (!fault || fault.el !== p.fault)) report(p, p.fault, null);
@@ -161,7 +173,7 @@
     });
     // jQuery's handlers also hear the change events that jQuery itself fires, for access keys.
     $(p.el).on('change', (e) => { commit(p, e.target); }).on('input', (e) => {
-      const field = p.fields.find((f) => f.el === e.target);
+      const field = p.fields.find((f) => isPartOf(e.target, f.el));
       if (!field) return;
       p.revert.disabled = false;
       if (!field.live) return;

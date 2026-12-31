@@ -70,6 +70,12 @@ exports.click = async (client, target) => {
   await exports.clickAt(client, x, y);
 };
 
+exports.doubleClick = async (client, target) => {
+  const { x, y } = await pointOf(client, target);
+  if (client.zf) await client.page.mouse.dblclick(x, y);
+  else await nativeInput(client, 'ui_test_click', { x, y, count: 2 });
+};
+
 exports.drag = async (client, from, to, { steps = 20, frame = 'webview', failAfterPress = false } = {}) => {
   const start = await pointOf(client, from);
   const end = await pointOf(client, to);
