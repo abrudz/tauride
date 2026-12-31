@@ -1,7 +1,11 @@
-// Text controls shared by the About dialog and protocol log.
+// Text controls shared by the About dialog, the protocol log and the status output.
 (function diagnosticModule() {
-  function createDiagnosticText(root, close) {
-    const field = root.querySelector('textarea[readonly]');
+  // WebView2 has a Find bar, which F3 and Ctrl+F open too. The other webviews have none, and a
+  // page in a browser cannot open the browser's.
+  const WEBVIEW_FIND = !!window.__TAURI__ && /Windows/.test(navigator.userAgent);
+
+  // The field is a text area, or an element that src/status_page.js makes work like one.
+  function createDiagnosticText(root, close, field = root.querySelector('textarea[readonly]')) {
     const copyButton = root.querySelector('[data-diagnostic=copy]');
     const copyAllButton = root.querySelector('[data-diagnostic=copy-all]');
     const findButton = root.querySelector('[data-diagnostic=find]');
@@ -35,6 +39,7 @@
       });
     };
     const matchPosition = (match) => {
+      if (field.partPosition) return field.partPosition(match.start, match.end);
       const style = getComputedStyle(field);
       const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
       const before = field.value.slice(0, match.start);
@@ -100,7 +105,12 @@
         updateCount();
       }
     };
-    const find = () => { findBar.hidden = false; root.classList.add('diagnostic-searching'); query.focus(); query.select(); updateMarker(); };
+    const ownFind = () => { findBar.hidden = false; root.classList.add('diagnostic-searching'); query.focus(); query.select(); updateMarker(); };
+    // A WebView2 runtime that cannot open its Find bar on request refuses the command.
+    const find = () => {
+      if (WEBVIEW_FIND) window.__TAURI_INTERNALS__.invoke('find_bar').catch(ownFind);
+      else ownFind();
+    };
     const hideFind = () => { findBar.hidden = true; root.classList.remove('diagnostic-searching'); marker.hidden = true; field.focus(); };
     const copy = (all) => {
       const start = field.selectionStart;
@@ -123,7 +133,8 @@
       const left = field.scrollLeft;
       const follow = field.scrollHeight - field.clientHeight - top < 3
         && start === end && findBar.hidden;
-      field.setRangeText(chunk, field.value.length, field.value.length, 'preserve');
+      if (field.add) field.add(chunk);
+      else field.setRangeText(chunk, field.value.length, field.value.length, 'preserve');
       field.setSelectionRange(start, end);
       if (query.value) {
         const old = matches[current];
@@ -160,9 +171,16 @@
         event.preventDefault();
         event.stopPropagation();
         if (!findBar.hidden) hideFind(); else if (close) close();
+      } else if (WEBVIEW_FIND) {
+        // WebView2 handles the keys of its Find bar.
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault();
         find();
+      } else if (event.key === 'F3' && window.__TAURI__) {
+        event.preventDefault();
+        if (findBar.hidden) find();
+        else if (event.shiftKey) previousButton.click();
+        else nextButton.click();
       }
     });
     if (window.__TAURI__) {

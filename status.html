@@ -3,13 +3,28 @@
 <head>
 <meta charset=utf-8>
 <meta http-equiv="Content-Security-Policy" content="script-src 'self'">
+<title>Status Output</title>
 <link rel=stylesheet href='style/ride-base.css'>
 <link rel=stylesheet class=theme id=theme_dark href='style/dark-theme.css'>
 <link rel=stylesheet class=theme id=theme_light href='style/light-theme.css'>
 <script src='src/page_theme.js'></script>
-<script src=src/status_page.js></script>
 </head>
-<body id=status_body>
-<div id=status></div>
+<body id=status_body class=diagnostic_log>
+<div id=diagnostic_log>
+  <div class=diagnostic_text><div id=status tabindex=0 role=log aria-label="Status output"></div></div>
+  <div class=diagnostic_find data-diagnostic=find-bar hidden>
+    <label>Find <input type=search aria-label="Find text"></label>
+    <button data-diagnostic=previous>Previous</button>
+    <button data-diagnostic=next>Next</button>
+    <span data-diagnostic=count role=status aria-live=polite></span>
+  </div>
+  <div class=diagnostic_actions>
+    <button data-diagnostic=copy>Copy</button>
+    <button data-diagnostic=copy-all>Copy All</button>
+    <button data-diagnostic=find>Find</button>
+  </div>
+</div>
+<script src="src/diagnostic.js"></script>
+<script src=src/status_page.js></script>
 </body>
 </html>
