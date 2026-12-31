@@ -1,5 +1,5 @@
 const test = require('ava');
-const { tfw, keys, moveTo } = require('./_utils');
+const { tfw, keys, pointAt } = require('./_utils');
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -92,10 +92,10 @@ for (const name of ['Dyalog Light', 'Dyalog Dark']) {
     await change(c, token, back);
     const front = await open(c, token + 1);
     await change(c, token + 1, front);
-    await moveTo(c, await c.$(back));
+    await pointAt(c, back);
     await shows(t, back, 'disc with small cross', 'the tab at the back');
     await shows(t, front, 'disc');
-    await moveTo(c, await c.$(front));
+    await pointAt(c, front);
     await shows(t, front, 'disc with small cross', 'the tab at the front');
     await shows(t, back, 'disc');
   });

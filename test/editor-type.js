@@ -1,6 +1,6 @@
 const test = require('ava');
 const {
-  tfw, keys, moveTo, click,
+  tfw, keys, pointAt, click,
 } = require('./_utils');
 const { tauriOnly } = require('./_target');
 
@@ -270,7 +270,7 @@ test('pointing at the star shows a cross over it', async (t) => {
   const c = t.context.app.client;
   await open(c, 'foo');
   await show(t, [['∇ foo', 'star']]);
-  await moveTo(c, await c.$('.lm_close_tab.new'));
+  await pointAt(c, '.lm_close_tab.new');
   await show(t, [['∇ foo', 'star with small cross']]);
 });
 
