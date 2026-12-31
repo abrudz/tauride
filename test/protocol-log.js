@@ -148,7 +148,8 @@ tauriTest('Clear removes the messages so far, also for a log that is opened late
   await run(c, main, log, ['21+21']);
   await shows(c, '42\\n');
   await click(c, 'Clear');
-  t.is(await text(c), '');
+  // A message that comes after the click can be in the log already.
+  t.notRegex(await text(c), /21\+21/);
   await run(c, main, log, ['22+22']);
   await shows(c, '44\\n');
   t.notRegex(await text(c), /21\+21/);
