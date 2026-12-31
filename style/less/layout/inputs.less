@@ -30,6 +30,29 @@ input[type=checkbox]{
     display: none;
   }
 }
+// The size of a check box, so that both line up in a column.
+input[type=radio]{
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0 5px 0 0;
+  border-radius: 50%;
+}
+[role=radiogroup]{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  // A button and its text stay together when the group takes several lines.
+  &>span{
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+}
 input,textarea,pre,tt{
   font-family:Roboto;
   font-size:14px;

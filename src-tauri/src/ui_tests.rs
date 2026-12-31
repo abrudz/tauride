@@ -221,6 +221,12 @@ fn special_key(value: char) -> Option<(Key, bool)> {
         '\u{e03c}' => (Key::F12, false),
         '\u{e003}' => (Key::Backspace, false),
         '\u{e004}' => (Key::Tab, false),
+        '\u{e010}' => (Key::End, false),
+        '\u{e011}' => (Key::Home, false),
+        '\u{e012}' => (Key::LeftArrow, false),
+        '\u{e013}' => (Key::UpArrow, false),
+        '\u{e014}' => (Key::RightArrow, false),
+        '\u{e015}' => (Key::DownArrow, false),
         _ => return None,
     })
 }
@@ -526,16 +532,22 @@ pub async fn ui_test_move_to(window: WebviewWindow, x: f64, y: f64) -> Result<()
 }
 
 #[tauri::command]
-pub async fn ui_test_click(window: WebviewWindow, x: f64, y: f64, frame: Option<String>) -> Result<(), String> {
+pub async fn ui_test_click(window: WebviewWindow, x: f64, y: f64, frame: Option<String>, count: Option<u32>) -> Result<(), String> {
+    let count = count.unwrap_or(1);
+    if !(1..=2).contains(&count) { return Err("Click count must be 1 or 2".into()); }
     let lock = INPUT.lock().await;
     focus(&window).await?;
     let target = to_screen(&window, x, y, frame.as_deref(), 0.0).await?;
     gesture(lock, move |mut pointer| {
         pointer.move_to(target)?;
         std::thread::sleep(SETTLE);
-        pointer.press()?;
-        std::thread::sleep(STEP);
-        pointer.release()
+        // macOS takes the number of the click from the event, which one pointer counts.
+        for _ in 0..count {
+            pointer.press()?;
+            std::thread::sleep(STEP);
+            pointer.release()?;
+        }
+        Ok(())
     }).await
 }
 

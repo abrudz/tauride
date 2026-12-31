@@ -88,7 +88,16 @@ test('the shortcut leaves the other panes alone when the Session or an editor ha
   await open(c, 'threads');
   await click(c, await place(c, 'threads', true));
   await keys(c, '1');
+  // On macOS the command closes the window of the desktop app when the Session has the focus.
+  const closesWindow = await c.execute(() => {
+    window.closes = 0;
+    window.close = () => { window.closes += 1; };
+    return !!(window.__RIDE__ && D.mac);
+  });
   await pressShortcut(c);
+  if (closesWindow) {
+    await c.waitUntil(() => c.execute(() => window.closes === 1), { timeout, timeoutMsg: 'the window was not closed' });
+  }
   await c.execute(() => D.send('Edit', { win: 0, pos: 0, text: 'fn' }));
   const editor = () => c.execute(() => Object.values(D.ide.wins).some((w) => w.name === 'fn' && w.me.hasTextFocus()));
   await c.waitUntil(editor, { timeout, timeoutMsg: 'no editor has the keyboard' });
@@ -96,4 +105,5 @@ test('the shortcut leaves the other panes alone when the Session or an editor ha
   await pressShortcut(c);
   await c.waitUntil(async () => !(await editor()), { timeout, timeoutMsg: 'the editor is still open' });
   t.true(await isOpen(c, 'threads'), 'with the focus in an editor');
+  t.is(await c.execute(() => window.closes), closesWindow ? 1 : 0, 'the window closes only from the Session on macOS');
 });
