@@ -10,7 +10,7 @@ const ideCore = require(path.resolve(root, 'src', 'ide_core.js'));
 const source = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 function load(timers = {}) {
-  const sent = []; const errors = []; const server = {}; const client = {};
+  const sent = []; const errors = []; const alerts = []; const server = {}; const client = {};
   const prefs = {
     lineNums: 1, fnLineNums: 1, indent: 4, indentMethods: 2, indentComments: true, prefixKey: '`',
   };
@@ -42,7 +42,7 @@ function load(timers = {}) {
   }, { get: (obj, key) => obj[key] || (() => {}) });
   const context = vm.createContext({
     D,
-    $: { extend: Object.assign, err: (x) => errors.push(x), alert() {} },
+    $: { extend: Object.assign, err: (x) => errors.push(x), alert: (x) => alerts.push(x) },
     console,
     toastr: { warning() {} },
     setTimeout: timers.setTimeout || setTimeout,
@@ -60,7 +60,7 @@ function load(timers = {}) {
     ide: D.ide, D, I: {}, toggleStats() {}, updMenu() {}, toastr: context.toastr,
   });
   return {
-    D, sent, errors, server, client, clearReply, unknown,
+    D, sent, errors, alerts, server, client, clearReply, unknown,
   };
 }
 
@@ -76,6 +76,8 @@ function editor(D, stops = [], saved = [], tc = 0) {
     setLineAttributes() { D.send('SetLineAttributes', {}); },
   });
 }
+
+const unsavedStops = (D) => (D.ide.unsavedMarks ? D.ide.unsavedMarks.stops : 0);
 
 function setupIPC(api) {
   const { D, server, client } = api;
@@ -106,7 +108,7 @@ test('global clear counts docked unsaved stops and resets the saved baseline', a
   const ed = editor(D, [1, 2], [1]);
   D.ide.wins = { 0: {}, 1: ed, 2: editor(D, [4], [], 1) };
   await D.commands.CAM();
-  assert.equal(D.ide.unsavedStops, 1);
+  assert.equal(unsavedStops(D), 1);
   assert.equal(sent.at(-1)[0], 'ClearTraceStopMonitor');
   assert.equal(sent.length, 1);
   assert.equal(ed.stop.size, 2);
@@ -117,10 +119,10 @@ test('global clear counts docked unsaved stops and resets the saved baseline', a
   D.ide.clearingStops = false;
   ed.stop.add(1);
   await D.commands.CAM();
-  assert.equal(D.ide.unsavedStops, 1);
+  assert.equal(unsavedStops(D), 1);
   clearReply({ stops: 0, traces: 0, monitors: 0 });
   await D.commands.CAM();
-  assert.equal(D.ide.unsavedStops, 0);
+  assert.equal(unsavedStops(D), 0);
 });
 
 test('global clear collects multiple floating editors through the real IPC handlers', async () => {
@@ -133,12 +135,35 @@ test('global clear collects multiple floating editors through the real IPC handl
     proxy.id = id; D.ide.wins[id] = proxy;
   });
   await D.commands.CAM();
-  assert.equal(D.ide.unsavedStops, 3);
+  assert.equal(unsavedStops(D), 3);
   assert.equal(sent.filter((x) => x[0] === 'ClearTraceStopMonitor').length, 1);
   assert.equal(floating.wins[2].stop.size, 2);
   api.clearReply({ stops: 1, traces: 0, monitors: 0 });
   assert.equal(floating.wins[2].stop.size, 0);
   assert.equal(floating.wins[2].oMarks.stop.length, 0);
+});
+
+test('global clear counts and removes unsaved traces and monitors, docked and floating', async () => {
+  const api = load(); const { D } = api;
+  const floating = setupIPC(api);
+  const marked = (trace, monitor) => Object.assign(editor(D), {
+    trace: new Set(trace), monitor: new Set(monitor),
+  });
+  const docked = marked([1, 2], [3]);
+  docked.oMarks.trace = [1];
+  const other = marked([4], [5, 6]);
+  floating.wins = { 1: other };
+  const proxy = new D.IPC_WindowProxy(7, {});
+  proxy.id = 1;
+  D.ide.wins = { 0: {}, 1: proxy, 2: docked };
+  await D.commands.CAM();
+  assert.deepEqual({ ...D.ide.unsavedMarks }, { stops: 0, traces: 2, monitors: 3 });
+  api.clearReply({ stops: 0, traces: 1, monitors: 0 });
+  assert.match(api.alerts.at(-1), /3 traces\s+0 stops\s+3 monitors/);
+  for (const ed of [docked, other]) {
+    assert.equal(ed.trace.size + ed.monitor.size, 0);
+    assert.equal(ed.oMarks.trace.length, 0);
+  }
 });
 
 test('a floating editor closing during collection completes the clear without stale replies', async () => {
@@ -154,8 +179,8 @@ test('a floating editor closing during collection completes the clear without st
   delete D.ide.wins[1];
   await pending;
   assert.equal(sent.at(-1)[0], 'ClearTraceStopMonitor');
-  proxy.finishClearStops(1, 99);
-  assert.equal(D.ide.unsavedStops, 0);
+  proxy.finishClearStops(1, { stops: 99, traces: 0, monitors: 0 });
+  assert.equal(unsavedStops(D), 0);
 });
 
 test('an unreachable floating editor reports an error and allows a new clear attempt', async () => {
@@ -177,11 +202,11 @@ test('an unreachable floating editor reports an error and allows a new clear att
   assert.equal(docked.stop.size, 1);
   assert.equal(docked.oMarks.stop[0], 3);
   const retry = D.commands.CAM();
-  proxy.finishClearStops(1, 99);
+  proxy.finishClearStops(1, { stops: 99, traces: 0, monitors: 0 });
   assert.equal(sent.length, 0);
-  proxy.finishClearStops(2, 1);
+  proxy.finishClearStops(2, { stops: 1, traces: 0, monitors: 0 });
   await retry;
-  assert.equal(D.ide.unsavedStops, 1);
+  assert.equal(unsavedStops(D), 1);
 });
 
 test('unsupported interpreter clear preserves editor stops and the saved baseline', async () => {
@@ -194,7 +219,7 @@ test('unsupported interpreter clear preserves editor stops and the saved baselin
   assert.equal(ed.stop.size, 2);
   assert.equal(ed.oMarks.stop[0], 1);
   assert.equal(D.ide.clearingStops, false);
-  assert.equal(D.ide.unsavedStops, 0);
+  assert.equal(unsavedStops(D), 0);
 });
 
 test('busy interpreter prevents clear both before and during count collection', async () => {

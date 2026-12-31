@@ -343,6 +343,27 @@ test('Quit top function opens the tracer if there is none, and quits one functio
   t.true((await c.execute(() => D.ide.wins[0].me.getValue())).startsWith(text.trimEnd()));
 });
 
+test('Quit top function quits when it is clicked while a message of the interpreter waits to be handled', async (t) => {
+  const c = t.context.app.client;
+  await suspend(c);
+  await c.waitUntil(async () => !!(await tracer(c)), { timeout, timeoutMsg: 'no tracer opened' });
+  await ready(c);
+  await c.execute(() => {
+    const { recv } = D;
+    const button = document.querySelector('#sistack_pane [title="Quit top function"]');
+    D.recv = (...message) => {
+      recv(...message);
+      if (D.ide.quiescent()) return;
+      D.recv = recv;
+      button.click();
+    };
+    D.send('CloseAllWindows', {}); // leaves the stack as it is
+  });
+  await stack(c, 'g', 'h');
+  await inTracer(c, 'g');
+  t.is(await c.execute(() => document.querySelectorAll('.toast').length), 0);
+});
+
 test('Weak interrupt in the SI Stack pane stops a function before its next line', async (t) => {
   const c = t.context.app.client;
   await show(c, { sistack: 1 });

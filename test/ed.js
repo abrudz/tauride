@@ -3,10 +3,12 @@ const { Key } = require('webdriverio');
 const {
   sessionLastLines, tfw, keys, readClipboard,
 } = require('./_utils');
-const { tauriOnly } = require('./_target');
+const { target, tauriOnly } = require('./_target');
 
 const clipboardTest = tauriOnly(test, 'OS clipboard');
 const floatingTest = tauriOnly(test, 'floating windows');
+// The desktop app shows messages in native dialogs, which do not stop the page.
+const browserTest = target === 'zf' ? test : test.skip;
 
 tfw.init({ src: 'ed', interpreter: true });
 
@@ -703,6 +705,48 @@ test('Clear trace/stop/monitor for active object shows no message', async (t) =>
   const token = await editMarked(c, 'cbpQuiet');
   t.deepEqual(await clearActive(c, token), []);
 });
+
+test(
+  'Clear all trace/stop/monitor removes all three from an open editor and reports how many',
+  async (t) => {
+    const c = t.context.app.client;
+    const token = await editMarked(c, 'camEd');
+    await c.execute((k) => {
+      window.cleared = null;
+      $.alert = (x) => { window.cleared = x; };
+      D.ide.wins[k].toggleTrace(3);
+      D.commands.CAM();
+    }, token);
+    let cleared;
+    await c.waitUntil(async () => {
+      cleared = await c.execute(() => window.cleared);
+      return cleared;
+    }, { timeout: 10000, timeoutMsg: 'nothing was reported' });
+    t.regex(cleared, /2 traces\s+1 stop\s+1 monitor$/);
+    t.deepEqual(await shownMarks(c, token), [[], [], []]);
+    await saveAndClose(c, token);
+    t.deepEqual(await marksOf(c, 'camEd'), [[], [], []]);
+  },
+);
+
+browserTest(
+  'Clear all trace/stop/monitor shows the editor without marks before its message',
+  async (t) => {
+    const c = t.context.app.client;
+    await editMarked(c, 'camShown');
+    t.is(await c.execute(() => $('.breakpoint, .tracepoint, .monitorpoint').length), 3);
+    await c.execute(() => {
+      window.drawnMarks = null;
+      window.alert = () => { window.drawnMarks = $('.breakpoint, .tracepoint, .monitorpoint').length; };
+      D.commands.CAM();
+    });
+    await c.waitUntil(
+      () => c.execute(() => window.drawnMarks !== null),
+      { timeout: 10000, timeoutMsg: 'nothing was reported' },
+    );
+    t.is(await c.execute(() => window.drawnMarks), 0);
+  },
+);
 
 test(
   'an editor that gets the focus shows the marks that were set and cleared in the Session',

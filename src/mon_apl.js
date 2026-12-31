@@ -232,7 +232,8 @@
           h.hdr = 0;
           m = sm.match(/[^⍝\n\r]*/);
           [s] = m;
-          if (/^\s*:/.test(s) || D.syntax.dfnHeader.test(s)) {
+          // A source can start with the ∇ that opens a function. The header comes after it.
+          if (/^\s*:/.test(s) || (offset === 0 && /^\s*∇/.test(s)) || D.syntax.dfnHeader.test(s)) {
             // sm.backUp(s.length)
           } else {
             const [signature] = s.split(';');

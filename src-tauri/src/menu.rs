@@ -166,6 +166,11 @@ fn is_session_page(url: &tauri::Url) -> bool {
             .map(|(_, value)| value == "editor").unwrap_or(true)
 }
 
+/// The pages with the text controls of src/diagnostic.js.
+fn is_diagnostic_page(url: &tauri::Url) -> bool {
+    matches!(url.path(), "/about.html" | "/log.html" | "/status.html")
+}
+
 fn owns_focused_window(owner: &str, focused: &str) -> bool {
     let owner = crate::win::id_of(owner);
     let focused = crate::win::id_of(focused);
@@ -174,7 +179,7 @@ fn owns_focused_window(owner: &str, focused: &str) -> bool {
 }
 
 fn allow_edit_accelerator(command: &str, url: &tauri::Url) -> bool {
-    is_session_page(url) || (command == "SC" && matches!(url.path(), "/about.html" | "/log.html"))
+    is_session_page(url) || (command == "SC" && is_diagnostic_page(url))
 }
 
 fn filter_edit_accelerators(items: &mut [Item], url: &tauri::Url) {
@@ -295,7 +300,7 @@ pub fn on_event<R: Runtime>(app: &tauri::AppHandle<R>, id: &str) {
             for window in app.webview_windows().into_values() {
                 if window.is_focused().unwrap_or(false) {
                     if let Ok(url) = window.url() {
-                        if matches!(url.path(), "/about.html" | "/log.html") {
+                        if is_diagnostic_page(&url) {
                             let _ = window.emit_to(window.label(), "ride-diagnostic-menu", command);
                             return;
                         }
@@ -355,11 +360,14 @@ mod tests {
     #[test]
     fn helpers_release_contextual_accelerators_but_preserve_diagnostic_find() {
         let preferences = tauri::Url::parse("http://tauri.localhost/index.html?type=prf").unwrap();
-        let diagnostic = tauri::Url::parse("http://tauri.localhost/about.html").unwrap();
+        let diagnostics = ["about", "log", "status"]
+            .map(|page| tauri::Url::parse(&format!("http://tauri.localhost/{page}.html")).unwrap());
         let session = tauri::Url::parse("http://tauri.localhost/index.html?type=editor").unwrap();
         for command in ["FX", "SI", "SC", "RP", "QCP", "TGC", "RD"] {
             assert!(!allow_edit_accelerator(command, &preferences));
-            assert_eq!(allow_edit_accelerator(command, &diagnostic), command == "SC");
+            for diagnostic in &diagnostics {
+                assert_eq!(allow_edit_accelerator(command, diagnostic), command == "SC", "{command} in {diagnostic}");
+            }
             assert!(allow_edit_accelerator(command, &session));
         }
     }
@@ -370,7 +378,8 @@ mod tests {
             .into_iter().chain(INLINE_INSPECTIONS.iter().copied())
             .chain(INTEGRATION_COMMANDS.iter().copied()).collect();
         for page in ["http://tauri.localhost/index.html?type=prf", "http://tauri.localhost/about.html",
-            "http://tauri.localhost/log.html", "http://tauri.localhost/index.html?type=editor&winId=12"] {
+            "http://tauri.localhost/log.html", "http://tauri.localhost/status.html",
+            "http://tauri.localhost/index.html?type=editor&winId=12"] {
             let url = tauri::Url::parse(page).unwrap();
             let item = |command: &str| Item {
                 id: format!("app:main:7:3:{command}"), label: command.into(), kind: "normal".into(),
@@ -381,7 +390,7 @@ mod tests {
                 ..item("Custom") }, item("CP")];
             filter_edit_accelerators(&mut items, &url);
             for (command, item) in commands.iter().zip(items[0].submenu.as_ref().unwrap()) {
-                let allowed = is_session_page(&url) || (*command == "SC" && matches!(url.path(), "/about.html" | "/log.html"));
+                let allowed = is_session_page(&url) || (*command == "SC" && matches!(url.path(), "/about.html" | "/log.html" | "/status.html"));
                 assert_eq!(item.enabled, allowed, "{page}: {command} enabled state");
                 assert_eq!(item.accelerator.is_some(), allowed, "{page}: {command} accelerator");
             }

@@ -51,6 +51,9 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['lbarOrder', D.lb.order],
   ['breakPts', 1],
   ['lineNums', 1],
+  ['logAutoScroll', 1], // whether new messages scroll the protocol log
+  ['logFilter', []], // messages that the protocol log leaves out, e.g. "send Execute"
+  ['logWrap', 0], // whether the protocol log wraps long messages
   ['matchBrackets', 1], // whether to highlight matching brackets
   ['minimapEnabled', 0], // show minimap
   ['minimapRenderCharacters', 1], // minimap render characters
@@ -62,6 +65,7 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['prefixKey', '`'],
   ['prefixMaps', {}], // per-locale strings of pairs of characters - diffs from the default map for that locale
   ['presetsCreated', []],
+  ['protocolLogPane', 0], // open the protocol log in a pane, as in the browser (D.outputPanes.inPane)
   ['pfkeys', [...Array(49)].map(() => '')], // command strings for pfkeys
   ['renderLineHighlight', 'none'], // highlight current line
   ['ribbon', 0], // show the ribbon instead of the language bar
@@ -73,7 +77,8 @@ D.prfCore.definePrefs(D.prf = {}, [
   ['showEditorToolbar', 1], // show toolbar in editor windows
   ['showSessionMargin', 1], // show session margin
   ['snippetSuggestions', 1], // show snippet suggestions
-  ['statusWindow', 0], // show status window
+  ['statusOutputPane', 0], // show the status output in a pane, as in the browser
+  ['statusWindow', 0], // show the status output
   ['title', '{CAPTION}'], // a.k.a. "caption"
   ['valueTips', 1], // value tips
   ['dbg', 0], // show the one panel that Threads and SI Stack replace (below)
@@ -255,6 +260,161 @@ D.prfCore.definePrefs(D.prf = {}, [
     + '\n'
     + '\n# The =PRF ("Preferences...") menu item must be present.',
   ],
+  ['ribbonItems', // the description of the ribbon, which src/ribbon_core.js parses
+    `# see below for syntax
+
+Arith[metic]
+  Plus    +  Conj
+  Minus   -  Neg
+  Times   ×  Sign
+  Divide  ÷  Recip
+  Mod     |  Abs
+  Max     ⌈  Ceil
+  Min     ⌊  Floor
+  Circ    ○  π ×
+  GCD     ∨  _
+  LCM     ∧  _
+Alg[ebra]
+  Power     *     Exp
+  Log       ⍟     Ln
+  Binom     !     Fact
+  Deal      ?     Roll
+  Decode    ⊥     _
+  Encode    ⊤     _
+  _         ⍉     Transp
+  Mat div   ⌹     Mat inv
+  Mat mult  +.×   _
+  Root      *∘÷⍨  _
+Logic
+  AND      ∧  _
+  OR       ∨  _
+  XOR      ≠  _
+  _        ~  NOT
+  NAND     ⍲  _
+  NOR      ⍱  _
+  XNOR     =  _
+  IMPLY    ≤  _
+  CIMPLY   ≥  _
+  NIMPLY   >  _
+  CNIMPLY  <  _
+Comp[arison]
+  Equal          =  _
+  Not Eq         ≠  _
+  Less           <  _
+  Greater        >  _
+  Match          ≡  _
+  Not match      ≢  _
+  Less or eq     ≤  _
+  Greater or eq  ≥  _
+Struct[ure]
+  Reshape    ⍴  Shape
+  Catenate   ,  Ravel
+  Take       ↑  Mix
+  Drop       ↓  Split
+  _          ≢  Tally
+  Cat first  ⍪  Table
+  _          ∊  Enlist
+  Rotate     ⌽  Reverse
+  Rot first  ⊖  Rev first
+  Re-axis    ⍉  Transp
+  _          ≡  Depth
+  Part encl  ⊂  Enclose
+  Partition  ⊆  Nest
+Select[ion]
+  Pick        ⊃    First
+  Index       ⌷    _
+  Replicate   /    _
+  Repl first  ⌿    _
+  Expand      \\    _
+  Exp first   ⍀    _
+  Left        ⊣    Same
+  Right       ⊢    Same
+  Index       [;]  _
+Sets
+  Union      ∪      Unique
+  Intersect  ∩      _
+  Without    ~      _
+  _          ≠      Uniq mask
+  Sym diff   (∪~∩)  _
+[Search & ]Order
+  Index of     ⍳      Indices
+  Member       ∊      _
+  Interval     ⍸      Where
+  Find         ⍷      _
+  Grades up    ⍋      Grade up
+  Grades down  ⍒      Grade down
+  Sorts up     ⊂⍤⍋⍛⌷  Sort up
+  Sorts down   ⊂⍤⍒⍛⌷  Sort down
+Comb[inators]
+  _  ⍥  Over
+  _  ⍤  Atop
+  _  ∘  Beside
+  _  ⍛  Behind
+Func[tion Application]
+  _  ⍨  Const/Commute
+  _  ∘  Bind
+  _  /  Reduce
+  _  ⌿  Reduce first
+  _  \\  Scan
+  _  ⍀  Scan first
+  _  @  At
+  _  &  Spawn
+  _  ⍠  Variant
+  _  ⌶  I-beam
+Iter[ation]
+  _  ⍣   Power
+  _  ¨   Each
+  _  ⍤   Rank
+  _  .   Inner prod
+  _  ⌸   Key
+  _  ⌺   Stencil
+  _  ∘.  Outer prod
+  _  []  Axis
+Exec[ution]
+  _  ⋄   Statement sep
+  _  ⍝   Comment
+  _  ⎕   Eval input/stdout
+  _  ⍞   stdin/stderr
+  _  ⍎   Execute
+  _  →   Branch
+  _  :   Label
+  _  #   Root
+  _  ##  Parent
+  _  ()  Precede
+Val[ue]s
+  _  ←    Assign
+  _  ¯    Negative
+  _  ⍬    Empty num vec
+  _  ⍕    Format
+  _  ⌷    Materialise
+  _  ''   Char vec
+  _  [⋄]  High-rank
+  _  (⋄)  Vector
+  _  (:)  Namespace
+Dfns[ & Dops]
+  _  {}  Dfn/dop
+  _  ⍺   Left arg
+  _  ⍵   Right arg
+  _  :   Guard
+  _  ∇   Recur fn
+  _  ⍺⍺  Left op
+  _  ⍵⍵  Right op
+  _  ::  Err guard
+  _  ∇∇  Recur op
+
+# Syntax:
+#   A line that starts in the first column starts a group. It has the name of
+#   the group and, after two or more spaces, its icon. Without an icon, the
+#   first item serves as one.
+#   []   the part of the name to leave out when there is little room
+#
+#   An indented line is an item of the group. It has three parts, with two or
+#   more spaces between them: a label, the text to type, and a label.
+#   _    stands for a missing label
+#
+#   #    comment, if it is in the first column`,
+  ],
+  ['ribbonRows', 4], // the most rows that the ribbon can have, a whole number from 0 to 9
 ], { db: () => D.db, ipc: () => D.ipc });
 
 D.db = !nodeRequire ? localStorage : (function DB() {

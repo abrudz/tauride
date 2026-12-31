@@ -23,7 +23,7 @@ function load() {
     cn: {},
     ide: { hidden: true, classList: { add() {} } },
     sb: { hidden: false },
-    sb_busy: { hidden: true },
+    sb_busy: { hidden: true, classList: { toggle() {} } },
     sb_input_state: { textContent: '' },
     sb_busy_icon: {
       hidden: page('#sb_busy_icon').is('[hidden]'),
@@ -163,6 +163,7 @@ test('browser socket closure calls die on its captured IDE', async () => {
       D.ide = this;
     },
     loadHtmlFrame: () => Promise.resolve(),
+    messageLog: { add() {} },
   };
   class WebSocket {
     constructor() { sockets.push(this); this.readyState = 0; }

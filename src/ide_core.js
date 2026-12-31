@@ -47,7 +47,7 @@
     UnknownCommand(x) {
       if (x.name === 'ClearTraceStopMonitor') {
         ide.clearingStops = false;
-        ide.unsavedStops = 0;
+        ide.unsavedMarks = null;
         toastr.warning('Clear all trace/stop/monitor not supported by the interpreter');
       } else if (x.name === 'GetHelpInformation') {
         ide.getHelpExecutor.reject({ supported: false, msg: 'GetHelpInformation not implemented on remote interpreter' });
@@ -184,6 +184,12 @@
     },
   });
 
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const clearedMarks = ({ traces, stops, monitors }) => `The following items were cleared:
+      ${count(traces, 'trace')}
+      ${count(stops, 'stop')}
+      ${count(monitors, 'monitor')}`;
+
   // Expressions about the marks of the object with a given text in the workspace. The interpreter
   // gives only the last part of the object's name, so they look in all namespaces for a checksum
   // of the text: how many characters are not blank, and the sum of their running sums. ⎕NR and the
@@ -254,14 +260,14 @@
     },
     ReplyClearTraceStopMonitor(x) {
       Object.keys(ide.wins).filter((id) => +id)
-        .forEach((id) => ide.wins[id].clearAllStops());
+        .forEach((id) => ide.wins[id].clearAllMarks());
       ide.clearingStops = false;
-      x.stops += ide.unsavedStops || 0;
-      ide.unsavedStops = 0;
-      $.alert(`The following items were cleared:
-      ${x.traces} traces
-      ${x.stops} stops
-      ${x.monitors} monitors`, 'Clear all trace/stop/monitor');
+      const unsaved = ide.unsavedMarks || {};
+      const cleared = (kind) => x[kind] + (unsaved[kind] || 0);
+      ide.unsavedMarks = null;
+      $.alert(clearedMarks({
+        traces: cleared('traces'), stops: cleared('stops'), monitors: cleared('monitors'),
+      }), 'Clear all trace/stop/monitor');
     },
   });
 
@@ -295,17 +301,40 @@
     },
   });
 
-  // Status output, shown in the status helper window.
-  const statusOutputHandlers = ({ ide, D, $ }) => ({
-    StatusOutput(x) {
-      if (!D.el) return;
+  // Status output, shown in the status helper window or in a pane.
+  const statusOutputHandlers = ({ ide, D, $ }) => {
+    const messages = [];
+    const given = { pane: 0, window: 0 }; // how many of the messages each place has
+    const toPane = (x) => D.outputPanes.view('status').add(x);
+    const toWindow = (event, x) => {
       const ready = D.ensureHelper ? D.ensureHelper('status') : Promise.resolve(D.stw_bw);
       ready.then((helper) => {
-        if (D.ide === ide && !ide.dead) D.ipc.server.emit(helper.socket, 'add', x);
+        if (D.ide === ide && !ide.dead) D.ipc.server.emit(helper.socket, event, x);
       }).catch((error) => $.err(error.message, 'Status Output'));
-      !D.prf.statusWindow() && D.prf.autoStatus() && D.prf.statusWindow(1);
-    },
-  });
+    };
+    // Gives the place in use the messages that it does not have.
+    ide.deliverStatus = () => {
+      const place = D.outputPanes.inPane('status') ? 'pane' : 'window';
+      const missing = messages.slice(given[place]);
+      given[place] = messages.length;
+      missing.forEach((x) => (place === 'pane' ? toPane(x) : toWindow('add', x)));
+    };
+    // Empties the pane and the window, which can also have messages of an earlier session.
+    ide.clearStatus = () => {
+      messages.length = 0;
+      given.pane = 0;
+      given.window = 0;
+      D.outputPanes.clearStatus();
+      if (D.stw_bw) toWindow('clear');
+    };
+    return {
+      StatusOutput(x) {
+        messages.push(x);
+        ide.deliverStatus();
+        !D.prf.statusWindow() && D.prf.autoStatus() && D.prf.statusWindow(1);
+      },
+    };
+  };
 
   const api = {
     statusHandlers,
@@ -313,6 +342,7 @@
     windowHandlers,
     dialogHandlers,
     statusOutputHandlers,
+    clearedMarks,
     clearMarks,
     getMarks,
     marksFrom,

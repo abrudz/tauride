@@ -121,7 +121,7 @@ D.Ed = function Ed(ide, opts) { // constructor
     const { range } = evt.changes[0];
     const wasModified = ed.isModified;
     ed.isModified = !ed.firstOpen;
-    if (ed.isCode && range.startLineNumber === 1) {
+    if (ed.isCode && !ed.hasSeveralFunctions && range.startLineNumber === 1) {
       const content = me.getModel().getLineContent(1);
       const [s] = content.match(/[^⍝\n\r;]*/);
       if (!s) {
@@ -129,9 +129,9 @@ D.Ed = function Ed(ide, opts) { // constructor
       } else if (D.syntax.dfnHeader.test(s)) {
         ed.title = s.split('←')[0].trim(' ');
       } else {
-        const cds = s.match(RegExp(`^:((?:Class[ :]*|Namespace|Interface) +(${D.syntax.name}))?`, 'i'));
+        const cds = s.match(D.syntax.scriptHeader);
         if (cds) {
-          ed.title = cds[2] || ed.name;
+          ed.title = (!ed.startsWithAnother && cds[1]) || ed.name;
         } else {
           const [, fn, op] = s.match(D.syntax.tradFnRE) || [];
           ed.title = op || fn || ed.name;
@@ -481,7 +481,8 @@ D.Ed.prototype = {
     // 1 DefinedFunction      32 QuadORObject        1024 AplInterface
     // 2 SimpleCharArray      64 NativeFile          2048 AplSession
     // 4 SimpleNumericArray  128 SimpleCharVector    4096 ExternalFunction
-    // 8 MixedSimpleArray    256 AplNamespace      262144 APLAN
+    // 8 MixedSimpleArray    256 AplNamespace       16384 SeveralFunctions
+    //                                             262144 APLAN
     const etype = {
       2: ed.isReadOnlyEntity ? 'chararr' : 'charmat',
       4: 'numarr',
@@ -491,8 +492,10 @@ D.Ed.prototype = {
       64: 'mixarr',
       128: 'charvec',
     }[ee.entityType];
-    ed.isCode = [1, 256, 512, 1024, 2048, 4096, 262144].indexOf(ee.entityType) >= 0;
-    ed.isScript = [256, 512, 1024].indexOf(ee.entityType) >= 0;
+    ed.isCode = [1, 256, 512, 1024, 2048, 4096, 16384, 262144].indexOf(ee.entityType) >= 0;
+    // The text is the whole source, and the first line can be that of another function.
+    ed.hasSeveralFunctions = ee.entityType === 16384;
+    ed.isScript = [256, 512, 1024, 16384].indexOf(ee.entityType) >= 0;
     // The interpreter has no script for a namespace that was not made from one, only its name.
     const unscripted = ee.entityType === 256
       && !ee.text.some((t) => /^\s*:Namespace\b/i.test(t));
@@ -503,6 +506,9 @@ D.Ed.prototype = {
     ed.dom.classList.toggle('ed_aplan', ed.kind === 'aplan');
     ed.dom.classList.toggle('ed_data', ed.kind === 'data');
     ed.hasStops = ed.isCode && !isAplan; // only lines that run can stop, be traced or be monitored
+    // The source of a script can have others before it. The title does not follow their names.
+    const [, first] = (ee.text[0] || '').match(D.syntax.scriptHeader) || [];
+    ed.startsWithAnother = !!first && first !== ee.name;
     model.setValue(ed.oText);
     if (/(\.|\\|\/)/.test(ee.name)) {
       me.setModel(monaco.editor.createModel(ed.oText, null, monaco.Uri.file(ee.name)));
@@ -876,18 +882,23 @@ D.Ed.prototype = {
   BH() { D.send('ContinueTrace', { win: this.id }); },
   RM() { D.send('Continue', { win: this.id }); },
   MA() { D.send('RestartThreads', {}); },
-  countUnsavedStops() {
+  countUnsavedMarks() { // the marks that the interpreter does not know of
     this.updStops();
-    return this.tc ? 0 : this.getStops().filter((l) => !this.oMarks.stop.includes(l)).length;
-  },
-  clearAllStops() {
-    this.stop.clear();
-    this.setStop();
-    this.oMarks.stop = [];
+    const count = (lines, saved) => (this.tc ? 0 : lines.filter((l) => !saved.includes(l)).length);
+    const { stop, trace, monitor } = this.getMarks();
+    return {
+      stops: count(stop, this.oMarks.stop),
+      traces: count(trace, this.oMarks.trace),
+      monitors: count(monitor, this.oMarks.monitor),
+    };
   },
   removeMarks() {
     [this.stop, this.trace, this.monitor].forEach((x) => x.clear());
     this.setStop();
+  },
+  clearAllMarks() { // the interpreter has cleared those of all objects
+    this.removeMarks();
+    this.oMarks = this.getMarks();
   },
   // The name and the saved text, by which the object is found in the workspace.
   object() { return { name: this.name, text: this.oText, isScript: this.isScript }; },

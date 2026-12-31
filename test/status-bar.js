@@ -18,9 +18,13 @@ const shows = (c, id, text) => c.waitUntil(
   () => c.execute((x, y) => I[x].textContent.replace(/\s/g, '') === y, id, text),
   { timeout, timeoutMsg: `${id} does not show ${text}` },
 );
+// The numbers come one after another, and each one can move the fields beside it. A test that
+// points at a field waits until all are there.
 const withNumbers = async (c) => {
   await ready(c);
-  await shows(c, 'sb_io', '⎕IO:1');
+  for (const [id, value] of [
+    ['sb_threads', '&:1'], ['sb_dq', '⎕DQ:0'], ['sb_sis', '⎕SI:0'], ['sb_io', '⎕IO:1'], ['sb_ml', '⎕ML:1'],
+  ]) await shows(c, id, value);
   await ready(c);
 };
 // Longer than a double-click may take.
@@ -29,11 +33,7 @@ const pause = () => new Promise((resolve) => { setTimeout(resolve, 700); });
 test('the numbers are there before a line has been run', async (t) => {
   const c = t.context.app.client;
   const text = await c.execute(() => D.ide.wins[0].me.getValue());
-  await ready(c);
-  for (const [id, value] of [
-    ['sb_threads', '&:1'], ['sb_dq', '⎕DQ:0'], ['sb_sis', '⎕SI:0'], ['sb_io', '⎕IO:1'], ['sb_ml', '⎕ML:1'],
-  ]) await shows(c, id, value);
-  await ready(c);
+  await withNumbers(c);
   t.is(await c.execute(() => D.ide.wins[0].me.getValue()), text);
 });
 
@@ -56,7 +56,7 @@ for (const [id, name, pane, pref] of [
 ]) {
   test(`a click on ${name} shows its pane and another one hides it`, async (t) => {
     const c = t.context.app.client;
-    await ready(c);
+    await withNumbers(c);
     t.deepEqual(await panes(c), []);
     await click(c, await field(c, id));
     await c.waitUntil(async () => (await panes(c)).length, { timeout, timeoutMsg: 'no pane opened' });
@@ -70,7 +70,7 @@ for (const [id, name, pane, pref] of [
 
 test('a double-click on the number of threads leaves its pane open', async (t) => {
   const c = t.context.app.client;
-  await ready(c);
+  await withNumbers(c);
   await doubleClick(c, await field(c, 'sb_threads'));
   await pause();
   t.is((await panes(c)).length, 1);
@@ -122,7 +122,7 @@ test('a single click on ⎕IO does not change it', async (t) => {
 
 test('a click on the status bar leaves the keyboard in the Session', async (t) => {
   const c = t.context.app.client;
-  await ready(c);
+  await withNumbers(c);
   await c.execute(() => D.ide.wins[0].me.focus());
   for (const id of ['sb_ml', 'sb_io', 'sb_threads']) await click(c, await field(c, id));
   await pause();

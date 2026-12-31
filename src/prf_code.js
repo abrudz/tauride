@@ -34,6 +34,8 @@
         q.phs.disabled = !q.ph.checked;
         q.ph.checked && q.phs.select();
       };
+      // A browser shows both as panes only.
+      q.panes.hidden = !D.el;
       // The integration port (tauri/integration.md) exists in Tauride only.
       q.agent.hidden = !window.__RIDE__;
       // Confirm each action applies to control requests only.
@@ -66,6 +68,8 @@
       q.ssm.checked = !!p.showSessionMargin();
       q.sqp.checked = !!p.sqp();
       q.ss.checked = !!p.snippetSuggestions();
+      q.plp.checked = !!p.protocolLogPane();
+      q.sop.checked = !!p.statusOutputPane();
       const level = D.integrationLevel();
       q.agl_off.checked = level === null;
       q.agl_observe.checked = level === 'observe';
@@ -101,6 +105,8 @@
       p.squiggleTips(q.sqt.checked);
       p.sqp(q.sqp.checked);
       p.snippetSuggestions(q.ss.checked);
+      p.protocolLogPane(q.plp.checked);
+      p.statusOutputPane(q.sop.checked);
       if (q.agl_control.checked) D.setIntegrationLevel('control');
       else D.setIntegrationLevel(q.agl_observe.checked ? 'observe' : null);
       p.agentConfirm(q.agk.checked);

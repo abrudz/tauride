@@ -80,6 +80,16 @@
 	&[hidden] {
 		display: none;
 	}
+	// A click interrupts.
+	&.busy {
+		cursor: pointer;
+	}
+	.fa-stop-circle, &:hover .fa-clock {
+		display: none;
+	}
+	&:hover .fa-stop-circle {
+		display: inline-block;
+	}
 }
 #sb_busy_icon {
 	flex-shrink: 0;

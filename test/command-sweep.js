@@ -38,7 +38,7 @@ const EXCLUDED = {
   JSC: 'opens the devtools',
 };
 
-// The integration port and the protocol log window exist in Tauride only.
+// The integration port exists in Tauride only.
 const TAURI_ONLY = {
   AGO: 'integration port',
   AGC: 'integration port',
@@ -46,7 +46,6 @@ const TAURI_ONLY = {
   AGR: 'integration port',
   AGF: 'integration port',
   AGK: 'integration port',
-  LOG: 'native windows',
 };
 
 const SWEPT = [
@@ -113,7 +112,8 @@ const leftOpen = () => app.client.execute(() => {
   return [
     Object.keys(D.ide.wins).some((k) => +k) && 'windows',
     [...document.querySelectorAll('.quick-input-widget')].some((e) => e.offsetParent) && 'quick input',
-    D.abtw && 'About', D.logw && 'protocol log',
+    D.abtw && 'About',
+    (D.logw || D.ide.gl.root.getComponentsByName('log').length) && 'protocol log',
     (Object.keys(se.dirty).length || !/^\s*$/.test(lines[lines.length - 1])) && 'input line',
   ].filter(Boolean);
 });
@@ -149,6 +149,7 @@ const dismiss = (command) => app.client.execute((cmd) => {
   if (D.abtw) D.abtw.close();
   else if (window.I && I.abt && !I.abt.hidden) I.abt_close.click();
   if (D.logw) D.logw.close();
+  else if (D.ide.gl.root.getComponentsByName('log').length) D.commands.LOG();
   if (cmd === 'PRF' && D.ensureHelper) D.ensureHelper('prf').then((helper) => helper.win.hide());
   else if (window.I && I.prf_dlg && !I.prf_dlg.hidden) I.prf_dlg_cancel.click();
   if (Object.keys(D.ide.wins).some((k) => +k)) D.send('CloseAllWindows', {});
