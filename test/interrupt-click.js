@@ -1,6 +1,8 @@
 // Clicks on the busy icon in the status bar.
 const test = require('ava');
-const { tfw, click, doubleClick } = require('./_utils');
+const {
+  tfw, click, doubleClick, moveTo,
+} = require('./_utils');
 
 tfw.init({ src: 'se', interpreter: true });
 
@@ -96,4 +98,25 @@ test('the tooltip of the icon names the clicks only while the interpreter is bus
   t.is(await title(), 'Busy (click for a weak interrupt, double-click for a strong one)');
   await prompt(c, 1);
   t.is(await title(), 'Ready');
+});
+
+test('the busy icon is a stop sign while the pointer is on it or on its text', async (t) => {
+  const c = t.context.app.client;
+  const shows = async (name) => {
+    const drawn = () => c.execute(() => [...document.querySelectorAll('#sb_busy_icon svg')]
+      .filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.dataset.icon));
+    await c.waitUntil(async () => `${await drawn()}` === name, { timeout: 5000 })
+      .catch(() => {}); // the assertion shows what is there
+    t.deepEqual(await drawn(), [name]);
+  };
+  await prompt(c, 1);
+  await moveTo(c, await icon(c));
+  await shows('check-circle');
+  await run(c, "⎕FX 'loop' '→1'", 'loop');
+  await prompt(c, 0);
+  await shows('stop-circle');
+  await moveTo(c, await c.$('#sb_io'));
+  await shows('clock');
+  await moveTo(c, await c.$('#sb_input_state'));
+  await shows('stop-circle');
 });
