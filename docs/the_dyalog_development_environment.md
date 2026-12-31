@@ -36,11 +36,11 @@ Items on the right turn blue if non-default:
 
 | Item | Description |
 | --- | --- |
-| `&:<number>` | Number of threads currently running (minimum value is 1).|
+| `&:<number>` | Number of threads currently running (minimum value is 1). Click it to show or hide the Threads pane. |
 | `⎕DQ:<number>` | Number of events in the APL event queue. |
 | `⎕TRAP` | Error trap in effect. |
-| `⎕SI:<number>` | Number of stack frames in the current thread.|
-| `⎕IO:<number>` | Current index origin. |
+| `⎕SI:<number>` | Number of stack frames in the current thread. Click it to show or hide the SI Stack pane. |
+| `⎕IO:<number>` | Current index origin. Double-click it to switch between 0 and 1. |
 | `⎕ML:<number>` | Current migration level.  |
 | `Pos:<n>/<n>,<n>` | Cursor position in active window (line number/total lines, column number). |
 
@@ -67,6 +67,12 @@ Two panes to the right of the Session show the state of running and suspended co
 The **Threads** pane shows each thread's number (`⎕TID`) and name (`⎕TNAME`), its state (for example, `Session`, `Pending`, `:Hold`, `⎕NA`), and which tokens it awaits (`⎕TREQ`). For information on how to use threads, see the [Dyalog Programming Reference Guide](https://docs.dyalog.com/latest/Dyalog%20Programming%20Reference%20Guide.pdf).
 
 The **SI Stack** pane lists the functions in the execution stack, similar to the display of `)SI`.
+
+Its toolbar has these buttons:
+
+- **Clear stack** quits all functions, as `)SIC` does. If something is running or waits for input, it is interrupted first.
+- **Quit top function** quits the function at the top of the stack, as the same button of its tracer does. The tracer gets the focus, and is opened if it is not open.
+- **Weak interrupt** stops what is running before its next line, and **Strong interrupt** as soon as possible.
 
 Display of the panes can be toggled with the `View > Show Threads` and `View > Show SI Stack` menu options.
 

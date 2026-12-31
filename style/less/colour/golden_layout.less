@@ -54,9 +54,26 @@
 }
 .lm_header .lm_tab .lm_close_tab{
 	&::before {content: "×";}
-	&.modified:not(:hover)::before {
-		content: "⬤";
-		font-size: 8px;
+	// Unsaved changes: a disc, which is drawn, as the size and height of a ⬤ depend on which font of
+	// the system has one. While the pointer is on it, it has the cross in the colour of the tab.
+	&.modified::before {
+		content: "";
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background-color: currentColor;
+	}
+	&.modified:hover::after {
+		content: "×";
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		font-size: 12px;
+		color: @GL_TAB_BG;
 	}
 	background-image: none !important;
 	color: @GL_TAB_FG;
@@ -64,6 +81,9 @@
 	// &:hover {
 	// 	color: @GL_TAB_FG;
 	// }
+}
+.lm_header .lm_tab.lm_active .lm_close_tab.modified:hover::after{
+	color: @GL_ACT_TAB_BG;
 }
 .lm_header .lm_tab:hover .lm_close_tab{
 	opacity:1;
