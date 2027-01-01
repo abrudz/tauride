@@ -647,7 +647,17 @@ class TauriApplication {
     if (this.isRunning() && pageUnusable && this.child.stdin) this.child.stdin.end();
     if (this.isRunning() && this.client && !pageUnusable) {
       this.quitAskedAt = Date.now();
-      try { await this.client.execute(() => window.__TAURI_INTERNALS__.invoke('quit_all')); } catch (_) { /* Closing the webview can end the command. */ }
+      // The pointer stays where a test leaves it, and the window of the next test opens under it.
+      // On its maximise button, Windows shows the snap layouts, which take the next click, and on
+      // the busy icon it changes the icon. The middle of the page has neither.
+      try {
+        await this.client.execute(async () => {
+          const { invoke } = window.__TAURI_INTERNALS__;
+          const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+          await invoke('ui_test_move_to', middle).catch(() => {}); // a hidden window has no pointer
+          await invoke('quit_all');
+        });
+      } catch (_) { /* Closing the webview can end the command. */ }
     }
     const wait = async (ms) => {
       const deadline = Date.now() + ms;

@@ -107,11 +107,12 @@ interpreter; `test:fake-interpreter` runs the connection tests against a fake on
 or interpreter, including session, editor, tokenizer, floating-window IPC and
 app lifecycle checks. CI runs these regressions and the connection-screen cases
 under Xvfb on Linux, and compiles the test app on all three platforms. The `ui-linux`
-job installs a pinned Dyalog package and runs the full interpreter suite and
-`test:layout` under Xvfb, with openbox managing the windows. The `ui-zf` job
+and `ui-windows` jobs install a pinned Dyalog and run the full interpreter suite,
+which includes the layout tests, in six parts side by side (`npm test -- --part=2/6`
+runs the second). On Linux it runs under Xvfb, with openbox managing the windows. The `ui-zf` job
 runs `npm run test:zf` against the same package and the runner's Chrome; it is
-non-blocking until it has three green runs on main. macOS and Windows run
-the interpreter suite only where Dyalog is installed.
+non-blocking until it has three green runs on main. The interpreter suite does
+not run on macOS in CI.
 
 Without a window manager, an X11 display gives no window focus and does not
 maximise or make windows fullscreen, so the tests that check those skip their

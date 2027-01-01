@@ -346,6 +346,17 @@ fn character_key(ch: char) -> Key {
     Key::Unicode(ch)
 }
 
+/// The key that types `ch` with Shift held, on a US keyboard, which the X displays of the tests have.
+///
+/// Enigo types a character that has no key of its own by binding a spare key to it, and unbinds
+/// that key when it is dropped. An app that has yet to handle the key press then gets no character.
+#[cfg(any(target_os = "linux", test))]
+fn shifted_key(ch: char) -> Option<char> {
+    if ch.is_ascii_uppercase() { return Some(ch.to_ascii_lowercase()); }
+    let index = "~!@#$%^&*()_+{}|:\"<>?".find(ch)?;
+    "`1234567890-=[]\\;',./".chars().nth(index)
+}
+
 fn send_keys(keys: Vec<String>) -> Result<(), String> {
     // Enigo releases held modifiers on Drop, including after an input error.
     let mut input = native_input()?;
@@ -364,6 +375,13 @@ fn send_keys(keys: Vec<String>) -> Result<(), String> {
             } else if !modifiers.is_empty() || ch.is_ascii_lowercase() || ch.is_ascii_digit() {
                 input.key(character_key(ch), Direction::Click).map_err(input_error)?;
             } else {
+                #[cfg(target_os = "linux")]
+                if let Some(base) = shifted_key(ch) {
+                    input.key(Key::Shift, Direction::Press).map_err(input_error)?;
+                    input.key(Key::Unicode(base), Direction::Click).map_err(input_error)?;
+                    input.key(Key::Shift, Direction::Release).map_err(input_error)?;
+                    continue;
+                }
                 input.text(&ch.to_string()).map_err(input_error)?;
             }
         }
@@ -618,6 +636,17 @@ mod tests {
         assert_eq!(special_key('\u{e032}'), Some((Key::F2, false)));
         assert_eq!(special_key('\u{e03c}'), Some((Key::F12, false)));
         assert_eq!(special_key('\u{e03d}'), Some((Key::Meta, true)));
+    }
+
+    #[test]
+    fn shifted_characters_have_the_key_of_a_us_keyboard() {
+        assert_eq!(shifted_key('+'), Some('='));
+        assert_eq!(shifted_key('~'), Some('`'));
+        assert_eq!(shifted_key('|'), Some('\\'));
+        assert_eq!(shifted_key('?'), Some('/'));
+        assert_eq!(shifted_key('A'), Some('a'));
+        assert_eq!(shifted_key('='), None);
+        assert_eq!(shifted_key('⍳'), None);
     }
 
     #[test]
