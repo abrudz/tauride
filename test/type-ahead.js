@@ -176,7 +176,7 @@ test('text typed right after a line that opens a read-only editor shows that it 
   });
   await c.waitUntil(shown, { timeout: TIMEOUT }).catch(() => {});
   t.true(await shown(), 'no message');
-  t.is(await openedText(c), '1 2 3\n4 5 6');
+  t.deepEqual((await openedText(c)).split(/\r?\n/), ['1 2 3', '4 5 6']);
 });
 
 test('lines typed while a function runs to a stop run in the Session', async (t) => {
