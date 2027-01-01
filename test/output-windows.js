@@ -165,9 +165,16 @@ tauriTest('<LOG> in a floating editor opens and closes the window of the Protoco
   const press = async () => {
     await c.switchToWindow(editor);
     await c.execute(() => {
-      window.focus();
+      D.wm.current().focus();
       Object.values(D.ide.wins).find((w) => w.me).me.focus();
     });
+    // The key goes to the page that has the focus. A window gets it later than it is asked for.
+    await until(
+      c,
+      () => c.execute(() => document.hasFocus()
+        && Object.values(D.ide.wins).some((w) => w.me && !w.firstOpen && w.me.hasTextFocus())),
+      'the editor does not have the focus',
+    );
     await keys(c, Key.Control, Key.F12);
     await c.switchToWindow(main);
   };
