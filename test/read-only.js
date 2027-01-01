@@ -250,6 +250,8 @@ for (const [how, act] of [
     await shows(c, ['foox', 'goo']);
     await act(c);
     t.is(await message(c, ''), 'Unsaved changes (save first)');
+    await new Promise((resolve) => { setTimeout(resolve, 500); }); // one that closes fades out
+    t.is(await message(c, ''), 'Unsaved changes (save first)', 'the message stays');
     await shows(c, ['foox', 'goo']);
   });
 }

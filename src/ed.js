@@ -164,8 +164,8 @@ D.Ed = function Ed(ide, opts) { // constructor
       mouseL = p.lineNumber; mouseC = p.column; mouseTS = e.event.timestamp;
       if (isDouble && (convert || (D.prf.doubleClickToEdit() && D.ide.cword(me, p)))) {
         mouseTS = 0; // or else a third click would switch an array back
+        me.setPosition(p); // before Edit, as it closes a message
         ed.ED(me, convert);
-        me.setPosition(p);
       }
     }
   });
