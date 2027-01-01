@@ -244,7 +244,8 @@ test('Trace line on a blank input line leaves the Session ready for commands (#2
 test('Undo after several lines are pasted leaves no empty lines', async (t) => {
   const c = t.context.app.client;
   await c.waitUntil(() => c.execute(() => D.ide.canRunOutputCommand()), { timeout: 10000, timeoutMsg: 'not ready at start' });
-  const text = () => c.execute(() => D.ide.wins[0].me.getValue());
+  // The text of the Session has the line ends of the platform.
+  const text = () => c.execute(() => D.ide.wins[0].me.getModel().getLinesContent().join('\n'));
   const before = await text();
   await c.execute(() => {
     const { me } = D.ide.wins[0];

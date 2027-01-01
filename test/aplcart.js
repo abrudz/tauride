@@ -308,7 +308,7 @@ test('the run icon puts the example in the Session, where Enter runs it', async 
   ]);
   t.is(await c.execute(() => Object.keys(D.ide.wins[0].dirty).length), 4, 'all lines are modified');
   await keys(c, Key.Enter);
-  await wait(c, () => /\n4 4\n\s*$/.test(D.ide.wins[0].me.getValue()), 'the example did not give its result');
+  await wait(c, () => /\n4 4\r?\n\s*$/.test(D.ide.wins[0].me.getValue()), 'the example did not give its result');
 });
 
 test('one Undo brings back the input that an example replaced', async (t) => {
@@ -324,7 +324,7 @@ test('one Undo brings back the input that an example replaced', async (t) => {
   await c.execute(() => { D.commands.UND(D.ide.wins[0].me); });
   t.is(await c.execute(() => D.ide.wins[0].me.getValue()), before);
   await keys(c, Key.Enter);
-  await wait(c, () => /1\+2\n3\n\s*$/.test(D.ide.wins[0].me.getValue()), 'the old input did not run');
+  await wait(c, () => /1\+2\r?\n3\r?\n\s*$/.test(D.ide.wins[0].me.getValue()), 'the old input did not run');
 });
 
 test('the help icon opens the documentation and leaves the palette open', async (t) => {
