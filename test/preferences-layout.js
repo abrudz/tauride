@@ -355,7 +355,16 @@ test('a check box shows that Tab gave it the focus', async (t) => {
   const next = await c.execute(() => {
     const box = document.activeElement;
     const { outlineStyle, outlineWidth } = getComputedStyle(box);
-    return { type: box.type, moved: box !== I.code_mb, outline: `${outlineWidth} ${outlineStyle}` };
+    // An outline of 2px is drawn as a whole number of device pixels, rounded down.
+    const drawn = Math.round(parseFloat(outlineWidth) * devicePixelRatio);
+    return {
+      type: box.type,
+      moved: box !== I.code_mb,
+      outline: outlineStyle,
+      width: drawn === Math.floor(2 * devicePixelRatio) ? '2px' : outlineWidth,
+    };
   });
-  t.deepEqual(next, { type: 'checkbox', moved: true, outline: '2px solid' });
+  t.deepEqual(next, {
+    type: 'checkbox', moved: true, outline: 'solid', width: '2px',
+  });
 });
