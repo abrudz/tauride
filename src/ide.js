@@ -214,6 +214,10 @@ D.IDE = function IDE(opts = {}) {
     I.sb_sis.onclick = (e) => { if (e.detail < 2) D.commands.SIS(); };
     // Modified assignment changes the ⎕IO in use, although silent execution runs in a dfn.
     I.sb_io.ondblclick = () => { D.runSilex('⎕IO=←0'); };
+    // The first click of a double-click may have ended what was running, and then the second does
+    // nothing.
+    I.sb_busy.onclick = (e) => { if (e.detail < 2 && ide.isBusy()) D.commands.WI(); };
+    I.sb_busy.ondblclick = () => { if (ide.isBusy()) D.commands.SI(); };
     D.prf.showCCGC(ide.showCCGC);
     ide.showCCGC(D.prf.showCCGC());
     ide.wins[0] = new D.Se(ide);
@@ -242,6 +246,7 @@ D.IDE = function IDE(opts = {}) {
   // Creating a floating window can only be done asynchronously and it's possible that a message
   // for it comes in before the window is ready.
   const mq = []; // mq:message queue
+  const afterMessages = []; // what waits until the queue is empty
   // Our Execute bypasses the IDE's send, whose bookkeeping (inputOperation,
   // pending lines) belongs to the user's input; the user's sends go through
   // silex so they wait while a silent execute is in flight.
@@ -270,6 +275,14 @@ D.IDE = function IDE(opts = {}) {
   // Run an APL expression without trace in the session; resolves its value
   // (as ⎕JSON sees it), rejects with the APL error (#185).
   D.silex = silex.run;
+  // Runs an expression silently for an editor or a tracer, and gives the result to its method, or
+  // null if there is none.
+  ide.silexFor = (id, method, expr) => {
+    if (ide.floating) { D.ipc.of.ride_master.emit('silexFor', [id, method, expr]); return; }
+    const reply = (x) => { const w = ide.wins[id]; w && w[method](x); };
+    if (silex.run) silex.run(expr, { background: true }).then(reply, () => reply(null));
+    else reply(null);
+  };
   // A menu's =SILEX(expr): floating editors hand it to the main window,
   // which owns the session traffic.
   D.runSilex = (expr) => {
@@ -353,6 +366,7 @@ D.IDE = function IDE(opts = {}) {
       if (!mq.length && !blk) {
         ide.sendHeld && ide.sendHeld();
         ide.refreshInlineInspectionState();
+        afterMessages.splice(0).forEach((f) => { f(); });
       }
       if (mq.length && !blk) tid = setTimeout(rd, 20);
     }
@@ -367,11 +381,13 @@ D.IDE = function IDE(opts = {}) {
   // (src/integration.js) sees messages at D.recv, ahead of this queue, and acts on
   // ide.promptType and ide.wins only once they have caught up.
   ide.quiescent = () => !mq.length && !blk;
+  // Runs f when that is so. Until then, the prompt type and the windows can be out of date.
+  ide.whenQuiescent = (f) => { if (ide.quiescent()) f(); else afterMessages.push(f); };
   ide.tracer = () => ide.getMRUWin(1);
   // The panels at the sides of the Session keep their widths in pixels: the width wanted for 'wse'
   // is ide.wsew, and so on. GoldenLayout keeps percentages of the row, which stay the same when the
   // window is resized, so fitPanels sets them again after each change of the layout.
-  const PANELS = ['wse', 'threads', 'sistack', 'gst', 'htm'];
+  const PANELS = ['wse', 'threads', 'sistack', 'gst', 'htm', 'log', 'status'];
   const LEAST_WIDTH = 100; // of the Session, and of the editors beside it
   const fitted = {}; // the widths that fitPanels gave, which can be less than those wanted
   // The row that a panel is at a side of, and the item of that row that holds the panel. A panel
@@ -491,6 +507,7 @@ D.IDE = function IDE(opts = {}) {
     return !1;
   };
   function hideTT() { I.lb_tip.hidden = 1; tthide = 0; }
+  const closeTip = () => { clearTimeout(ttid); ttid = 0; clearTimeout(tthide); hideTT(); };
   const leaveItem = () => {
     clearTimeout(ttid); ttid = 0;
     tthide = tthide || setTimeout(hideTT, 200);
@@ -503,17 +520,17 @@ D.IDE = function IDE(opts = {}) {
     clearTimeout(tthide);
     tthide = setTimeout(hideTT, 200);
   };
-  const itemTip = (item, place) => {
-    const c = item.text;
+  const tipOf = (text) => D.ribbonCore.tip({ text }, D.lb.tips, ide.version);
+  // Requests the tooltip tip, as tipOf gives it, for the text c.
+  const itemTip = (c, tip, place) => {
     const k = D.getBQKeyFor(c);
     const s = k && c.charCodeAt(0) > 127 ? `Keyboard: ${D.prf.prefixKey()}${k}\n\n` : '';
-    const [desc, text] = D.ribbonCore.tip(item, D.lb.tips, ide.version);
-    reqTip(desc, s + text, place);
+    reqTip(tip[0], s + tip[1], place);
   };
   I.lb.onmouseover = (x) => {
     if (lbDragged || x.target.nodeName !== 'B') return;
     const c = x.target.textContent;
-    if (/\S/.test(c)) itemTip({ text: c }, below(x.target));
+    if (/\S/.test(c)) itemTip(c, tipOf(c) || [c, ''], below(x.target));
   };
   I.lb_prf.onmouseover = (x) => {
     const h = D.prf.keys();
@@ -544,7 +561,7 @@ D.IDE = function IDE(opts = {}) {
   ide.ribbon = new D.Ribbon({
     type: typeItem,
     // Clear of the items around the one it belongs to: below the ribbon, or outside a fold-out.
-    tip: (item, b, fold) => itemTip(item, (width) => {
+    tip: ({ text }, b, fold) => tipOf(text) && itemTip(text, tipOf(text), (width) => {
       if (fold) {
         const box = I.rbn_fold.getBoundingClientRect();
         return D.ribbonCore.beside(box, width, document.body.offsetWidth);
@@ -553,8 +570,9 @@ D.IDE = function IDE(opts = {}) {
       return { left: b.getBoundingClientRect().left - 21, top };
     }),
     hideTip: leaveItem,
-    closeTip() { clearTimeout(ttid); ttid = 0; clearTimeout(tthide); hideTT(); },
+    closeTip,
     version: () => ide.version,
+    resized() { updTopBtm(); }, // eslint-disable-line no-use-before-define
   });
   // The interpreter's version, which the ribbon depends on. The windows of floating editors have
   // it from the main window.
@@ -674,6 +692,13 @@ D.IDE = function IDE(opts = {}) {
     c.getElement().append(dom);
     return { container: c, dom };
   }
+  const outputPane = (name) => function OutputPane(c) {
+    const pane = D.outputPanes.view(name);
+    pane.container = c;
+    c.getElement().append(pane.dom);
+    c.on('open', pane.restore);
+    return pane;
+  };
   // A maximised item is detached from its parent's layout, but adding or removing a sibling makes
   // the parent resize it to its unmaximised slot. Refit it to the viewport, as GoldenLayout does
   // on a window resize.
@@ -714,6 +739,8 @@ D.IDE = function IDE(opts = {}) {
   gl.registerComponent('nb', NB);
   gl.registerComponent('gst', GST);
   gl.registerComponent('htm', HTM);
+  gl.registerComponent('log', outputPane('log'));
+  gl.registerComponent('status', outputPane('status'));
   // A pane drop, a panel toggle or a maximise/restore click re-parents DOM and drops the keyboard
   // focus to body. Put it back on what held it, only if nothing else has taken it since.
   const focusLost = () => {
@@ -743,6 +770,7 @@ D.IDE = function IDE(opts = {}) {
   watch('focusin', () => { maximiseFocus = null; });
   let sctid; // stateChanged timeout id
   gl.on('stateChanged', () => {
+    D.outputPanes.restore();
     const el = maximiseFocus;
     maximiseFocus = null;
     const m = gl._maximisedItem;
@@ -784,6 +812,14 @@ D.IDE = function IDE(opts = {}) {
         x.middleClick = ide.closeHtmlPane;
         cls.off('click').click(ide.closeHtmlPane);
         break;
+      case 'log':
+        x.middleClick = ide.toggleLogPane;
+        cls.off('click').click(ide.toggleLogPane);
+        break;
+      case 'status':
+        x.middleClick = D.prf.statusWindow.toggle;
+        cls.off('click').click(D.prf.statusWindow.toggle);
+        break;
       case 'gst':
         x.middleClick = ide.hideGettingStarted;
         cls.off('click').click(ide.hideGettingStarted);
@@ -822,9 +858,10 @@ D.IDE = function IDE(opts = {}) {
   });
   // A page in a frame that is clicked sends this window no other event.
   window.addEventListener('blur', () => notePane({ target: document.activeElement }));
+  const usesPane = () => !!lastPane && lastPane.componentName !== 'win' && lastPane.element[0].isConnected;
   // Closes that pane as its x does, unless it is the Session or an editor, which have a command.
   ide.closePane = () => {
-    if (!lastPane || lastPane.componentName === 'win' || !lastPane.element[0].isConnected) return false;
+    if (!usesPane()) return false;
     lastPane.container.tab.closeElement.click();
     restoreMRUFocus();
     return true;
@@ -892,13 +929,27 @@ D.IDE = function IDE(opts = {}) {
   };
   if (!ide.floating) D.prf.title(() => { toggleStats(); ide.updTitle(); });
   toggleStats();
+  // The least height of the panes: two lines of the Session, which hold a result of one line and
+  // the next input line. A floating window has an editor instead, with a toolbar, and with tabs if
+  // there are several. A hidden element has no height.
+  const leastHeight = () => {
+    const lines = 2 * (D.zoom2fs[D.prf.zoom() + 10] + 2);
+    if (!ide.floating) return lines;
+    const height = (selector) => Math.max(
+      0,
+      ...[...ide.dom.querySelectorAll(selector)].map((e) => e.offsetHeight),
+    );
+    return height('.lm_header') + height('.toolbar') + lines;
+  };
   const updTopBtm = $.debounce(100, () => {
     // The html menu (browser and Tauri builds, see menu.js) takes 23px. Tauri on macOS has the
     // native menu bar instead, and a floating window has no menu.
     const htmlMenu = !ide.floating && (!D.el || (window.__RIDE__ && !D.mac));
+    const menuHeight = htmlMenu ? 23 : 0;
+    ide.ribbon.limit(window.innerHeight - menuHeight - leastHeight() - I.sb.offsetHeight);
     ide.ribbon.fit();
     // a hidden bar has no height
-    ide.dom.style.top = `${I.lb.offsetHeight + I.rbn.offsetHeight + (htmlMenu ? 23 : 0)}px`;
+    ide.dom.style.top = `${I.lb.offsetHeight + I.rbn.offsetHeight + menuHeight}px`;
     ide.dom.style.bottom = `${I.sb.offsetHeight}px`;
     notePanels();
     gl.updateSize(ide.dom.clientWidth, ide.dom.clientHeight);
@@ -915,6 +966,8 @@ D.IDE = function IDE(opts = {}) {
   I.sb.hidden = !D.prf.sbar();
   updTopBtm();
   $(window).resize(updTopBtm);
+  // The toolbar and the tabs take room.
+  ide.floating && ['componentCreated', 'itemDestroyed'].forEach((e) => { gl.on(e, updTopBtm); });
   const updMenu = () => {
     if (D.ide.floating) return;
     const onError = (e) => {
@@ -927,23 +980,28 @@ D.IDE = function IDE(opts = {}) {
     );
   };
   ide.updMenu = updMenu;
-  const updBar = () => { showBar(); updTopBtm(); updMenu(); };
+  // A tooltip of the bar that goes would cover the other one.
+  const updBar = () => { closeTip(); showBar(); updTopBtm(); updMenu(); };
   D.prf.lbar(updBar);
   D.prf.ribbon(updBar);
+  D.prf.ribbonItems(() => { ide.ribbon.build(); });
+  D.prf.ribbonRows(() => { ide.ribbon.build(); });
   D.prf.sbar((x) => {
     toggleStats();
     I.sb.hidden = !x; updTopBtm();
     updMenu();
   });
-  D.prf.statusWindow(0);
+  !ide.floating && D.prf.statusWindow(0);
   D.prf.statusWindow((x) => {
-    // Only the main window owns the status window.
-    if (x && D.ensureHelper) {
+    // Only the main window owns the status window, and has the pane.
+    const inPane = D.outputPanes.inPane('status');
+    !ide.floating && D.ide === ide && ide.showOutputPane('status', !!x && inPane);
+    if (x && !inPane && D.ensureHelper) {
       D.ensureHelper('status').then((helper) => {
         if (D.ide === ide && !ide.dead && D.prf.statusWindow()) helper.win.show();
       }).catch((error) => $.err(error.message, 'Status Output'));
     } else if (D.stw_bw) {
-      x ? D.stw_bw.win.show() : D.stw_bw.win.hide();
+      x && !inPane ? D.stw_bw.win.show() : D.stw_bw.win.hide();
     }
     D.ide && D.ide.focusMRUWin();
     updMenu();
@@ -1119,6 +1177,8 @@ D.IDE = function IDE(opts = {}) {
     // So does a box inside an editor, such as Find or the command palette.
     const hasBox = ({ me }) => me && me.hasWidgetFocus() && !me.hasTextFocus();
     if (Object.values(ide.wins).some(hasBox)) return;
+    // A pane that was clicked in the meantime stays the one that Close window closes.
+    if (usesPane()) return;
     const focused = ide.focusedWin;
     const w = focused && ide.wins[focused.id] === focused ? focused : ide.getMRUWin();
     w && w.focus();
@@ -1127,6 +1187,38 @@ D.IDE = function IDE(opts = {}) {
     eachWin((w) => w.setLN && w.setLN(x));
     updMenu();
   });
+  const outputPaneOpen = (name) => !!gl.root && gl.root.getComponentsByName(name).length > 0;
+  // The panes of the protocol log and of the status output share a column.
+  ide.showOutputPane = (name, on) => {
+    if (on === outputPaneOpen(name)) return;
+    if (on) {
+      // The width is the unmaximised one.
+      gl._maximisedItem && ide.toggleMaximise(gl._maximisedItem);
+      const w = ide.wins[0].dom.clientWidth / 2;
+      const isLog = name === 'log';
+      togglePanel(1, name, D.outputPanes.title(name), 0, w, isLog ? 'status' : 'log', isLog);
+    } else togglePanel(0, name);
+  };
+  ide.toggleLogPane = () => {
+    const on = !outputPaneOpen('log');
+    on ? D.outputPanes.startLog() : D.outputPanes.stopLog();
+    ide.showOutputPane('log', on);
+  };
+  if (!ide.floating) {
+    D.outputPanes.stopLog(); // a new session starts without the pane
+    D.prf.protocolLogPane((x) => {
+      if (!D.el || D.ide !== ide || !(x ? D.logw : outputPaneOpen('log'))) return;
+      x ? D.logw.close() : ide.toggleLogPane();
+      D.commands.LOG();
+    });
+    D.prf.statusOutputPane(() => {
+      if (!D.el || D.ide !== ide) return;
+      ide.deliverStatus();
+      const shown = D.prf.statusWindow();
+      D.prf.statusWindow(0);
+      D.prf.statusWindow(shown);
+    });
+  }
   D.prf.breakPts((x) => {
     eachWin((w) => w.setBP && w.setBP(x));
     updMenu();
@@ -1525,6 +1617,10 @@ D.IDE.prototype = {
       }
     } else if (this.connected && !this.dead) w.execCommand('IT');
   },
+  isBusy() {
+    return !!(this.connected && !this.dead && this.promptReceived
+      && (this.promptType === 0 || (this.silex && this.silex.busy())));
+  },
   updateInputState() {
     const ide = this;
     I.sb_busy.hidden = !!ide.floating;
@@ -1539,10 +1635,12 @@ D.IDE.prototype = {
         ['Multiline input', 'circle-ellipsis-vertical'],
         ['Enter text', 'circle-quote-quad'],
         ['Awaiting input', 'circle-question'],
-      ][ide.silex && ide.silex.busy() ? 0 : ide.promptType] || ['Input status unknown', 'circle'];
+      ][ide.isBusy() ? 0 : ide.promptType] || ['Input status unknown', 'circle'];
     }
     I.sb_input_state.textContent = text;
-    I.sb_busy.title = text;
+    I.sb_busy.classList.toggle('busy', ide.isBusy());
+    I.sb_busy.title = ide.isBusy()
+      ? `${text} (click for a weak interrupt, double-click for a strong one)` : text;
     [...I.sb_busy_icon.children].forEach((e) => { e.hidden = e.dataset.name !== icon; });
   },
   getValueTip(source, id, request) {
@@ -1598,7 +1696,7 @@ D.IDE.prototype = {
     if (!ide.floating) ide.updTitle();
     ide.updateInputState();
     ide.clearingStops = false;
-    ide.unsavedStops = 0;
+    ide.unsavedMarks = null;
     ide.saveRequests.clear();
     ide.inputOperation = null;
     ide.inlineInspection = null;
@@ -1673,7 +1771,9 @@ D.IDE.prototype = {
   },
   zoom(z) {
     const b = this.dom.ownerDocument.body;
-    b.className = `zoom${z} ${b.className.split(/\s+/).filter((s) => !/^zoom-?\d+$/.test(s)).join(' ')}`;
+    D.outputPanes.change(() => {
+      b.className = `zoom${z} ${b.className.split(/\s+/).filter((s) => !/^zoom-?\d+$/.test(s)).join(' ')}`;
+    });
     this.gl.container.resize();
     if (this.floating) {
       D.ipc.of.ride_master.emit('zoom', z);
@@ -1750,7 +1850,7 @@ D.IDE.prototype = {
       Object.keys(ide.wins).forEach((k) => {
         const ed = ide.wins[k];
         const { me } = ed;
-        if (ed.tc || (me.getValue() === ed.oText && `${ed.getStops()}` === `${ed.oStop}`)) {
+        if (ed.tc || ed.isSaved()) {
           ed.EP(me);
         } else {
           ed.onClose();

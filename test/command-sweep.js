@@ -38,7 +38,7 @@ const EXCLUDED = {
   JSC: 'opens the devtools',
 };
 
-// The integration port and the protocol log window exist in Tauride only.
+// The integration port exists in Tauride only.
 const TAURI_ONLY = {
   AGO: 'integration port',
   AGC: 'integration port',
@@ -46,7 +46,6 @@ const TAURI_ONLY = {
   AGR: 'integration port',
   AGF: 'integration port',
   AGK: 'integration port',
-  LOG: 'native windows',
 };
 
 const SWEPT = [
@@ -72,9 +71,14 @@ let app;
 let appMode;
 
 // Dialogs answer as a person would, a moment later: a name, the first choice,
-// OK. They stay stubbed for the life of the page.
+// OK. They stay stubbed for the life of the page. sweepUnanswered counts those
+// that wait for their answer.
 const stubDialogs = () => app.client.execute(() => {
-  const later = (f) => setTimeout(f, 300);
+  window.sweepUnanswered = 0;
+  const later = (f) => {
+    window.sweepUnanswered += 1;
+    setTimeout(() => { try { f(); } finally { window.sweepUnanswered -= 1; } }, 300);
+  };
   D.util.stringDialog = (x, f) => later(() => f('sweepItem'));
   D.util.taskDialog = (x, f) => later(() => f(100));
   D.util.queueDialog = (x, f) => later(() => f(100));
@@ -106,14 +110,16 @@ const use = async (mode, { fresh = false } = {}) => {
 const ready = () => app.client.execute(() => D.ide.promptType === 1 && D.ide.canRunOutputCommand());
 
 // What a command can leave open: windows, the quick command palette, About,
-// the protocol log, an edited input line.
+// the protocol log, full screen, an edited input line.
 const leftOpen = () => app.client.execute(() => {
   const se = D.ide.wins[0];
   const lines = se.me.getModel().getLinesContent();
   return [
     Object.keys(D.ide.wins).some((k) => +k) && 'windows',
     [...document.querySelectorAll('.quick-input-widget')].some((e) => e.offsetParent) && 'quick input',
-    D.abtw && 'About', D.logw && 'protocol log',
+    D.abtw && 'About',
+    (D.logw || D.ide.gl.root.getComponentsByName('log').length) && 'protocol log',
+    (document.fullscreenElement || document.webkitFullscreenElement) && 'full screen',
     (Object.keys(se.dirty).length || !/^\s*$/.test(lines[lines.length - 1])) && 'input line',
   ].filter(Boolean);
 });
@@ -149,6 +155,7 @@ const dismiss = (command) => app.client.execute((cmd) => {
   if (D.abtw) D.abtw.close();
   else if (window.I && I.abt && !I.abt.hidden) I.abt_close.click();
   if (D.logw) D.logw.close();
+  else if (D.ide.gl.root.getComponentsByName('log').length) D.commands.LOG();
   if (cmd === 'PRF' && D.ensureHelper) D.ensureHelper('prf').then((helper) => helper.win.hide());
   else if (window.I && I.prf_dlg && !I.prf_dlg.hidden) I.prf_dlg_cancel.click();
   if (Object.keys(D.ide.wins).some((k) => +k)) D.send('CloseAllWindows', {});
@@ -172,6 +179,11 @@ const answers = async (command, when) => {
   await c.waitUntil(ready, { timeout: 10000, timeoutMsg: `the Session stayed busy after 2+2 ${when} ${command}` });
 };
 
+const dialogsAnswered = (command) => app.client.waitUntil(
+  () => app.client.execute(() => !window.sweepUnanswered),
+  { timeout: 10000, timeoutMsg: `a dialog of ${command} got no answer` },
+);
+
 // Checks the Session twice, since a command can hold it only while what it
 // opened stays open: with that still open, and after closing it.
 const sweep = async (t, command, mode) => {
@@ -194,9 +206,11 @@ const sweep = async (t, command, mode) => {
       { timeout: 10000, timeoutMsg: 'New item did not open an editor' },
     );
   }
-  // Long enough for a stubbed dialog's answer and what it starts.
-  await new Promise((resolve) => { setTimeout(resolve, 600); });
+  // A dialog opens at once, or when the interpreter replies to what the command
+  // sent, which it does before it runs the line of answers.
+  await dialogsAnswered(command);
   await answers(command, 'while open after');
+  await dialogsAnswered(command);
   await dismiss(command);
   await c.waitUntil(async () => !(await leftOpen()).length, { timeout: 10000 }).catch(async () => {
     throw new Error(`still open after closing what ${command} opened: ${await leftOpen()}`);

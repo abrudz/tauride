@@ -107,11 +107,12 @@ interpreter; `test:fake-interpreter` runs the connection tests against a fake on
 or interpreter, including session, editor, tokenizer, floating-window IPC and
 app lifecycle checks. CI runs these regressions and the connection-screen cases
 under Xvfb on Linux, and compiles the test app on all three platforms. The `ui-linux`
-job installs a pinned Dyalog package and runs the full interpreter suite and
-`test:layout` under Xvfb, with openbox managing the windows. The `ui-zf` job
+and `ui-windows` jobs install a pinned Dyalog and run the full interpreter suite,
+which includes the layout tests, in six parts side by side (`npm test -- --part=2/6`
+runs the second). On Linux it runs under Xvfb, with openbox managing the windows. The `ui-zf` job
 runs `npm run test:zf` against the same package and the runner's Chrome; it is
-non-blocking until it has three green runs on main. macOS and Windows run
-the interpreter suite only where Dyalog is installed.
+non-blocking until it has three green runs on main. The interpreter suite does
+not run on macOS in CI.
 
 Without a window manager, an X11 display gives no window focus and does not
 maximise or make windows fullscreen, so the tests that check those skip their
@@ -217,7 +218,7 @@ Ride protocol handlers that need only the IDE's state, spread into the handler
 table in `src/ide.js`), `src/prf_core.js`
 (preference coercion and the preferences file), `src/menu_dsl.js` (the menu
 language and the default-menu fallback), `src/prf_shc_core.js` (shortcut
-duplicates and overrides), `src/ribbon_core.js` (the ribbon's content, how much of it
+duplicates and overrides), `src/ribbon_core.js` (the syntax that describes the ribbon, how much of it
 fits, and what an item types) and `tauri/shim_core.js` (path, querystring, event
 emitter, sync-bridge errors). `src/cn_core.js` is required by `src/cn.js` and
 listed in `tauri/stage.js` with it; the others are `<script>` tags ahead of their
@@ -535,6 +536,13 @@ even when the Status Output window stays hidden. A helper that fails to create
 or connect can be retried on the next request. Closing a session closes its
 helpers. The frontend has no splash overlay.
 
+The protocol log and Status Output are windows or, if Preferences > General says
+so and always in a browser, panes of the session window. `src/log_view.js` and
+`src/status_view.js` fill an element with either, which `log.html`, `status.html`
+and `src/output_panes.js` provide. `src/message_log.js` keeps the latest messages
+for the log on the desktop and in a browser. `ide.deliverStatus` gives the window or
+the pane, whichever is in use, the status messages that it does not have yet.
+
 Floating editors and tracers are child windows of their session window on
 Windows and Linux, which keep them above it. On
 macOS they have no parent window, because macOS delivers the pointer events
@@ -740,6 +748,16 @@ Ride's frontend changes:
 - `dialog.html`, `status.html`: a top-level `ipc` renamed `nodeIpc`; on
   Linux wry defines `window.ipc`, and the duplicate declaration rejected the
   whole script.
+- `about.html`, `log.html` and `status.html` share the text controls of
+  `src/diagnostic.js`. On Windows its Find button opens the Find bar of
+  WebView2 through the command `find_bar`, as F3 and Ctrl+F do by themselves.
+  WKWebView and WebKitGTK have no such bar, and a page in a browser cannot open
+  the browser's, so the page has a Find of its own there. It also serves where
+  the WebView2 runtime is too old to open its bar on request, and in the panes
+  (`src/output_panes.js`), as the bar would search the whole session window.
+- `log.html` and `status.html` have the font size of the session.
+  `src/font_size.js` in the session window sends it to them, with the shortcuts
+  that change it, and runs the commands that keys and the wheel stand for there.
 - `dialog.html` sizes its hidden window to its content before showing it. A
   hidden WebKitGTK view reports `innerWidth` 1, so the page is laid out at the
   window's inner width rather than its own, and the window follows later

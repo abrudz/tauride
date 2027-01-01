@@ -65,7 +65,7 @@ if (window.__RIDE__) {
         stops,
         trace: [...w.trace].sort(byLine),
         monitor: [...w.monitor].sort(byLine),
-        saved: w.me.getValue() === w.oText && `${stops}` === `${w.oStop}`,
+        saved: w.isSaved(),
       };
     };
     let errorCapture;
@@ -95,7 +95,7 @@ if (window.__RIDE__) {
       window: (token) => describe(D.ide.wins[token]),
       // As the session's ED does for the name under the cursor.
       edit: (name) => D.ide.Edit({ win: 0, pos: 0, text: name }),
-      // The editor's own save: FX compares the text and stops with what the
+      // The editor's own save: FX compares the text and marks with what the
       // interpreter has and sends SaveChanges only when they differ. The
       // stops are read before setValue, which drops the model's decorations,
       // and put back after it, as ReplyFormatCode does.
@@ -107,7 +107,7 @@ if (window.__RIDE__) {
         if (stops) w.stop = new Set(stops);
         if (text !== me.getValue()) me.setValue(text);
         w.setStop();
-        const changed = text !== w.oText || `${w.getStops()}` !== `${w.oStop}`;
+        const changed = !w.isSaved();
         w.FX(me);
         return changed;
       },

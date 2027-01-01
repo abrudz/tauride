@@ -365,7 +365,10 @@ D.Se.prototype = {
         v.text = se.preProcessOutput('', v.text);
         se.lines.push(v);
       } else {
-        if (ll.type !== 2 && (v.type === 14 || se.promptType === 4)) ll.text = '';
+        // The echo of an input line has the whole line, so it replaces the start that is there. It
+        // comes in blocks of 512 characters: an unfinished echo goes on in the next block.
+        const isRestOfEcho = ll.type === 14 && v.type === 14;
+        if (ll.type !== 2 && !isRestOfEcho && (v.type === 14 || se.promptType === 4)) ll.text = '';
         ll.text = se.preProcessOutput(ll.text, v.text);
         ll.type = v.type;
         ll.group = v.group;
@@ -673,6 +676,13 @@ D.Se.prototype = {
     const llt = me.getTopForLineNumber(ll);
     const onbottom = (me.getPosition().lineNumber === ll)
       && ((llt + lh + lh - top) > se.dom.clientHeight);
+    // An empty line below the input line, or room for a scroll bar, would hide the result above it
+    // when there are only two lines.
+    const low = se.dom.clientHeight < 3 * lh;
+    me.updateOptions({
+      scrollBeyondLastLine: !low,
+      scrollbar: { ignoreHorizontalScrollbarInContentHeight: low },
+    });
     me.layout({ width: se.dom.clientWidth, height: se.dom.clientHeight });
     se.boxes && se.boxes.fit();
     const newHeight = me.getContentHeight();

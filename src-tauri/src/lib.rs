@@ -28,6 +28,28 @@ const SHIM: &str = concat!(
     include_str!("../../tauri/shim.js")
 );
 
+/// Opens the Find bar of WebView2, which can only be asked for through its API. The other webviews
+/// have none.
+#[cfg(windows)]
+#[tauri::command]
+async fn find_bar(window: tauri::WebviewWindow) -> Result<(), String> {
+    use webview2_com::FindStartCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2Environment15, ICoreWebView2_28};
+    use windows_core::{w, Interface};
+    let (send, receive) = tokio::sync::oneshot::channel();
+    window.with_webview(move |webview| {
+        // An empty term shows the bar without searching.
+        let open = || unsafe {
+            let find = webview.controller().CoreWebView2()?.cast::<ICoreWebView2_28>()?.Find()?;
+            let options = webview.environment().cast::<ICoreWebView2Environment15>()?.CreateFindOptions()?;
+            options.SetFindTerm(w!(""))?;
+            find.Start(&options, &FindStartCompletedHandler::create(Box::new(|_| Ok(()))))
+        };
+        let _ = send.send(open().map_err(|error: windows_core::Error| error.to_string()));
+    }).map_err(|error| error.to_string())?;
+    receive.await.map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 fn log(level: String, msg: String) {
     eprintln!("[webview {level}] {msg}");
@@ -427,6 +449,8 @@ pub fn run() {
         #[cfg(feature = "ui-tests")]
         ui_tests::ui_test_spawned_pids,
         log,
+        #[cfg(windows)]
+        find_bar,
         native_services::native_open,
         native_services::native_message,
         native_services::native_file,

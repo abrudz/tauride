@@ -10,6 +10,7 @@ const timerSource = source.slice(start, source.indexOf('  D.prf.lineNums(', star
 
 async function restore({
   active = true, stale = false, closed = false, browser = false, text = false, widget = false,
+  pane = false,
 } = {}) {
   const focused = [];
   const me = { hasTextFocus: () => text, hasWidgetFocus: () => text || widget };
@@ -32,6 +33,7 @@ async function restore({
   vm.runInNewContext(timerSource, {
     D,
     ide,
+    usesPane: () => pane,
     document: { hasFocus: () => active },
     setTimeout(run, delay) { assert.equal(delay, 500); callback = run; },
   });
@@ -55,4 +57,9 @@ test('startup restoration leaves the keyboard to a box inside an editor', async 
   assert.deepEqual(await restore({ widget: true }), []);
   assert.deepEqual(await restore({ widget: true, browser: true }), []);
   assert.deepEqual(await restore({ text: true }), ['current']);
+});
+
+test('startup restoration leaves a pane that was clicked the one used last', async () => {
+  assert.deepEqual(await restore({ pane: true }), []);
+  assert.deepEqual(await restore({ pane: true, browser: true }), []);
 });

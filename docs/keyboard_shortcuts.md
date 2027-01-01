@@ -35,7 +35,7 @@ The Dyalog keyboard shortcuts that are supported by the Ride are listed below; t
 | BT* | Back <kbd>Tab</kbd> between windows | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | Move to previous window in loop |
 | CAM* | Clear all trace/ stop/monitor |  | Remove any trace/stop/monitor flags (as set by `⎕TRACE` , `⎕STOP` and `⎕MONITOR` ) from all functions in the workspace |
 | CAW* | Close all windows |  | Close all open Edit and Trace windows |
-| CBP* | Clear stops for active object |  | Edit / Trace : Clear all breakpoints (resets `⎕STOP` ) on the function(s). |
+| CBP* | Clear trace/ stop/monitor for active object |  | Trace/Edit : Remove any trace/stop/monitor flags (as set by `⎕TRACE` , `⎕STOP` and `⎕MONITOR` ) from the function(s). This takes effect at once, without saving other changes |
 | CLS* | Close window | macOS: <kbd>⌘</kbd> + <kbd>W</kbd> | Close the window or pane that was used last, as the × of its tab does: an Edit or Trace window, Workspace Explorer, Threads, SI Stack, Getting Started, HTML output or a notebook. In the Session, it does nothing except on macOS, where it closes the Session |
 | CNC* | Connect |  | Display the [New Session screen](starting_a_dyalog_session.md/#new-session-screen) |
 | CP | Copy | Linux: <kbd>Ctrl</kbd> + <kbd>C</kbd> macOS: <kbd>⌘</kbd> + <kbd>C</kbd> Windows: <kbd>Ctrl</kbd> + <kbd>C</kbd> | Session / Edit : Copy highlighted block of text to the clipboard |
@@ -70,7 +70,7 @@ The Dyalog keyboard shortcuts that are supported by the Ride are listed below; t
 | LC | Left cursor | <kbd>Left Arrow</kbd> | Move cursor left one character |
 | LL | Left limit | Linux: <kbd>Home</kbd> macOS: <kbd>Fn</kbd> + <kbd>Left Arrow</kbd> Windows: <kbd>Home</kbd> | Move cursor to the first non-blank character on the current line. If already there, move cursor to start of line. |
 | LN* | Toggle line numbers |  | Turn line numbers on/off in all windows of the same type as the active window |
-| LOG* | Show Ride protocol log | <kbd>Ctrl</kbd> + <kbd>F12</kbd> | Display the Ride protocol log. Only necessary if requested by Dyalog Ltd when reporting an issue. |
+| LOG* | Show Ride protocol log | <kbd>Ctrl</kbd> + <kbd>F12</kbd> | Display the Ride protocol log, in a window or a pane (see [General Tab](customising_your_session.md/#general-tab)). In a pane, the command also closes it. Only necessary if requested by Dyalog Ltd when reporting an issue. |
 | MA* | Continue execution of all threads |  | Restart execution of any paused or suspended threads. For information on threads, see the Dyalog Programming Reference Guide . |
 | NEW* | New Session | <kbd>Ctrl</kbd> + <kbd>N</kbd> | Starts a new Dyalog Session (a new instance of the interpreter) |
 | NX* | Next match |  | Edit / Trace : When performing a Search/Replace, locate first match after current one |
@@ -91,7 +91,7 @@ The Dyalog keyboard shortcuts that are supported by the Ride are listed below; t
 | SA* | Select all | Linux: <kbd>Ctrl</kbd> + <kbd>A</kbd> macOS: <kbd>⌘</kbd> + <kbd>A</kbd> Windows: <kbd>Ctrl</kbd> + <kbd>A</kbd> | Select all text in the active window |
 | SBR* | Toggle Status bar |  | Toggle display of the Status bar at the bottom of the Session window and floating Edit / Trace windows. |
 | SC* | Search | macOS: Command-F; Windows/Linux: Control-F | Edit / Trace : Search. To do this, enter `<SC>`, type the string to search for and then enter `<ER>` to find the first occurrence of the string. Enter `<EP>` to clear the field. Also see related `<NX>`, `<PV>` and `<RP>`. |
-| SI* | Strong interrupt | macOS: Control-C | Suspend code execution as soon as possible (generally after completing execution of the primitive currently being processed) |
+| SI* | Strong interrupt | macOS: Control-C | Suspend code execution as soon as possible (generally after completing execution of the primitive currently being processed). A double-click on the busy icon in the status bar does the same. |
 | SIS* | Toggle SI Stack |  | Toggle display of the SI Stack pane to the right of the Session window |
 | STL* | Skip to line |  | Trace : Move the current execution marker to the line on which the cursor is positioned |
 | TB* | Tab between windows | <kbd>Ctrl</kbd> + <kbd>Tab</kbd> | Move to next window in loop |
@@ -108,7 +108,7 @@ The Dyalog keyboard shortcuts that are supported by the Ride are listed below; t
 | UL | Up limit | Linux: <kbd>Ctrl</kbd> + <kbd>Home</kbd> macOS: <kbd>⌘</kbd> + <kbd>Up Arrow</kbd> Windows: <kbd>Ctrl</kbd> + <kbd>Home</kbd> | Session : Move cursor to top left corner of Session log Edit : Move cursor to top left corner of content |
 | US | Up screen | Linux: <kbd>Page Up</kbd> macOS: <kbd>Fn</kbd> + <kbd>Up Arrow</kbd> Windows: <kbd>Page Up</kbd> | Move cursor up one screen |
 | VAL* | Evaluate selection or name |  | Edit : Evaluate the selected expression or name and display the result in the Session window. |
-| WI* | Weak interrupt | macOS: none; Windows/Linux: <kbd>Ctrl</kbd> + <kbd>PauseBreak</kbd> | Suspend code execution at the start of the next line (generally after completing execution of the statement currently being processed) |
+| WI* | Weak interrupt | macOS: none; Windows/Linux: <kbd>Ctrl</kbd> + <kbd>PauseBreak</kbd> | Suspend code execution at the start of the next line (generally after completing execution of the statement currently being processed). A click on the busy icon in the status bar does the same. |
 | WSE* | Toggle Workspace Explorer |  | Toggle display of the workspace explorer to the left of the Session window |
 | ZM* | Toggle maximise Edit window |  | Toggle active Edit window between current size and full Session size |
 | ZMI* | Increase font size | <kbd>Ctrl</kbd> + <kbd>=</kbd> or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>=</kbd> | Increase the size of the font in all the windows |
