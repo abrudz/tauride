@@ -147,6 +147,19 @@ test('text typed right after a line that opens an editor goes to the editor', as
   await ends(t, ['      )ED foo', '      ']);
 });
 
+test('lines typed right after a line that opens an editor are lines in the editor', async (t) => {
+  const c = t.context.app.client;
+  await line(c, ')ED foo');
+  await keys(c, Key.Enter, 'xyz', Key.Enter, 'a', Key.Enter, 'b');
+  await opened(c);
+  await c.waitUntil(
+    async () => (await openedText(c)).endsWith('b'),
+    { timeout: TIMEOUT },
+  ).catch(() => {}); // the assertion shows what is there
+  t.deepEqual((await openedText(c)).split(/\r?\n/).map((x) => x.trim()), ['fooxyz', 'a', 'b']);
+  await ends(t, ['      )ED foo', '      ']);
+});
+
 test('text typed right after a line that opens a read-only editor shows that it is not taken', async (t) => {
   const c = t.context.app.client;
   await line(c, 'v←2 3⍴⍳6');
