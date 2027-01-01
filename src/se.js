@@ -555,6 +555,8 @@ D.Se.prototype = {
     const k = taBuffer.shift();
     // A read-only window says why it does not take the text.
     if (typeof k === 'string') win.me.trigger('editor', 'type', { text: k });
+    // An editor leaves Enter to the browser, which does not act on a key that is replayed.
+    else if (win !== se && !win.tc && D.strokeOf(k) === 'Enter') win.ER(win.me);
     else if (hasFocus(win)) {
       se.replayed = k;
       document.activeElement.dispatchEvent(k);
